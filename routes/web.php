@@ -93,6 +93,11 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
     // สร้างรายการชำระเงิน + ออกหมายเลขคำสั่งซื้อ (แสดงในหน้าต่าง QR)
     Route::post('/payments', [\App\Http\Controllers\User\PaymentController::class, 'store'])->name('payments.store');
 
+    // Hosted card checkout กลับมาที่นี่เพื่อ reconcile กับ gateway ฝั่ง backend ก่อนแสดงผล
+    Route::get('/bookings/{bookingId}/payment-return', [\App\Http\Controllers\User\PaymentController::class, 'gatewayReturn'])
+        ->whereNumber('bookingId')
+        ->name('payments.gateway-return');
+
     // สถานะการจอง (หน้าชำระเงินใช้ตรวจตอนหมดเวลา)
     Route::get('/bookings/{bookingId}/status', [\App\Http\Controllers\User\PaymentController::class, 'status'])
         ->whereNumber('bookingId')
@@ -113,6 +118,13 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
 // ===== Webhook จาก PayMock (ไม่ต้อง login/CSRF ตรวจด้วยลายเซ็น HMAC ใน X-Signature) =====
 Route::post('/webhooks/paymock', [\App\Http\Controllers\PaymockWebhookController::class, 'handle'])
     ->middleware('throttle:120,1,paymock-webhook')->name('webhooks.paymock');
+
+// Internal HMAC-authenticated bridge: PayMock uses this to create the next
+// Concert payment attempt while keeping the browser on hosted card checkout.
+Route::post('/internal/paymock/card-retry', [\App\Http\Controllers\PaymockCardRetryController::class, 'handle'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->middleware('throttle:30,1,paymock-card-retry')
+    ->name('internal.paymock.card-retry');
 
 // ===== เข้าสู่ระบบ / ออกจากระบบ (ใช้ร่วมทุก role: หน้าต่างเข้าสู่ระบบเดียวกัน แล้วพาไปหน้าแรกของ role) =====
 Route::post('/auth/login',  [\App\Http\Controllers\AuthController::class, 'login'])

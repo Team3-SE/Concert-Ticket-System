@@ -927,7 +927,6 @@ add_table(doc,
         ['4000 0000 0000 0127', '❌ FAILED',           'incorrect_cvc',    'แจ้ง CVC ผิด'],
         ['4000 0000 0000 0119', '❌ FAILED',           'processing_error', 'แจ้งระบบขัดข้อง ลองใหม่'],
         ['4100 0000 0000 0019', '🚨 FAILED',           'fraud_suspected',  'บันทึก Anomaly แจ้ง Admin'],
-        ['4000 0000 0000 0341', '✅ COMPLETED',        '—',                'ผลเหมือนบัตรสำเร็จ; การหน่วง webhook ตั้งจาก Admin'],
     ],
     col_widths=[4.5, 3, 3.5, 5.5]
 )
