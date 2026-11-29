@@ -36,6 +36,12 @@ class CheckoutController extends Controller
             $qrPayload = $this->generatePromptPayPayload((float) $payment->amount);
         }
 
+        // Card payments use the dedicated hosted-card design. PromptPay keeps
+        // the QR-focused checkout view below.
+        if ($payment->method === 'card') {
+            return view('checkout.card', compact('payment'));
+        }
+
         return view('checkout.show', compact('payment', 'qrPayload'));
     }
 
