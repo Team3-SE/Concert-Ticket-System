@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ชำระเงินสำเร็จ - paymock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#14213d; --muted:#5b667a; --line:#d5dbe6; --paper:#eef1f6; --card:#fff;
+  --accent:#1f4fd8; --accent-d:#173ba8; --ok:#1b7f5c; --ok-bg:#e3f4ec;
+}
+@media (prefers-color-scheme:dark){
+  :root{--ink:#e8ecf5; --muted:#9aa5ba; --line:#33405a; --paper:#0e1526; --card:#16203a;
+    --accent:#6b8cff; --accent-d:#8aa3ff; --ok:#5fd0a3; --ok-bg:#16332b;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"IBM Plex Sans Thai",system-ui,sans-serif;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.55;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px 32px}
+.wrap{width:100%;max-width:440px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.01em}
+.logo svg{width:30px;height:30px}
+.secure{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.secure svg{width:15px;height:15px;color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.top{padding:32px 24px 24px;text-align:center;border-bottom:1px dashed var(--line)}
+.tick{width:64px;height:64px;border-radius:50%;background:var(--ok-bg);display:grid;place-items:center;margin:0 auto 16px}
+.tick span{width:44px;height:44px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center}
+.tick svg{width:24px;height:24px}
+.tick path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .5s .25s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+h1{font-size:22px;margin:0 0 4px;font-weight:700}
+.sub{color:var(--muted);margin:0 0 14px;font-size:15px}
+.amount{font-size:38px;font-weight:700;letter-spacing:-.02em}
+.body{padding:20px 24px 24px}
+dl{margin:0 0 20px;display:grid;grid-template-columns:auto 1fr;gap:10px 16px;font-size:15px}
+dt{color:var(--muted)}
+dd{margin:0;text-align:right;overflow-wrap:anywhere}
+dd.mono{font-variant-numeric:tabular-nums;font-weight:500}
+.status{display:inline-block;background:var(--ok-bg);color:var(--ok);font-size:13px;font-weight:600;padding:1px 10px;border-radius:99px}
+.mail{display:flex;gap:10px;align-items:flex-start;background:var(--paper);border-radius:6px;padding:12px 14px;font-size:14px;color:var(--muted);margin-bottom:20px}
+.mail svg{width:18px;height:18px;flex:none;margin-top:2px;color:var(--accent)}
+.mail b{color:var(--ink);font-weight:500}
+.btn{width:100%;height:50px;border-radius:6px;font:inherit;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.primary{background:var(--accent);color:#fff;border:0}
+@media (prefers-color-scheme:dark){.btn.primary{color:#0e1526}}
+.btn.primary:hover{background:var(--accent-d)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);margin-top:10px;height:46px;font-weight:500}
+.btn.ghost:hover{border-color:var(--muted)}
+.btn:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 40%,transparent);outline-offset:2px}
+.redirect{margin-top:14px;text-align:center;font-size:14px;color:var(--muted)}
+.redirect b{color:var(--ink);font-variant-numeric:tabular-nums}
+.redirect button{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+.bar{height:3px;background:var(--line);border-radius:2px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transition:transform 1s linear}
+footer{margin-top:18px;text-align:center;font-size:13px;color:var(--muted)}
+footer a{color:var(--muted);margin:0 8px}
+@media (prefers-reduced-motion:reduce){.tick path{animation:none;stroke-dashoffset:0}.bar i{transition:none}}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  .secure,.btn,.redirect,.mail,footer{display:none}
+  .card{border:0}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1f4fd8"/><path d="M9 23V9h7.2c3 0 4.8 1.7 4.8 4.2S19.200 17.400 16.200 17.400H12.800V23H9zm3.800-8.700h3.100c1.200 0 1.900-.6 1.900-1.600s-.7-1.600-1.900-1.600h-3.100v3.200z" fill="#fff"/></svg>
+      paymock
+    </div>
+    <div class="secure">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      เข้ารหัส SSL/TLS
+    </div>
+  </header>
+
+  <section class="card" role="status" aria-live="polite">
+    <div class="top">
+      <div class="tick"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></span></div>
+      <h1>ชำระเงินสำเร็จ</h1>
+      <p class="sub">ขอบคุณ เราได้รับการชำระเงินของคุณแล้ว</p>
+      <div class="amount">฿1,250.00</div>
+    </div>
+
+    <div class="body">
+      <dl>
+        <dt>สถานะ</dt><dd><span class="status">สำเร็จ</span></dd>
+        <dt>เลขที่ธุรกรรม</dt><dd class="mono" id="txn"></dd>
+        <dt>วันและเวลา</dt><dd id="time"></dd>
+        <dt>ร้านค้า</dt><dd>ร้านตัวอย่าง จำกัด</dd>
+        <dt>เลขที่คำสั่งซื้อ</dt><dd class="mono">ORD-20261128-0042</dd>
+        <dt>ชำระด้วย</dt><dd class="mono">VISA •••• 4242</dd>
+      </dl>
+
+      <div class="mail">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        <span>เราส่งใบเสร็จไปที่ <b>somchai@example.com</b> แล้ว</span>
+      </div>
+
+      <a class="btn primary" id="back" href="#">กลับไปที่ร้านค้า</a>
+      <button class="btn ghost" type="button" onclick="window.print()">พิมพ์หรือบันทึกใบเสร็จ</button>
+
+      <div class="redirect" id="redirect">
+        ระบบจะพากลับไปที่ร้านค้าใน <b id="sec">10</b> วินาที
+        <button type="button" id="stop">ยกเลิก</button>
+        <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <a href="#">ช่วยเหลือ</a><a href="#">นโยบายความเป็นส่วนตัว</a><a href="#">ติดต่อเรา</a>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  // ใส่ URL ของร้านค้าจริงตรงนี้ ถ้าเป็น '#' จะเป็นการจำลองและไม่เปลี่ยนหน้า
+  var RETURN_URL='#';
+  var TOTAL=10, left=TOTAL, timer;
+
+  $('txn').textContent='PM'+Date.now().toString(36).toUpperCase();
+  $('time').textContent=new Date().toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
+  $('back').href=RETURN_URL;
+
+  function tick(){
+    left--;
+    $('sec').textContent=left;
+    $('fill').style.transform='scaleX('+(left/TOTAL)+')';
+    if(left<=0){
+      clearInterval(timer);
+      if(RETURN_URL!=='#'){location.href=RETURN_URL}
+      else{$('redirect').textContent='(โหมดจำลอง: ไม่ได้เปลี่ยนหน้า)'}
+    }
+  }
+  timer=setInterval(tick,1000);
+  $('stop').addEventListener('click',function(){
+    clearInterval(timer);
+    $('redirect').style.display='none';
+  });
+})();
+</script>
+</body>
+</html>

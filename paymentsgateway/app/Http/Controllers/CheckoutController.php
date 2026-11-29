@@ -7,6 +7,7 @@ use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Http;
 
 class CheckoutController extends Controller
 {
@@ -19,6 +20,13 @@ class CheckoutController extends Controller
     public function show(string $publicId): View|RedirectResponse
     {
         $payment = Payment::where('public_id', $publicId)->firstOrFail();
+
+        // A rejected card remains on the hosted-card screen so the customer
+        // sees the reason in the same context instead of being sent to a
+        // separate failure receipt. Other final states retain the receipt.
+        if ($payment->method === 'card' && $payment->status === 'FAILED') {
+            return view('checkout.card', compact('payment'));
+        }
 
         if (! $payment->isPending()) {
             return view('checkout.done', compact('payment'));
@@ -54,6 +62,10 @@ class CheckoutController extends Controller
         $payment = Payment::where('public_id', $publicId)->firstOrFail();
 
         if (! $payment->isPending()) {
+            if ($payment->method === 'card' && $payment->status === 'FAILED') {
+                return $this->retryCard($publicId, $request);
+            }
+
             return redirect()->route('checkout.show', $publicId)
                 ->with('error', 'Payment is no longer pending.');
         }
@@ -72,12 +84,81 @@ class CheckoutController extends Controller
 
         $this->service->transition($payment, $status, $failureCode);
 
-        // Stay on PayMock receipt page by default to display transaction status & receipt
-        if ($request->boolean('redirect_to_return') && $payment->return_url) {
-            return redirect($payment->return_url);
+        // Always show the gateway receipt first. The receipt performs the
+        // delayed redirect to the merchant only after the result is visible.
+        // This keeps card checkout consistent with the PromptPay result flow.
+        return redirect()->route('checkout.show', $publicId);
+    }
+
+    /**
+     * Failed payments are terminal in PayMock. A retry therefore asks the
+     * merchant to create a new payment attempt, then returns the browser to
+     * the new hosted checkout without taking the customer through its own UI.
+     */
+    public function retryCard(string $publicId, Request $request): RedirectResponse
+    {
+        $payment = Payment::where('public_id', $publicId)->firstOrFail();
+
+        if ($payment->method !== 'card' || $payment->status !== 'FAILED' || ! $payment->return_url) {
+            return redirect()->route('checkout.show', $publicId);
         }
 
-        return redirect()->route('checkout.show', $publicId);
+        $meta = $payment->metadata ?? [];
+        $merchantPaymentId = (string) ($meta['p_id'] ?? '');
+        $bookingId = (int) ($meta['b_id'] ?? 0);
+        $callbackUrl = (string) $payment->callback_url;
+        $endpoint = preg_replace('#/webhooks/paymock$#', '/internal/paymock/card-retry', $callbackUrl);
+
+        if ($merchantPaymentId === '' || $bookingId < 1 || ! $endpoint || $endpoint === $callbackUrl) {
+            return redirect()->route('checkout.show', $publicId)
+                ->with('error', 'ไม่สามารถเริ่มรายการชำระเงินใหม่ได้ กรุณาลองอีกครั้ง');
+        }
+
+        $payload = json_encode([
+            'p_id' => (int) $merchantPaymentId,
+            'b_id' => $bookingId,
+            'provider_id' => $payment->public_id,
+            'failure_code' => $payment->failure_code,
+        ], JSON_THROW_ON_ERROR);
+        $timestamp = (string) time();
+        $signature = hash_hmac('sha256', $timestamp . '.' . $payload, (string) config('paymock.webhook_secret'));
+
+        try {
+            $response = Http::timeout(8)
+                ->withHeaders([
+                    'Content-Type' => 'application/json',
+                    'X-Signature' => "t={$timestamp},v1={$signature}",
+                ])
+                ->withBody($payload, 'application/json')
+                ->post($endpoint);
+            $checkoutUrl = $response->json('checkout_url');
+
+            if (! $response->successful() || ! is_string($checkoutUrl) || $checkoutUrl === '') {
+                throw new \RuntimeException('Merchant retry endpoint did not return checkout_url.');
+            }
+
+            $newPublicId = basename(parse_url($checkoutUrl, PHP_URL_PATH) ?: '');
+            $newPayment = Payment::where('public_id', $newPublicId)->firstOrFail();
+            $cardRequest = Request::create('', 'POST', $request->all());
+
+            return $this->settleCard($newPayment, $cardRequest);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->route('checkout.show', $publicId)
+                ->with('error', 'ไม่สามารถเริ่มรายการชำระเงินใหม่ได้ กรุณาลองอีกครั้ง');
+        }
+    }
+
+    private function settleCard(Payment $payment, Request $request): RedirectResponse
+    {
+        $cardNumber = preg_replace('/\D/', '', $request->input('card_number', ''));
+        $rules = config('paymock.card_rules', []);
+        [$status, $failureCode] = $rules[$cardNumber] ?? ['FAILED', 'card_declined'];
+
+        $this->service->transition($payment, $status, $failureCode);
+
+        return redirect()->route('checkout.show', $payment->public_id);
     }
 
     /**

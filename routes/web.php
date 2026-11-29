@@ -114,6 +114,13 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
 Route::post('/webhooks/paymock', [\App\Http\Controllers\PaymockWebhookController::class, 'handle'])
     ->middleware('throttle:120,1,paymock-webhook')->name('webhooks.paymock');
 
+// Internal HMAC-authenticated bridge: PayMock uses this to create the next
+// Concert payment attempt while keeping the browser on hosted card checkout.
+Route::post('/internal/paymock/card-retry', [\App\Http\Controllers\PaymockCardRetryController::class, 'handle'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->middleware('throttle:30,1,paymock-card-retry')
+    ->name('internal.paymock.card-retry');
+
 // ===== เข้าสู่ระบบ / ออกจากระบบ (ใช้ร่วมทุก role: หน้าต่างเข้าสู่ระบบเดียวกัน แล้วพาไปหน้าแรกของ role) =====
 Route::post('/auth/login',  [\App\Http\Controllers\AuthController::class, 'login'])
     ->middleware('throttle:10,1,login')->name('auth.login');

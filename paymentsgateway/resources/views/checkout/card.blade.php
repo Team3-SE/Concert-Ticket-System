@@ -64,6 +64,24 @@
         </dl>
     </section>
 
+    @php
+        $failureMessages = [
+            'card_declined'      => 'บัตรถูกปฏิเสธ กรุณาลองบัตรอื่น',
+            'insufficient_funds' => 'วงเงินในบัตรไม่เพียงพอ',
+            'expired_card'       => 'บัตรหมดอายุ',
+            'incorrect_cvc'      => 'รหัส CVC ไม่ถูกต้อง',
+            'processing_error'   => 'ระบบชำระเงินขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง',
+            'fraud_suspected'    => 'ระบบตรวจพบความเสี่ยงในการทำรายการ กรุณาติดต่อผู้ให้บริการ',
+            'cancelled'          => 'รายการถูกยกเลิก',
+        ];
+        $paymentFailed = $payment->status === 'FAILED';
+    @endphp
+    @if($paymentFailed)
+        <div class="notice error" role="alert">
+            <strong>ชำระเงินไม่สำเร็จ:</strong>
+            {{ $failureMessages[$payment->failure_code] ?? 'ไม่สามารถดำเนินการชำระเงินได้ กรุณาลองใหม่อีกครั้ง' }}
+        </div>
+    @endif
     @if(session('error'))<div class="notice error" role="alert">{{ session('error') }}</div>@endif
     @if(session('info'))<div class="notice info" role="status">{{ session('info') }}</div>@endif
 
@@ -71,7 +89,6 @@
         <h2>ชำระด้วยบัตรเครดิต/เดบิต</h2>
         <form id="payment-form" action="{{ route('payments.process', $payment->public_id) }}" method="POST" novalidate>
             @csrf
-            <input type="hidden" name="redirect_to_return" value="1">
             <div class="field" id="g-num">
                 <label for="num">หมายเลขบัตร</label>
                 <div class="input"><input id="num" name="card_number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="23" value="{{ old('card_number', request('card')) }}" required><span class="brand" id="brand"></span></div>
@@ -88,6 +105,7 @@
             @if($payment->return_url)<a class="cancel" href="{{ $payment->return_url }}">ยกเลิกและกลับไปที่ร้านค้า</a>@endif
         </form>
         <div class="accepted" aria-label="บัตรที่รองรับ"><span class="chip">VISA</span><span class="chip">Mastercard</span><span class="chip">JCB</span><span class="chip">Amex</span></div>
+        <p class="hint" style="text-align:center; margin:14px 0 0">ระบบจำลอง PayMock: ผลการทดสอบขึ้นอยู่กับเลขบัตรที่กำหนดในระบบ</p>
     </section>
 
     <footer><a href="#">เงื่อนไขการใช้บริการ</a><a href="#">นโยบายความเป็นส่วนตัว</a><a href="#">ติดต่อเรา</a><div style="margin-top:8px">paymock เป็นระบบจำลองเพื่อการทดสอบ ไม่มีการตัดเงินจริง</div></footer>
@@ -108,7 +126,7 @@
     cvv.addEventListener('input', () => { cvv.value = cvv.value.replace(/\D/g, ''); });
     [ [num, checkNum], [exp, checkExp], [cvv, checkCvv], [name, checkName] ].forEach(([input, check]) => input.addEventListener('blur', check));
     formatCard();
-    $('payment-form').addEventListener('submit', event => { const valid = [checkNum(), checkExp(), checkCvv(), checkName()].every(Boolean); if (!valid) { event.preventDefault(); document.querySelector('.field.invalid input')?.focus(); return; } const button = $('btn'); button.disabled = true; button.classList.add('loading'); $('btn-t').textContent = 'กำลังดำเนินการ…'; });
+    $('payment-form').addEventListener('submit', event => { const button = $('btn'); const valid = [checkNum(), checkExp(), checkCvv(), checkName()].every(Boolean); if (!valid) { event.preventDefault(); document.querySelector('.field.invalid input')?.focus(); return; } button.disabled = true; button.classList.add('loading'); $('btn-t').textContent = @json($paymentFailed) ? 'กำลังชำระด้วยบัตรใหม่…' : 'กำลังดำเนินการ…'; });
 })();
 </script>
 </body>

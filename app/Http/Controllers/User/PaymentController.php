@@ -276,6 +276,35 @@ class PaymentController extends Controller
         $booking = $this->findOwnBooking($request, $bookingId);
         $payment = $booking->payments()->latest('p_id')->first();
 
+        // PayMock attempts are terminal after a card failure.  When its
+        // checkout requests a retry, create a fresh local payment row and a
+        // fresh PayMock transaction, then send the browser straight back to
+        // the same hosted-card UI.  The failed attempt remains auditable.
+        if ($request->boolean('retry_card')
+            && $payment
+            && $payment->method === 'CREDIT_CARD'
+            && $payment->status === Payment::STATUS_FAILED
+            && $booking->status === Booking::STATUS_PENDING_PAYMENT) {
+            if ($booking->checkExpiry()) {
+                $this->expireBooking($booking);
+
+                return redirect('/booking?concert_id=' . $booking->concertId())
+                    ->with('error', 'หมดเวลาชำระเงิน กรุณาเลือกที่นั่งใหม่');
+            }
+
+            try {
+                $retryPayment = $this->createCardRetry($booking, $payment);
+                $gateway = $this->ensureGatewayPayment(app(PaymockService::class), $retryPayment, $booking);
+
+                return redirect()->away($gateway['checkout_url']);
+            } catch (\Throwable $exception) {
+                report($exception);
+
+                return redirect('/payment?booking_id=' . $booking->b_id)
+                    ->with('error', 'ไม่สามารถสร้างรายการชำระเงินใหม่ได้ กรุณาลองอีกครั้ง');
+            }
+        }
+
         if ($payment
             && $payment->method === 'CREDIT_CARD'
             && $payment->status === Payment::STATUS_PENDING
@@ -303,6 +332,78 @@ class PaymentController extends Controller
             : 'กำลังยืนยันผลการชำระเงิน กรุณาตรวจสอบสถานะอีกครั้ง';
 
         return redirect('/payment?booking_id=' . $booking->b_id)->with('error', $message);
+    }
+
+    /** Create a new local card attempt while preserving the booking order details. */
+    private function createCardRetry(Booking $booking, Payment $failedPayment): Payment
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($booking, $failedPayment) {
+            $lockedBooking = Booking::whereKey($booking->b_id)->lockForUpdate()->firstOrFail();
+            $latest = Payment::where('p_booking_id', $lockedBooking->b_id)->latest('p_id')->lockForUpdate()->first();
+
+            if (! $latest || $latest->p_id !== $failedPayment->p_id || $latest->status !== Payment::STATUS_FAILED) {
+                throw new \RuntimeException('Payment retry is no longer available.');
+            }
+
+            $metadata = $latest->payment_metadata ?? [];
+            unset($metadata['gateway'], $metadata['gateway_result']);
+            $metadata['retryOfPaymentId'] = $latest->p_id;
+
+            return Payment::create([
+                'p_booking_id'     => $lockedBooking->b_id,
+                'amount'           => $latest->amount,
+                'method'           => 'CREDIT_CARD',
+                'status'           => Payment::STATUS_PENDING,
+                'payment_metadata' => $metadata,
+                'created_at'       => now(),
+            ]);
+        });
+    }
+
+    /**
+     * Trusted PayMock retry bridge. It creates a fresh Concert payment and
+     * gateway payment, preserving the original failed attempt for auditing.
+     */
+    public function createGatewayCardRetry(int $paymentId, int $bookingId, string $providerId, ?string $failureCode): array
+    {
+        $failedPayment = Payment::with('booking')->findOrFail($paymentId);
+        $booking = $failedPayment->booking;
+
+        if (! $booking
+            || $booking->b_id !== $bookingId
+            || $booking->status !== Booking::STATUS_PENDING_PAYMENT
+            || $failedPayment->method !== 'CREDIT_CARD'
+            || $failedPayment->provider_transaction_id !== $providerId) {
+            throw new \RuntimeException('Card retry does not match the current booking payment.');
+        }
+
+        // The gateway already made this attempt terminal. Apply that result
+        // synchronously so a following COMPLETED webhook belongs to the new
+        // local payment attempt rather than the failed one.
+        if ($failedPayment->status === Payment::STATUS_PENDING) {
+            app(PaymockService::class)->applyResult($failedPayment, [
+                'id'           => $providerId,
+                'status'       => 'FAILED',
+                'failure_code' => $failureCode,
+            ], 'card_retry');
+            $failedPayment->refresh();
+        }
+
+        if ($failedPayment->status !== Payment::STATUS_FAILED || $booking->checkExpiry()) {
+            throw new \RuntimeException('Card retry is no longer available.');
+        }
+
+        $retryPayment = $this->createCardRetry($booking, $failedPayment);
+        $gateway = $this->ensureGatewayPayment(app(PaymockService::class), $retryPayment, $booking);
+
+        if (empty($gateway['checkout_url'])) {
+            throw new \RuntimeException('Card retry gateway checkout URL is unavailable.');
+        }
+
+        return [
+            'payment_id'  => $retryPayment->p_id,
+            'checkout_url' => $gateway['checkout_url'],
+        ];
     }
 
     /**

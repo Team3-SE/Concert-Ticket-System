@@ -56,7 +56,12 @@ class PaymockService
             // Redirect กลับเป็นเพียงจุดให้ browser กลับเข้าเว็บเราเท่านั้น
             // ปลายทางจะอ่านสถานะจาก PayMock ซ้ำก่อนตัดสินผล จึงไม่เชื่อ
             // query string หรือผลของ redirect จาก browser.
-            'return_url'   => route('payments.gateway-return', ['bookingId' => $booking->b_id]),
+            // Build a browser URL from APP_URL, never from the Host header of
+            // the current request.  Card retries arrive server-to-server via
+            // host.docker.internal, which browsers on the Windows host cannot
+            // navigate to.
+            'return_url'   => rtrim((string) config('app.url'), '/')
+                . route('payments.gateway-return', ['bookingId' => $booking->b_id], false),
             'expires_in'   => max(60, $expiresIn),
             'metadata'     => ['p_id' => $payment->p_id, 'b_id' => $booking->b_id],
         ];

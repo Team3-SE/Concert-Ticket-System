@@ -142,7 +142,6 @@ Authorization: Bearer {API_KEY}
 | `4000 0000 0000 0119` | ⚠️ ระบบขัดข้อง | `processing_error` | ไม่ใช่ความผิดผู้ใช้ ให้ retry ได้ |
 | `4000 0000 0000 3220` | 🔐 ต้อง OTP (3DS) | `3ds_required` | ค้าง PENDING ไม่ปลดล็อกที่นั่งทันที |
 | `4100 0000 0000 0019` | 🚨 สงสัย Fraud | `fraud_suspected` | บันทึก `system_anomaly` (PAYMENT_FRAUD_CARD_TESTING) |
-| `4000 0000 0000 0341` | ✅ สำเร็จ | - | ความผิดปกติของ Webhook ตั้งจาก Admin |
 
 ---
 

@@ -15,6 +15,7 @@ Route::prefix('checkout')
     ->middleware('chaos')
     ->group(function () {
         Route::get('{publicId}', [CheckoutController::class, 'show'])->name('checkout.show');
+        Route::post('{publicId}/retry-card', [CheckoutController::class, 'retryCard'])->name('checkout.retry-card');
         Route::post('{publicId}/promptpay', [CheckoutController::class, 'processPromptPay'])->name('checkout.promptpay');
         Route::post('{publicId}/simulate', [CheckoutController::class, 'simulate'])->name('checkout.simulate');
     });
