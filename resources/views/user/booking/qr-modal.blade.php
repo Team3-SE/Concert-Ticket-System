@@ -1,9 +1,9 @@
 {{--
  * qr-modal.blade.php
- * popup ชำระเงินด้วย Thai QR (ใช้ในหน้า payment)
- * @Author
- * @Create Date
- * @Update Date 11/11/2569 67160292 ธีรเมธ พลสาย
+ * หน้าเลือกโซนและที่นั่งของคอนเสิร์ต
+ * @Author 67160434 จิตฏิยากร โสภา
+ * @Create Date 13/10/2569
+ * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{-- THAI QR PAYMENT MODAL COMPONENT --}}
 <div x-show="showQrModal"
@@ -30,16 +30,25 @@
         {{-- APP_ENV=local: กดที่ QR เพื่อจำลองว่าชำระเงินสำเร็จ (ยังไม่มี payment provider จริง) --}}
         <div class="qr-placeholder-box"
              @env('local')
-               :class="{ 'is-mock-pay': paymentId }"
-               :title="paymentId ? 'ทดสอบ: กดเพื่อจำลองว่าชำระเงินสำเร็จ' : ''"
+               :class="{ 'is-mock-pay': paymentId && !gateway }"
+               :title="paymentId && !gateway ? 'ทดสอบ: กดเพื่อจำลองว่าชำระเงินสำเร็จ' : ''"
                @click="confirmModalPayment()"
              @endenv
         >
-          <svg class="w-16 h-16 text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          {{-- QR จริงจาก PayMock --}}
+          {{-- กดที่ QR เพื่อเปิดหน้าจำลองแอปธนาคาร (มี bank_simulator_url เฉพาะ APP_ENV=local) --}}
+          <a x-show="gateway && (gateway.qr_image || gateway.qrcode_url)"
+             :href="gateway && gateway.bank_simulator_url ? gateway.bank_simulator_url : null"
+             :title="gateway && gateway.bank_simulator_url ? 'ทดสอบ: กดที่ QR เพื่อเปิดหน้าจำลองแอปธนาคาร' : ''"
+             :style="gateway && gateway.bank_simulator_url ? 'cursor:pointer' : 'cursor:default'"
+             target="_blank" rel="noopener" @click.stop>
+            <img :src="gateway ? (gateway.qr_image || gateway.qrcode_url) : ''" alt="QR พร้อมเพย์" width="240" height="240">
+          </a>
+          <svg x-show="!gateway" class="w-16 h-16 text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-4v-3m-4 3h-2m-2 0H4m0 0v-4m0 4h2m6-11V4m0 0h2m-2 0H8m4 0v3m-4-3H4m0 0v4m0-4h2m0 4v3m0-3h2m4 0h2m-2 0v3m0-3V9m-4 3h2m-2 0H8m4 0v3" />
           </svg>
-          <span class="text-xs font-semibold text-gray-500">QR CODE PLACEHOLDER</span>
-          <span class="text-[10px] text-gray-400 mt-1">(รอเชื่อมต่อระบบชำระเงิน)</span>
+          <span x-show="!gateway" class="text-xs font-semibold text-gray-500">QR CODE PLACEHOLDER</span>
+          <span x-show="!gateway" class="text-[10px] text-gray-400 mt-1">(รอเชื่อมต่อระบบชำระเงิน)</span>
         </div>
 
         {{-- Countdown Timer Box --}}

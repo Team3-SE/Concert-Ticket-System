@@ -3,11 +3,16 @@
 /**
  * routes/web.php
  * route ฝั่ง User (ลูกค้า + คนที่ยังไม่ login) และเข้าสู่ระบบ/ออกจากระบบ
+ * Author :
+ * Created :
+ * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ */
+
+/*
  * หลังบ้านแยกไฟล์ (require ท้ายไฟล์นี้): routes/organizer.php, routes/admin.php, routes/staff.php
  * role ของแต่ละ route ตรวจด้วย middleware role (app/Http/Middleware/EnsureRole.php)
  *   - role:GUEST,USER = ลูกค้าและคนที่ยังไม่ login เท่านั้น (Organizer/Admin/Staff ถูกพากลับหน้าแรกของ role ตัวเอง)
- *   - role:GUEST = เฉพาะคนที่ยังไม่ login (หน้าลืมรหัสผ่าน)
- * Updated : 11/11/2569 67160292 ธีรเมธ พลสาย
+ *   - role:GUEST = เฉพาะคนที่ยังไม่ login (หน้าต่างลืมรหัสผ่าน)
  */
 
 use Illuminate\Support\Facades\Route;
@@ -15,7 +20,6 @@ use App\Http\Controllers\User\OrderController;
 use App\Http\Controllers\User\ProfileController;
 use App\Http\Controllers\User\TicketController;
 
-Route::view('/welcome', 'welcome');
 // ===== จัดการรูปภาพคอนเสิร์ต (หน้าเดิม ยังไม่ได้จำกัด role: view อยู่ที่ organizer/concerts/manage-images) =====
 Route::get('/manage-images', [\App\Http\Controllers\Organizer\ConcertImageController::class, 'index'])->name('manage.images');
 Route::put('/manage/concerts/{concertId}', [\App\Http\Controllers\Organizer\ConcertImageController::class, 'update'])->name('manage.concerts.update');
@@ -44,11 +48,16 @@ Route::middleware('role:GUEST,USER')->group(function () {
     Route::get('/payment', [\App\Http\Controllers\User\PaymentController::class, 'index']);
 
     // ===== สมัครสมาชิก + ยืนยันอีเมล =====
-    Route::post('/auth/register', [\App\Http\Controllers\AuthController::class, 'register'])->name('auth.register');
+    // หน้าแจ้งตรวจอีเมลเป็นหน้าต่างใน user/partials/auth-modals แล้ว: GET /email/verify (ลิงก์เดิม) พาไปหน้าแรกพร้อมเปิดหน้าต่าง
+    Route::post('/auth/register', [\App\Http\Controllers\AuthController::class, 'register'])
+        ->middleware('throttle:5,1,register')->name('auth.register');
 
     Route::get('/email/verify', [\App\Http\Controllers\User\EmailVerificationController::class, 'notice'])->name('verification.notice');
-    Route::get('/email/verify/{token}', [\App\Http\Controllers\User\EmailVerificationController::class, 'verify'])
+    // GET = หน้าให้กดปุ่มยืนยัน (ไม่สร้างบัญชี กันโปรแกรมสแกนลิงก์ของอีเมลเปิดลิงก์แทนผู้ใช้), POST = สร้างบัญชีจริง
+    Route::get('/email/verify/{token}', [\App\Http\Controllers\User\EmailVerificationController::class, 'confirm'])
         ->middleware(['signed', 'throttle:6,1,verify-email'])->name('verification.verify');
+    Route::post('/email/verify/{token}', [\App\Http\Controllers\User\EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1,verify-email-confirm'])->name('verification.confirm');
     Route::post('/email/resend', [\App\Http\Controllers\User\EmailVerificationController::class, 'resend'])
         ->middleware('throttle:3,1,verify-resend')->name('verification.resend');
 });
@@ -84,6 +93,11 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
     // สร้างรายการชำระเงิน + ออกหมายเลขคำสั่งซื้อ (แสดงในหน้าต่าง QR)
     Route::post('/payments', [\App\Http\Controllers\User\PaymentController::class, 'store'])->name('payments.store');
 
+    // Hosted card checkout กลับมาที่นี่เพื่อ reconcile กับ gateway ฝั่ง backend ก่อนแสดงผล
+    Route::get('/bookings/{bookingId}/payment-return', [\App\Http\Controllers\User\PaymentController::class, 'gatewayReturn'])
+        ->whereNumber('bookingId')
+        ->name('payments.gateway-return');
+
     // สถานะการจอง (หน้าชำระเงินใช้ตรวจตอนหมดเวลา)
     Route::get('/bookings/{bookingId}/status', [\App\Http\Controllers\User\PaymentController::class, 'status'])
         ->whereNumber('bookingId')
@@ -101,11 +115,24 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
 
 });
 
+// ===== Webhook จาก PayMock (ไม่ต้อง login/CSRF ตรวจด้วยลายเซ็น HMAC ใน X-Signature) =====
+Route::post('/webhooks/paymock', [\App\Http\Controllers\PaymockWebhookController::class, 'handle'])
+    ->middleware('throttle:120,1,paymock-webhook')->name('webhooks.paymock');
+
+// Internal HMAC-authenticated bridge: PayMock uses this to create the next
+// Concert payment attempt while keeping the browser on hosted card checkout.
+Route::post('/internal/paymock/card-retry', [\App\Http\Controllers\PaymockCardRetryController::class, 'handle'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->middleware('throttle:30,1,paymock-card-retry')
+    ->name('internal.paymock.card-retry');
+
 // ===== เข้าสู่ระบบ / ออกจากระบบ (ใช้ร่วมทุก role: หน้าต่างเข้าสู่ระบบเดียวกัน แล้วพาไปหน้าแรกของ role) =====
-Route::post('/auth/login',  [\App\Http\Controllers\AuthController::class, 'login'])->name('auth.login');
+Route::post('/auth/login',  [\App\Http\Controllers\AuthController::class, 'login'])
+    ->middleware('throttle:10,1,login')->name('auth.login');
 Route::post('/auth/logout', [\App\Http\Controllers\AuthController::class, 'logout'])->name('auth.logout');
 
 // ===== ลืมรหัสผ่าน: ส่งรหัส 6 หลักทางอีเมล → ยืนยันรหัส → ตั้งรหัสผ่านใหม่ (เฉพาะคนที่ยังไม่ได้เข้าสู่ระบบ) =====
+// ทุกขั้นเป็นหน้าต่างใน user/partials/auth-modals: GET /forgot, /verify, /reset (ลิงก์เดิม) พาไปหน้าแรกพร้อมเปิดหน้าต่างขั้นนั้น
 // throttle:จำนวนครั้ง,นาที,ชื่อ – ใส่ชื่อแยกแต่ละ route ไม่งั้นทุก route ที่ใช้ throttle จะนับรวมกันต่อ IP
 Route::middleware('role:GUEST')
     ->prefix('password')

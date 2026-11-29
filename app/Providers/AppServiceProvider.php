@@ -1,16 +1,29 @@
 <?php
 
+/**
+ * AppServiceProvider
+ * ตั้งค่าบริการเริ่มต้นของแอปพลิเคชัน เช่น View Composer และรูปแบบวันเวลา (พ.ศ.)
+ * Author :
+ * Created :
+ * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ */
+
 namespace App\Providers;
 
+use App\View\Composers\AuthModalComposer;
 use Carbon\Carbon as BaseCarbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
     /**
+     * register()
      * Register any application services.
+     *
+     * @return void ไม่มีค่าส่งกลับ
      */
     public function register(): void
     {
@@ -18,10 +31,16 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * boot()
      * Bootstrap any application services.
+     *
+     * @return void ไม่มีค่าส่งกลับ
      */
     public function boot(): void
     {
+        // ข้อมูลหน้าต่างเข้าสู่ระบบ/สมัครสมาชิก/ลืมรหัสผ่าน/ตรวจอีเมล (user/partials/auth-modals)
+        View::composer('user.partials.auth-modals', AuthModalComposer::class);
+
         // รูปแบบวันเวลามาตรฐานของระบบ: ว/ด/ป(พ.ศ.) และเวลา 24 ชม.
         //   $dt->thDate()     -> 16/10/2569
         //   $dt->thDateLong() -> 16 ตุลาคม 2569

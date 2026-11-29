@@ -37,7 +37,8 @@
 | `user/partials/navbar.css` | `user/partials/navbar` | แถบด้านบน ชื่อ/รูปโปรไฟล์ |
 | `user/partials/sidebar.css` | `user/partials/sidebar` | เมนูซ้าย (หน้า account) |
 | `user/partials/auth-modal.css` | `user/partials/auth-modals` | หน้าต่างเข้าสู่ระบบ/สมัครสมาชิก (ทุกหน้า ตอนยังไม่ login) |
-| `user/auth/verify-notice.css` | `user/auth/verify-notice` | หน้าแจ้งให้ตรวจอีเมลหลังสมัครสมาชิก |
+| `user/auth/verify-notice.css` | `user/auth/partials/verify-email-modal`, `forgot-modal` | หน้าต่างแจ้งให้ตรวจอีเมลหลังสมัครสมาชิก + กล่อง/ปุ่มที่หน้าต่างลืมรหัสผ่านใช้ร่วม (ครอบด้วย `.auth-flow`) |
+| `user/auth/password-reset.css` | `user/auth/partials/forgot-modal`, `reset-steps` | หน้าต่างลืมรหัสผ่าน 3 ขั้น (ครอบด้วย `.auth-flow`) |
 | `user/concerts/home.css` | `user/concerts/home`, `user/partials/concert-card` | หน้า Home + การ์ดคอนเสิร์ต |
 | `user/concerts/index.css` | `user/concerts/index` | หน้าคอนเสิร์ตทั้งหมด (Show All) |
 | `user/concerts/search.css` | `user/concerts/home`, `user/concerts/index` | ช่องค้นหา + รายการแนะนำ |
@@ -49,11 +50,11 @@
 | `organizer/concerts/manage-images.css` | `organizer/concerts/manage-images` | หน้าจัดการรูปคอนเสิร์ต (ยังใช้ `layouts/user` จึงรวมอยู่ใน `user.css`) |
 | `organizer/dashboard.css` | `organizer/dashboard` | แผงควบคุมของ Organizer (ไฟล์ตั้งต้น) |
 | `organizer/check-in.css` | `organizer/check-in` | ตรวจสอบสิทธิ์เข้างานของ Organizer (ไฟล์ตั้งต้น) |
+| `organizer/concerts/concert-management.css` | `organizer/concerts/concert-management` | หน้าจัดการคอนเสิร์ต |
 | `admin/users.css` | `admin/users/index` | จัดการผู้ใช้ของ Admin (ไฟล์ตั้งต้น) |
 | `backoffice/layout.css` | `layouts/backoffice`, `partials/backoffice/*` | โครงหลังบ้าน Organizer + Admin: sidebar, แถบด้านบน, `.bo-title`, `.bo-card`, `.bo-empty` |
 | `staff/layout.css` | `layouts/staff` | โครงหน้า Staff (โทนมืด มือถือก่อน) |
 | `staff/check-in.css` | `staff/check-in` | หน้าตรวจสอบสิทธิ์เข้างานของ Staff |
-| `app.css` | `welcome` | หน้า welcome ของ Laravel (Tailwind) — ไม่เกี่ยวกับหน้าอื่น |
 
 ## class บน `<body>` (กันสไตล์ชนกันระหว่างหน้า)
 
@@ -63,12 +64,12 @@
 | body class | ไฟล์ |
 |---|---|
 | `page-home` | `user/concerts/home.css` |
-| `page-verify` | `user/auth/verify-notice.css` |
 | `page-concerts` | `user/concerts/index.css` |
 | `page-payment` | `user/booking/payment.css` |
 | `page-account` | `user/account/account.css` |
 | `page-organizer-dashboard` | `organizer/dashboard.css` |
 | `page-organizer-check-in` | `organizer/check-in.css` |
+| `page-organizer-concert-management` | `organizer/concerts/concert-management.css` |
 | `page-admin-users` | `admin/users.css` |
 | `bo` (ใส่ให้อัตโนมัติ) | `backoffice/layout.css` — หน้า Organizer/Admin เพิ่ม class ของหน้าเองต่อท้ายได้ |
 | `st` (ใส่ให้อัตโนมัติ) | `staff/layout.css`, `staff/check-in.css` |
