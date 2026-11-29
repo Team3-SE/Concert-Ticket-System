@@ -5,7 +5,7 @@
  * ติดต่อ PayMock (mock payment gateway ในโฟลเดอร์ paymentsgateway) สร้างรายการชำระเงิน ตรวจลายเซ็น webhook
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 29/11/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -45,7 +45,8 @@ class PaymockService
      * @param Payment $payment PENDING
      * @param Booking $booking ข้อมูลการจอง
      * @param int $attempt ครั้งที่สร้างที่ gateway ของ payment นี้
-     * @return array ข้อมูล gateway { id, qrcode_url, checkout_url, attempt } throws : \RuntimeException เมื่อติดต่อ gateway ไม่ได้หรือถูกปฏิเสธ
+     * @return array ข้อมูล gateway { id, qrcode_url, checkout_url, attempt }
+     * @throws \RuntimeException เมื่อติดต่อ gateway ไม่ได้หรือถูกปฏิเสธ
      */
     public function createPayment(Payment $payment, Booking $booking, int $attempt): array
     {
@@ -53,7 +54,9 @@ class PaymockService
         $orderCode = $payment->payment_metadata['orderCode'] ?? null;
 
         $body = [
-            'payment_id'   => $payment->p_id . '-' . $attempt,
+            // รหัสนี้ใช้เป็น Idempotency-Key ด้วย: ใส่เวลาสร้างของ payment เพื่อไม่ให้ชนกับรายการเก่าที่ PayMock จำไว้
+            // เมื่อฐานข้อมูลระบบหลักถูกรีเซ็ตแล้ว p_id เริ่มนับใหม่ (ไม่งั้น PayMock จะตอบรายการเก่ากลับมา)
+            'payment_id'   => $payment->p_id . '-' . ($payment->created_at?->format('YmdHis') ?? '0') . '-' . $attempt,
             'booking_ref'  => $orderCode,
             'amount'       => (float) $payment->amount,
             'method'       => self::METHOD_MAP[$payment->method] ?? 'promptpay',
@@ -215,7 +218,7 @@ class PaymockService
 
     /**
      * findPayment($data)
-     * หา payment ของระบบหลักจากข้อมูลที่ PayMock ส่งมา (ใช้ id ของ gateway ก่อน ไม่เจอค่อยใช้ payment_id รูปแบบ "{p_id}-{attempt}")
+     * หา payment ของระบบหลักจากข้อมูลที่ PayMock ส่งมา (ใช้ id ของ gateway ก่อน ไม่พบก็ถือว่าไม่ใช่รายการของระบบนี้)
      * รายการที่ถูกแทนที่ด้วยครั้งใหม่แล้ว provider_transaction_id จะเปลี่ยน จึงไม่ตรงและถูกข้าม
      *
      * @param array $data ข้อมูล

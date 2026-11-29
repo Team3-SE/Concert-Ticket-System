@@ -11,8 +11,18 @@
         @media (prefers-color-scheme: dark) { :root { --ink:#e8ecf5; --muted:#9aa5ba; --line:#33405a; --paper:#0e1526; --card:#16203a; --accent:#6b8cff; --accent-d:#8aa3ff; --err:#ff8a80; --ok:#5fd0a3; --warn-bg:#3a3012; --warn-ink:#f3d98a; } }
         * { box-sizing:border-box; }
         html, body { margin:0; }
-        body { font-family:"IBM Plex Sans Thai",system-ui,sans-serif; background:var(--paper); color:var(--ink); font-size:16px; line-height:1.55; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:0 16px 32px; }
-        .wrap { width:100%; max-width:440px; margin-top:28px; }
+        body { font-family:"IBM Plex Sans Thai",system-ui,sans-serif; background:var(--paper); color:var(--ink); font-size:16px; line-height:1.55; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:0 max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left)); }
+        .wrap { width:100%; max-width:480px; margin:28px auto 0; }
+        .layout { display:block; } .side { margin-bottom:16px; }
+        /* แท็บเล็ตแนวตั้ง: ขยายความกว้างฟอร์มให้อ่านและกดง่ายขึ้น */
+        @media (min-width:640px) { .wrap { max-width:600px; margin-top:40px; } .card { padding:28px; } }
+        /* แท็บเล็ตแนวนอน / คอมพิวเตอร์: แบ่ง 2 คอลัมน์ ซ้ายสรุปรายการ (ค้างอยู่ขณะเลื่อน) ขวาฟอร์มชำระเงิน */
+        @media (min-width:900px) { .wrap { max-width:980px; } .layout { display:grid; grid-template-columns:minmax(280px,2fr) 3fr; gap:24px; align-items:start; } .side { position:sticky; top:24px; margin-bottom:0; } .summary { margin-bottom:0; } .card { padding:32px; } }
+        @media (min-width:1400px) { body { font-size:17px; } .wrap { max-width:1060px; margin-top:56px; } }
+        /* จอเล็กมาก (เช่น 320px) */
+        @media (max-width:380px) { .card { padding:18px; } .summary .amount { font-size:30px; } .logo { font-size:18px; } .secure { font-size:12px; } .row { gap:8px; } }
+        /* จอเตี้ย (มือถือแนวนอน) */
+        @media (max-height:520px) and (orientation:landscape) { .wrap { margin-top:12px; } }
         header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
         .logo { display:flex; align-items:center; gap:10px; font-weight:700; font-size:20px; letter-spacing:-.01em; }
         .logo svg { width:30px; height:30px; }
@@ -21,7 +31,7 @@
         .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:24px; }
         .summary { margin-bottom:16px; }
         .summary .merchant { color:var(--muted); font-size:14px; }
-        .summary .amount { font-size:36px; font-weight:700; letter-spacing:-.02em; margin:2px 0 10px; }
+        .summary .amount { font-size:clamp(30px,5vw,40px); font-weight:700; letter-spacing:-.02em; margin:2px 0 10px; }
         .summary dl { margin:0; border-top:1px solid var(--line); padding-top:10px; display:grid; grid-template-columns:auto 1fr; gap:4px 16px; font-size:14px; }
         .summary dt { color:var(--muted); } .summary dd { margin:0; text-align:right; overflow-wrap:anywhere; }
         h2 { font-size:17px; margin:0 0 16px; font-weight:600; }
@@ -55,6 +65,8 @@
         <div class="secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>เข้ารหัส SSL/TLS</div>
     </header>
 
+    <div class="layout">
+    <aside class="side">
     <section class="card summary" aria-label="สรุปรายการ">
         <div class="merchant">PayMock Secure Checkout</div>
         <div class="amount">฿{{ number_format($payment->amount, 2) }}</div>
@@ -63,6 +75,8 @@
             <dt>รายการ</dt><dd>ชำระเงินผ่านบัตรเครดิต/เดบิต</dd>
         </dl>
     </section>
+    </aside>
+    <div class="main">
 
     @php
         $failureMessages = [
@@ -107,6 +121,9 @@
         <div class="accepted" aria-label="บัตรที่รองรับ"><span class="chip">VISA</span><span class="chip">Mastercard</span><span class="chip">JCB</span><span class="chip">Amex</span></div>
         <p class="hint" style="text-align:center; margin:14px 0 0">ระบบจำลอง PayMock: ผลการทดสอบขึ้นอยู่กับเลขบัตรที่กำหนดในระบบ</p>
     </section>
+
+    </div>
+    </div>
 
     <footer><a href="#">เงื่อนไขการใช้บริการ</a><a href="#">นโยบายความเป็นส่วนตัว</a><a href="#">ติดต่อเรา</a><div style="margin-top:8px">paymock เป็นระบบจำลองเพื่อการทดสอบ ไม่มีการตัดเงินจริง</div></footer>
 </main>
