@@ -57,7 +57,9 @@ class ConcertImageController extends Controller
         Concert::STATUS_DRAFT     => 'ฉบับร่าง (ไม่แสดงหน้าเว็บ)',
         Concert::STATUS_SCHEDULED => 'เร็ว ๆ นี้ (ยังไม่เปิดขาย)',
         Concert::STATUS_ON_SALE   => 'เปิดขาย',
-        Concert::STATUS_SOLD_OUT  => 'ขายหมด',
+        Concert::STATUS_PAUSED    => 'ปิดการจำหน่ายชั่วคราว',
+        Concert::STATUS_SOLD_OUT  => 'ปิดการจำหน่าย',
+        Concert::STATUS_CLOSED    => 'ปิดการจำหน่าย (เปิดตรวจเข้างาน)',
         Concert::STATUS_CANCELLED => 'ยกเลิกการแสดง',
     ];
 

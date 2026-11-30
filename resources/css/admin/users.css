@@ -1,11 +1,47 @@
 /*
  * resources/css/admin/users.css
- * หน้าที่ : จัดการผู้ใช้ของ Admin: ตาราง ค้นหา กรองบทบาท ป้ายบทบาท/สถานะ และ modal เพิ่ม/ระงับบัญชี
- * ใช้กับ : admin/users/index.blade.php (<body class="bo page-admin-users">)
+ * หน้าที่ : ฟอร์มทดสอบส่งคำเชิญสร้างบัญชี Organizer/Admin
+ * ใช้กับ : admin/mock/users/index.blade.php (<body class="bo page-admin-mock-users">)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
+ * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
  */
 
-/* Scoped to <body class="page-admin-users"> — เขียน rule ของหน้านี้โดยขึ้นต้นด้วย .page-admin-users */
+/* Scoped to <body class="page-admin-mock-users"> */
 
-.page-admin-users{}
+.page-admin-mock-users .admin-users{display:flex;flex-direction:column;gap:16px;}
+.page-admin-mock-users .admin-organizer-invite{display:flex;flex-direction:column;gap:20px;}
+.page-admin-mock-users .admin-organizer-invite__heading h2{margin:0 0 6px;color:#1c2842;font-size:20px;font-weight:600;}
+.page-admin-mock-users .admin-organizer-invite__heading p{margin:0;color:#64748b;font-size:14px;}
+.page-admin-mock-users .admin-organizer-invite__form label{display:block;margin-bottom:8px;color:#1c2842;font-size:14px;font-weight:600;}
+.page-admin-mock-users .admin-organizer-invite__controls{display:flex;align-items:flex-end;gap:8px;max-width:1120px;}
+.page-admin-mock-users .admin-organizer-invite__field{display:flex;flex:1;flex-direction:column;min-width:0;}
+.page-admin-mock-users .admin-organizer-invite__field--organization{flex:0 0 220px;}
+.page-admin-mock-users .admin-organizer-invite__field--role{flex:0 0 160px;}
+.page-admin-mock-users .admin-organizer-invite__new-organization{display:flex;flex-direction:column;margin-top:12px;}
+.page-admin-mock-users .admin-organizer-invite__controls input,
+.page-admin-mock-users .admin-organizer-invite__controls select{
+  width:100%;height:44px;padding:0 14px;border:1px solid #cbd5e1;border-radius:8px;
+  background:#fff;color:#1c2842;font:inherit;font-size:16px;
+}
+.page-admin-mock-users .admin-organizer-invite__controls input:focus,
+.page-admin-mock-users .admin-organizer-invite__controls select:focus{border-color:#0b2f61;outline:2px solid rgba(11,47,97,.14);}
+.page-admin-mock-users .admin-organizer-invite__controls button{
+  min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#0b2f61;color:#fff;
+  font:inherit;font-size:16px;font-weight:500;cursor:pointer;transition:background .15s ease;
+}
+.page-admin-mock-users .admin-organizer-invite__controls button:hover{background:#153c7a;}
+.page-admin-mock-users .admin-organizer-invite__controls button:disabled{opacity:.65;cursor:wait;}
+.page-admin-mock-users .admin-organizer-invite__feedback{
+  margin:12px 0 0;padding:12px 14px;border-radius:8px;font-size:14px;line-height:1.5;
+}
+.page-admin-mock-users .admin-organizer-invite__feedback[data-state="success"]{background:#dcfce7;color:#166534;}
+.page-admin-mock-users .admin-organizer-invite__feedback[data-state="error"]{background:#fee2e2;color:#b91c1c;}
+.page-admin-mock-users .admin-organizer-invite__error{margin:8px 0 0;color:#b91c1c;font-size:13px;}
+.page-admin-mock-users .admin-organizer-invite__hint{margin:0;color:#64748b;font-size:13px;}
+.page-admin-mock-users .admin-organizer-invite__controls [hidden]{display:none !important;}
+@media(max-width:520px){
+  .page-admin-mock-users .admin-organizer-invite__controls{align-items:stretch;flex-direction:column;}
+  .page-admin-mock-users .admin-organizer-invite__field--organization{flex-basis:auto;}
+  .page-admin-mock-users .admin-organizer-invite__field--role{flex-basis:auto;}
+}

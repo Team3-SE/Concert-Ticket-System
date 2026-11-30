@@ -20,12 +20,27 @@
 @php
   // สีป้ายสถานะ
   $statusStyle = [
-    'ON_SALE'   =>'bg-green-100 text-green-700',
-    'SCHEDULED' =>'bg-yellow-100 text-yellow-700',
-    'SOLD_OUT'  =>'bg-red-100 text-red-700',
-    'DRAFT'     =>'bg-gray-200 text-gray-600',
+    'ON_SALE' => 'bg-green-100 text-green-700',
+    'SCHEDULED' => 'bg-yellow-100 text-yellow-700',
+    'PAUSED' => 'bg-red-100 text-red-700',
+    'SOLD_OUT' => 'bg-blue-100 text-blue-700',
+    'SALE_CLOSED' => 'bg-blue-100 text-blue-700',
+    'CLOSED' => 'bg-blue-100 text-blue-700',
+    'COMPLETED' => 'bg-slate-100 text-slate-700',
+    'DRAFT' => 'bg-gray-200 text-gray-600',
+    'CANCELLED' => 'bg-red-100 text-red-700',
   ];
-  $statusShort = ['ON_SALE' =>'เปิดขาย', 'SCHEDULED' =>'เร็ว ๆ นี้', 'SOLD_OUT' =>'ขายหมด', 'DRAFT' =>'ฉบับร่าง'];
+  $statusShort = [
+    'ON_SALE' => 'เปิดขาย',
+    'SCHEDULED' => 'เร็ว ๆ นี้',
+    'PAUSED' => 'ปิดจำหน่ายชั่วคราว',
+    'SOLD_OUT' => 'ปิดการจำหน่าย',
+    'SALE_CLOSED' => 'ปิดการจำหน่าย',
+    'CLOSED' => 'ปิดการจำหน่าย',
+    'COMPLETED' => 'เสร็จสิ้น',
+    'DRAFT' => 'ฉบับร่าง',
+    'CANCELLED' => 'ยกเลิกการแสดง',
+  ];
 
   // class ของช่องกรอก (ขอบแดงเมื่อฟิลด์นั้นมี error)
   $field = fn ($name) =>'w-full rounded-lg border px-3 py-2 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 '
@@ -112,7 +127,10 @@
       </div>
       <div class="max-h-[260px] lg:max-h-[calc(100vh-190px)] overflow-y-auto divide-y divide-gray-50">
         @foreach($concerts as $c)
-          @php $isCurrent = $c->c_id === $selected->c_id; @endphp
+          @php
+            $isCurrent = $c->c_id === $selected->c_id;
+            $displayStatus = $c->displayStatus();
+          @endphp
           <a href="{{ route('manage.images', ['concert' =>$c->c_id]) }}"
              data-search="{{ \Illuminate\Support\Str::lower($c->name . ' ' . $c->artist . ' ' . $c->concert_code) }}"
              x-show="!q || $el.dataset.search.includes(q.toLowerCase())"
@@ -126,8 +144,8 @@
             <div class="min-w-0">
               <p class="text-sm font-semibold text-gray-800 truncate">{{ $c->name }}</p>
               <p class="text-[11px] text-gray-400 truncate">{{ $c->concert_code }} · {{ $c->event_datetime->thDate() }}</p>
-              <span class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full font-semibold {{ $statusStyle[$c->status] ?? 'bg-gray-200 text-gray-600' }}">
-                {{ $statusShort[$c->status] ?? $c->status }}
+              <span class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full font-semibold {{ $statusStyle[$displayStatus] ?? 'bg-gray-200 text-gray-600' }}">
+                {{ $statusShort[$displayStatus] ?? $displayStatus }}
               </span>
             </div>
           </a>

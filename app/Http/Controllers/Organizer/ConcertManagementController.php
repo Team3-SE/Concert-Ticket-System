@@ -23,8 +23,6 @@ use Illuminate\View\View;
 
 class ConcertManagementController extends Controller
 {
-    private const STATUS_PAUSED = 'PAUSED';
-
     private const PER_PAGE = 10;
 
     private const SUGGEST_LIMIT = 6;
@@ -40,7 +38,7 @@ class ConcertManagementController extends Controller
         'ON_SALE' => 'กำลังเปิดจำหน่าย',
         'CLOSED' => 'ปิดการจำหน่าย',
         'DRAFT' => 'ยังไม่เผยแพร่',
-        self::STATUS_PAUSED => 'ปิดการจำหน่ายชั่วคราว',
+        Concert::STATUS_PAUSED => 'ปิดการจำหน่ายชั่วคราว',
         'COMPLETED' => 'เสร็จสิ้น',
     ];
 
@@ -147,9 +145,7 @@ class ConcertManagementController extends Controller
                     'status' => $item['status'],
                     'status_label' => $item['status_label'],
                     'poster' => $item['poster'],
-                    'url' => $item['editable']
-                        ? route('organizer.concerts.edit', $item['id'])
-                        : url('/organizer/check-concert?concert_id='.$item['id']),
+                    'url' => route('organizer.concerts.check', ['concertId' => $item['id']]),
                 ];
             });
 
@@ -229,21 +225,10 @@ class ConcertManagementController extends Controller
         match ($status) {
             'SCHEDULED' => $query->whereDisplayStatus(Concert::STATUS_SCHEDULED),
             'ON_SALE' => $query->whereDisplayStatus(Concert::STATUS_ON_SALE),
-            'CLOSED' => $query->where(function ($closed) {
-                $closed->whereDisplayStatus(Concert::STATUS_SOLD_OUT)
-                    ->orWhere(function ($saleClosed) {
-                        $saleClosed->where('status', Concert::STATUS_ON_SALE)
-                            ->where(fn ($event) => $event->whereNull('event_datetime')->orWhere('event_datetime', '>', now()))
-                            ->whereNotNull('sale_end_datetime')
-                            ->where('sale_end_datetime', '<', now());
-                    });
-            }),
+            'CLOSED' => $query->whereDisplayStatus(Concert::STATUS_SOLD_OUT),
             'DRAFT' => $query->where('status', Concert::STATUS_DRAFT),
-            self::STATUS_PAUSED => $query->where('status', self::STATUS_PAUSED)
-                ->where(fn ($event) => $event->whereNull('event_datetime')->orWhere('event_datetime', '>', now())),
-            'COMPLETED' => $query->whereNotIn('status', [Concert::STATUS_DRAFT, Concert::STATUS_CANCELLED])
-                ->whereNotNull('event_datetime')
-                ->where('event_datetime', '<=', now()),
+            Concert::STATUS_PAUSED => $query->whereDisplayStatus(Concert::STATUS_PAUSED),
+            'COMPLETED' => $query->whereDisplayStatus(Concert::DISPLAY_COMPLETED),
             default => null,
         };
     }
@@ -257,11 +242,10 @@ class ConcertManagementController extends Controller
      */
     private function presentConcert(Concert $concert): array
     {
-        $displayStatus = $concert->status === self::STATUS_PAUSED && ! $concert->hasEnded()
-            ? self::STATUS_PAUSED
-            : $concert->displayStatus();
+        $displayStatus = $concert->displayStatus();
         $statusLabels = self::STATUS_FILTERS + [
             Concert::STATUS_SOLD_OUT => 'ปิดการจำหน่าย',
+            Concert::STATUS_CLOSED => 'ปิดการจำหน่าย',
             Concert::STATUS_CANCELLED => 'ยกเลิกการแสดง',
             Concert::DISPLAY_SALE_CLOSED => 'ปิดการจำหน่าย',
         ];

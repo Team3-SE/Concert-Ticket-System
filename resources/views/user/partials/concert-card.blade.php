@@ -18,6 +18,8 @@
   [$btnClass, $btnText] = match ($concert->displayStatus()) {
       \App\Models\Concert::STATUS_ON_SALE       => ['buy', 'Buy Now'],
       \App\Models\Concert::STATUS_SOLD_OUT      => ['sold-out', 'Sold out'],
+      \App\Models\Concert::STATUS_PAUSED       => ['sold-out', 'Sales paused'],
+      \App\Models\Concert::STATUS_CLOSED       => ['sold-out', 'Sales closed'],
       \App\Models\Concert::STATUS_CANCELLED     => ['sold-out', 'Cancelled'],
       \App\Models\Concert::DISPLAY_COMPLETED    => ['sold-out', 'Ended'],
       \App\Models\Concert::DISPLAY_SALE_CLOSED  => ['sold-out', 'Sales closed'],

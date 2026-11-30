@@ -11,13 +11,18 @@
 /*
  * โหลดจาก routes/web.php
  * เมนูใน sidebar (partials/backoffice/sidebar) ผูกกับชื่อ route ไว้แล้ว เพิ่ม route ชื่อเหล่านี้แล้วเมนูจะกดได้เอง:
- *   organizer.concerts.index (จัดการคอนเสิร์ต), organizer.buyers.index (รายการผู้ซื้อตั๋ว),
- *   organizer.staff.index (จัดการเจ้าหน้าที่)
+ * organizer.concerts.index (จัดการคอนเสิร์ต), organizer.buyers.index (รายการผู้ซื้อตั๋ว),
+ * organizer.staff.index (จัดการเจ้าหน้าที่)
+ * Author : 67160292 ธีรเมธ พลสาย
+ * Created : 27/10/2569
+ * Updated : 26/11/2569 67160279 กนกพล แซ่ตั๊น
  */
 
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\Organizer\ConcertManagementController;
+use App\Http\Controllers\Organizer\ConcertController;
 use App\Http\Controllers\Organizer\DashboardController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('organizer')
@@ -30,6 +35,17 @@ Route::prefix('organizer')
         // แผงควบคุม (Dashboard) – หน้าแรกหลัง login
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+        // รองรับลิงก์จากหน้าอื่นแบบ /organizer/concert?concert_id={id}
+        Route::get('/concert', function (Request $request) {
+            $concertId = (int) $request->query('concert_id');
+
+            if ($concertId > 0) {
+                return redirect()->route('organizer.concerts.check', ['concertId' => $concertId]);
+            }
+
+            return redirect()->route('organizer.concerts.index');
+        })->name('concert.detail');
+
         // จัดการคอนเสิร์ต
         Route::get('/concerts', [ConcertManagementController::class, 'index'])->name('concerts.index');
         Route::get('/concerts/suggest', [ConcertManagementController::class, 'suggest'])->name('concerts.suggest');
@@ -39,6 +55,21 @@ Route::prefix('organizer')
         Route::delete('/concerts/{concertId}', [ConcertManagementController::class, 'destroy'])
             ->whereNumber('concertId')
             ->name('concerts.destroy');
+
+        // ตรวจสอบรายละเอียดคอนเสิร์ต ผังที่นั่ง และรายงานยอดขาย
+        Route::get('/concerts/{concertId}/check', [ConcertController::class, 'checkConcert'])
+            ->whereNumber('concertId')
+            ->name('concerts.check');
+
+        // ดึงข้อมูลสถานะคอนเสิร์ตและผังที่นั่งแบบ Real-time (JSON)
+        Route::get('/concerts/{concertId}/check/realtime', [ConcertController::class, 'getRealtimeConcertStatus'])
+            ->whereNumber('concertId')
+            ->name('concerts.check.realtime');
+
+        // เปลี่ยนสถานะการเปิดหรือหยุดจำหน่ายคอนเสิร์ต
+        Route::post('/concerts/{concertId}/status', [ConcertController::class, 'updateStatus'])
+            ->whereNumber('concertId')
+            ->name('concerts.update-status');
 
         // ตรวจสอบสิทธิ์เข้างาน (แบบจอคอม) – ใช้ระบบตรวจตั๋วเดียวกับหน้า Staff
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');

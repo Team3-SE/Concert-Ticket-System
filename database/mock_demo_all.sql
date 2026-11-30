@@ -2,8 +2,8 @@
 -- Mock ข้อมูลเดโมครบทุกฟังก์ชัน (17 คอนเสิร์ต รวมคอนเสิร์ตที่ยกเลิก 1 รายการ, ผู้ใช้ทุกบทบาท, ออเดอร์, ตั๋ว) สำหรับนำเสนอ PO
 -- โครงสร้างฐานข้อมูล v3.4.2 (แปลงจากไฟล์เดิมที่ใช้ schema v3.1.0)
 -- รันใน MySQL Workbench ทั้งไฟล์ (Ctrl+Shift+Enter) ฐานข้อมูล concert_db (ต้อง php artisan migrate ให้เป็น v3.4.2 ก่อน)
--- คำเตือน: ล้างข้อมูลเดิมในทุกตารางก่อนสร้างใหม่
--- ทุกบัญชีใช้รหัสผ่าน Password123!  (เช่น user1@example.com, organizer@gmm.local, admin@concert.local)
+-- คำเตือน: ล้างข้อมูลเดิมในทุกตารางก่อนสร้างใหม่admin@concert.local
+-- ทุกบัญชีใช้รหัสผ่าน Password123!  (เช่น user1@example.com, organizer@gmm.local, )
 -- ไม่ใส่โปสเตอร์/แบนเนอร์ (poster_path, banner_path = NULL) ให้อัปโหลดเองที่หน้า /manage-images
 -- ผังที่นั่งอ้างไฟล์ seat-maps/demo-*.png: ต้องวางรูปไว้ที่ storage/app/public/seat-maps/
 -- สิ่งที่เปลี่ยนจากไฟล์เดิม:
