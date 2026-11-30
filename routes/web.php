@@ -7,53 +7,63 @@
  * role ของแต่ละ route ตรวจด้วย middleware role (app/Http/Middleware/EnsureRole.php)
  *   - role:GUEST,USER = ลูกค้าและคนที่ยังไม่ login เท่านั้น (Organizer/Admin/Staff ถูกพากลับหน้าแรกของ role ตัวเอง)
  *   - role:GUEST = เฉพาะคนที่ยังไม่ login (หน้าต่างลืมรหัสผ่าน)
- * Updated : 15/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
  */
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Organizer\ConcertImageController;
+use App\Http\Controllers\Organizer\PasswordSetupController;
+use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PaymockWebhookController;
+use App\Http\Controllers\User\BookingController;
+use App\Http\Controllers\User\ConcertController;
+use App\Http\Controllers\User\EmailVerificationController;
+use App\Http\Controllers\User\HomeController;
 use App\Http\Controllers\User\OrderController;
+use App\Http\Controllers\User\PaymentController;
 use App\Http\Controllers\User\ProfileController;
 use App\Http\Controllers\User\TicketController;
+use Illuminate\Support\Facades\Route;
 
 // ===== จัดการรูปภาพคอนเสิร์ต (หน้าเดิม ยังไม่ได้จำกัด role: view อยู่ที่ organizer/concerts/manage-images) =====
-Route::get('/manage-images', [\App\Http\Controllers\Organizer\ConcertImageController::class, 'index'])->name('manage.images');
-Route::put('/manage/concerts/{concertId}', [\App\Http\Controllers\Organizer\ConcertImageController::class, 'update'])->name('manage.concerts.update');
-Route::post('/manage/images/{concertId}/{type}', [\App\Http\Controllers\Organizer\ConcertImageController::class, 'upload']);
-Route::delete('/manage/images/{concertId}/{type}', [\App\Http\Controllers\Organizer\ConcertImageController::class, 'destroy']);
+Route::get('/manage-images', [ConcertImageController::class, 'index'])->name('manage.images');
+Route::put('/manage/concerts/{concertId}', [ConcertImageController::class, 'update'])->name('manage.concerts.update');
+Route::post('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'upload']);
+Route::delete('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'destroy']);
 
 // ===== ฝั่ง User: เปิดได้ทั้งลูกค้าและคนที่ยังไม่ login =====
 Route::middleware('role:GUEST,USER')->group(function () {
 
     // Main home page (using team3-ticket mockup)
-    Route::get('/', [\App\Http\Controllers\User\HomeController::class, 'index']);
+    Route::get('/', [HomeController::class, 'index']);
 
     // หน้า "คอนเสิร์ตทั้งหมด" (ปุ่ม Show All)
-    Route::get('/concerts', [\App\Http\Controllers\User\ConcertController::class, 'index'])->name('concerts.index');
+    Route::get('/concerts', [ConcertController::class, 'index'])->name('concerts.index');
 
     // ค้นหาคอนเสิร์ตแบบแนะนำขณะพิมพ์ (JSON) – ใช้กับช่องค้นหาหน้า Home / คอนเสิร์ตทั้งหมด
-    Route::get('/concerts/suggest', [\App\Http\Controllers\User\ConcertController::class, 'suggest'])->name('concerts.suggest');
+    Route::get('/concerts/suggest', [ConcertController::class, 'suggest'])->name('concerts.suggest');
 
     // Route Concert-detail
-    Route::get('/concert-detail', [\App\Http\Controllers\User\BookingController::class, 'detail']);
+    Route::get('/concert-detail', [BookingController::class, 'detail']);
 
     // Route Booking
-    Route::get('/booking', [\App\Http\Controllers\User\BookingController::class, 'index']);
+    Route::get('/booking', [BookingController::class, 'index']);
 
     // Route Payment
-    Route::get('/payment', [\App\Http\Controllers\User\PaymentController::class, 'index']);
+    Route::get('/payment', [PaymentController::class, 'index']);
 
     // ===== สมัครสมาชิก + ยืนยันอีเมล =====
     // หน้าแจ้งตรวจอีเมลเป็นหน้าต่างใน user/partials/auth-modals แล้ว: GET /email/verify (ลิงก์เดิม) พาไปหน้าแรกพร้อมเปิดหน้าต่าง
-    Route::post('/auth/register', [\App\Http\Controllers\AuthController::class, 'register'])
+    Route::post('/auth/register', [AuthController::class, 'register'])
         ->middleware('throttle:5,1,register')->name('auth.register');
 
-    Route::get('/email/verify', [\App\Http\Controllers\User\EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
     // GET = หน้าให้กดปุ่มยืนยัน (ไม่สร้างบัญชี กันโปรแกรมสแกนลิงก์ของอีเมลเปิดลิงก์แทนผู้ใช้), POST = สร้างบัญชีจริง
-    Route::get('/email/verify/{token}', [\App\Http\Controllers\User\EmailVerificationController::class, 'confirm'])
+    Route::get('/email/verify/{token}', [EmailVerificationController::class, 'confirm'])
         ->middleware(['signed', 'throttle:6,1,verify-email'])->name('verification.verify');
-    Route::post('/email/verify/{token}', [\App\Http\Controllers\User\EmailVerificationController::class, 'verify'])
+    Route::post('/email/verify/{token}', [EmailVerificationController::class, 'verify'])
         ->middleware(['signed', 'throttle:6,1,verify-email-confirm'])->name('verification.confirm');
-    Route::post('/email/resend', [\App\Http\Controllers\User\EmailVerificationController::class, 'resend'])
+    Route::post('/email/resend', [EmailVerificationController::class, 'resend'])
         ->middleware('throttle:3,1,verify-resend')->name('verification.resend');
 });
 
@@ -83,36 +93,60 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
     // ===== BOOKING & PAYMENT =====
 
     // สร้างการจองจากที่นั่งที่เลือก (ล็อกที่นั่ง) แล้วไปหน้าชำระเงิน
-    Route::post('/bookings', [\App\Http\Controllers\User\BookingController::class, 'store'])->name('bookings.store');
+    Route::post('/bookings', [BookingController::class, 'store'])->name('bookings.store');
 
     // สร้างรายการชำระเงิน + ออกหมายเลขคำสั่งซื้อ (แสดงในหน้าต่าง QR)
-    Route::post('/payments', [\App\Http\Controllers\User\PaymentController::class, 'store'])->name('payments.store');
+    Route::post('/payments', [PaymentController::class, 'store'])->name('payments.store');
 
     // สถานะการจอง (หน้าชำระเงินใช้ตรวจตอนหมดเวลา)
-    Route::get('/bookings/{bookingId}/status', [\App\Http\Controllers\User\PaymentController::class, 'status'])
+    Route::get('/bookings/{bookingId}/status', [PaymentController::class, 'status'])
         ->whereNumber('bookingId')
         ->name('bookings.status');
 
     // ยกเลิกการจองที่ยังไม่ชำระเงิน (ปุ่มย้อนกลับหน้าชำระเงิน) ปลดล็อกที่นั่งทันที
-    Route::post('/bookings/{bookingId}/cancel', [\App\Http\Controllers\User\PaymentController::class, 'cancel'])
+    Route::post('/bookings/{bookingId}/cancel', [PaymentController::class, 'cancel'])
         ->whereNumber('bookingId')
         ->name('bookings.cancel');
 
     // จำลองการชำระเงินสำเร็จ (เฉพาะ APP_ENV=local)
-    Route::post('/payments/{paymentId}/mock-complete', [\App\Http\Controllers\User\PaymentController::class, 'mockComplete'])
+    Route::post('/payments/{paymentId}/mock-complete', [PaymentController::class, 'mockComplete'])
         ->whereNumber('paymentId')
         ->name('payments.mock-complete');
 
 });
 
 // ===== Webhook จาก PayMock (ไม่ต้อง login/CSRF ตรวจด้วยลายเซ็น HMAC ใน X-Signature) =====
-Route::post('/webhooks/paymock', [\App\Http\Controllers\PaymockWebhookController::class, 'handle'])
+Route::post('/webhooks/paymock', [PaymockWebhookController::class, 'handle'])
     ->middleware('throttle:120,1,paymock-webhook')->name('webhooks.paymock');
 
 // ===== เข้าสู่ระบบ / ออกจากระบบ (ใช้ร่วมทุก role: หน้าต่างเข้าสู่ระบบเดียวกัน แล้วพาไปหน้าแรกของ role) =====
-Route::post('/auth/login',  [\App\Http\Controllers\AuthController::class, 'login'])
+Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('throttle:10,1,login')->name('auth.login');
-Route::post('/auth/logout', [\App\Http\Controllers\AuthController::class, 'logout'])->name('auth.logout');
+Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+// ===== ตั้งรหัสผ่านครั้งแรกสำหรับ Organizer/Admin (สิทธิ์ตรวจด้วย token ใช้ครั้งเดียว) =====
+Route::get('/account/set-password/{token}', [PasswordSetupController::class, 'show'])
+    ->where('token', '[A-Fa-f0-9]{64}')
+    ->middleware('throttle:20,1,account-password-setup-show')
+    ->name('account.password-setup.show');
+Route::post('/account/set-password/{token}', [PasswordSetupController::class, 'store'])
+    ->where('token', '[A-Fa-f0-9]{64}')
+    ->middleware('throttle:5,1,account-password-setup-store')
+    ->name('account.password-setup.store');
+Route::get('/account/set-password-complete', [PasswordSetupController::class, 'complete'])
+    ->name('account.password-setup.complete');
+
+// เส้นทางเดิมยังใช้ได้สำหรับลิงก์ Organizer ที่ส่งไปก่อนหน้า
+Route::get('/organizer/set-password/{token}', [PasswordSetupController::class, 'show'])
+    ->where('token', '[A-Fa-f0-9]{64}')
+    ->middleware('throttle:20,1,organizer-password-setup-show')
+    ->name('organizer.password-setup.show');
+Route::post('/organizer/set-password/{token}', [PasswordSetupController::class, 'store'])
+    ->where('token', '[A-Fa-f0-9]{64}')
+    ->middleware('throttle:5,1,organizer-password-setup-store')
+    ->name('organizer.password-setup.store');
+Route::get('/organizer/set-password-complete', [PasswordSetupController::class, 'complete'])
+    ->name('organizer.password-setup.complete');
 
 // ===== ลืมรหัสผ่าน: ส่งรหัส 6 หลักทางอีเมล → ยืนยันรหัส → ตั้งรหัสผ่านใหม่ (เฉพาะคนที่ยังไม่ได้เข้าสู่ระบบ) =====
 // ทุกขั้นเป็นหน้าต่างใน user/partials/auth-modals: GET /forgot, /verify, /reset (ลิงก์เดิม) พาไปหน้าแรกพร้อมเปิดหน้าต่างขั้นนั้น
@@ -120,7 +154,7 @@ Route::post('/auth/logout', [\App\Http\Controllers\AuthController::class, 'logou
 Route::middleware('role:GUEST')
     ->prefix('password')
     ->name('password.')
-    ->controller(\App\Http\Controllers\PasswordResetController::class)
+    ->controller(PasswordResetController::class)
     ->group(function () {
         Route::get('/forgot', 'showForgot')->name('forgot');
         Route::post('/forgot', 'sendCode')->middleware('throttle:5,1,pw-send')->name('send');

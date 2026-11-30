@@ -5,7 +5,7 @@
  * จัดการการสมัครสมาชิก เข้าสู่ระบบ และออกจากระบบของผู้ใช้
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 15/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
  */
 
 namespace App\Http\Controllers;
@@ -30,25 +30,25 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'email'      => ['required', 'email', 'unique:app_user,email'],
-            'password'   => ['required', 'confirmed', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)\S{8,32}$/'],
+            'email' => ['required', 'email', 'unique:app_user,email'],
+            'password' => ['required', 'confirmed', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)\S{8,32}$/'],
             'first_name' => ['required', 'regex:/^[\p{Thai}a-zA-Z]{2,30}$/u'],
-            'last_name'  => ['required', 'regex:/^[\p{Thai}a-zA-Z]{2,30}$/u'],
-            'phone'      => ['required', 'regex:/^0[0-9]{9}$/', 'unique:app_user,phone'],
+            'last_name' => ['required', 'regex:/^[\p{Thai}a-zA-Z]{2,30}$/u'],
+            'phone' => ['required', 'regex:/^0[0-9]{9}$/', 'unique:app_user,phone'],
         ], [
-            'email.required'      => 'กรุณากรอกอีเมล',
-            'email.email'         => 'รูปแบบอีเมลไม่ถูกต้อง',
-            'email.unique'        => 'อีเมลนี้ถูกใช้งานแล้ว',
-            'password.required'   => 'กรุณากรอกรหัสผ่าน',
-            'password.regex'      => 'รหัสผ่านต้องมี 8–32 ตัวอักษร และมีตัวอักษรอังกฤษพิมพ์เล็ก พิมพ์ใหญ่ และตัวเลข',
-            'password.confirmed'  => 'รหัสผ่านยืนยันไม่ตรงกัน',
+            'email.required' => 'กรุณากรอกอีเมล',
+            'email.email' => 'รูปแบบอีเมลไม่ถูกต้อง',
+            'email.unique' => 'อีเมลนี้ถูกใช้งานแล้ว',
+            'password.required' => 'กรุณากรอกรหัสผ่าน',
+            'password.regex' => 'รหัสผ่านต้องมี 8–32 ตัวอักษร และมีตัวอักษรอังกฤษพิมพ์เล็ก พิมพ์ใหญ่ และตัวเลข',
+            'password.confirmed' => 'รหัสผ่านยืนยันไม่ตรงกัน',
             'first_name.required' => 'กรุณากรอกชื่อ',
-            'first_name.regex'    => 'ชื่อต้องมี 2–30 ตัวอักษร (ภาษาไทยหรืออังกฤษ)',
-            'last_name.required'  => 'กรุณากรอกนามสกุล',
-            'last_name.regex'     => 'นามสกุลต้องมี 2–30 ตัวอักษร (ภาษาไทยหรืออังกฤษ)',
-            'phone.required'      => 'กรุณากรอกเบอร์โทรศัพท์',
-            'phone.regex'         => 'เบอร์โทรต้องเป็นตัวเลข 10 หลัก และขึ้นต้นด้วย 0',
-            'phone.unique'        => 'เบอร์โทรศัพท์นี้ถูกใช้งานแล้ว',
+            'first_name.regex' => 'ชื่อต้องมี 2–30 ตัวอักษร (ภาษาไทยหรืออังกฤษ)',
+            'last_name.required' => 'กรุณากรอกนามสกุล',
+            'last_name.regex' => 'นามสกุลต้องมี 2–30 ตัวอักษร (ภาษาไทยหรืออังกฤษ)',
+            'phone.required' => 'กรุณากรอกเบอร์โทรศัพท์',
+            'phone.regex' => 'เบอร์โทรต้องเป็นตัวเลข 10 หลัก และขึ้นต้นด้วย 0',
+            'phone.unique' => 'เบอร์โทรศัพท์นี้ถูกใช้งานแล้ว',
         ]);
 
         if ($validator->fails()) {
@@ -71,12 +71,12 @@ class AuthController extends Controller
 
         // ยังไม่สร้างบัญชี: เก็บข้อมูลชั่วคราวและส่งลิงก์ยืนยัน บัญชีจะถูกสร้างเมื่อกดลิงก์
         $data = [
-            'email'         => $request->email,
+            'email' => $request->email,
             'password_hash' => Hash::make($request->password),
-            'first_name'    => $request->first_name,
-            'last_name'     => $request->last_name,
-            'phone'         => $request->phone,
-            'redirect'      => $this->redirectTarget($request),
+            'first_name' => $request->first_name,
+            'last_name' => $request->last_name,
+            'phone' => $request->phone,
+            'redirect' => $this->redirectTarget($request),
         ];
         $token = PendingRegistration::store($data);
         $request->session()->put('verify_email', $request->email);
@@ -121,12 +121,12 @@ class AuthController extends Controller
 
         $request->merge(['email' => $identifier]);
         $validator = Validator::make($request->all(), [
-            'email'    => ['required', 'string', 'max:255', $rule],
+            'email' => ['required', 'string', 'max:255', $rule],
             'password' => ['required'],
         ], [
-            'email.required'    => 'กรุณากรอกอีเมล เบอร์โทรศัพท์ หรือชื่อผู้ใช้',
-            'email.email'       => $message,
-            'email.regex'       => $message,
+            'email.required' => 'กรุณากรอกอีเมล เบอร์โทรศัพท์ หรือชื่อผู้ใช้',
+            'email.email' => $message,
+            'email.regex' => $message,
             'password.required' => 'กรุณากรอกรหัสผ่าน',
         ]);
 
@@ -140,7 +140,7 @@ class AuthController extends Controller
 
         $user = AppUser::where($field, $identifier)->first();
 
-        if (!$user) {
+        if (! $user) {
             return back()
                 ->withErrors(['email' => 'ไม่พบบัญชีนี้ในระบบ'])
                 ->withInput($request->only('email', 'redirect'))
@@ -154,7 +154,14 @@ class AuthController extends Controller
                 ->with('open_modal', 'login');
         }
 
-        if (!Hash::check($request->password, $user->password_hash)) {
+        if (! filled($user->password_hash)) {
+            return back()
+                ->withErrors(['email' => 'บัญชีนี้ยังไม่ได้ตั้งรหัสผ่าน กรุณาใช้ลิงก์เชิญที่ได้รับทางอีเมล'])
+                ->withInput($request->only('email', 'redirect'))
+                ->with('open_modal', 'login');
+        }
+
+        if (! Hash::check($request->password, $user->password_hash)) {
             return back()
                 ->withErrors(['password' => 'รหัสผ่านไม่ถูกต้อง'])
                 ->withInput($request->only('email', 'redirect'))
@@ -202,7 +209,7 @@ class AuthController extends Controller
 
         $path = parse_url($target, PHP_URL_PATH) ?: '/';
 
-        return ($path === $prefix || str_starts_with($path, $prefix . '/')) ? $target : $user->homeUrl();
+        return ($path === $prefix || str_starts_with($path, $prefix.'/')) ? $target : $user->homeUrl();
     }
 
     /**
@@ -220,9 +227,9 @@ class AuthController extends Controller
             && $target !== ''
             && strlen($target) <= 2048
             && str_starts_with($target, '/')
-            && !str_starts_with($target, '//')
-            && !str_contains($target, '\\')
-            && !preg_match('/[\x00-\x1F\x7F]/', $target);
+            && ! str_starts_with($target, '//')
+            && ! str_contains($target, '\\')
+            && ! preg_match('/[\x00-\x1F\x7F]/', $target);
 
         return $isLocalPath ? $target : '/';
     }

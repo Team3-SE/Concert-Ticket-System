@@ -5,7 +5,7 @@
  * ใช้กับ : layouts/user.blade.php (@vite)
  * Author : ธีรเมธ พลสาย
  * Created : 09/10/2569
- * Updated : 29/10/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
  */
 
 /* shared/          ใช้ร่วมกับหลังบ้าน */
@@ -21,6 +21,7 @@
 /* user/auth/       views/user/auth/* */
 @import './user/auth/verify-notice.css';
 @import './user/auth/password-reset.css';
+@import './organizer/password-setup.css';
 
 /* user/concerts/   views/user/concerts/* */
 @import './user/concerts/home.css';

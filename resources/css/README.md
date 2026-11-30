@@ -51,7 +51,7 @@
 | `organizer/dashboard.css` | `organizer/dashboard` | แผงควบคุมของ Organizer (ไฟล์ตั้งต้น) |
 | `organizer/check-in.css` | `organizer/check-in` | ตรวจสอบสิทธิ์เข้างานของ Organizer (ไฟล์ตั้งต้น) |
 | `organizer/concerts/concert-management.css` | `organizer/concerts/concert-management` | หน้าจัดการคอนเสิร์ต |
-| `admin/users.css` | `admin/users/index` | จัดการผู้ใช้ของ Admin (ไฟล์ตั้งต้น) |
+| `admin/users.css` | `admin/mock/users/index` | ฟอร์มทดสอบเชิญบัญชี Admin/Organizer |
 | `backoffice/layout.css` | `layouts/backoffice`, `partials/backoffice/*` | โครงหลังบ้าน Organizer + Admin: sidebar, แถบด้านบน, `.bo-title`, `.bo-card`, `.bo-empty` |
 | `staff/layout.css` | `layouts/staff` | โครงหน้า Staff (โทนมืด มือถือก่อน) |
 | `staff/check-in.css` | `staff/check-in` | หน้าตรวจสอบสิทธิ์เข้างานของ Staff |
@@ -70,7 +70,7 @@
 | `page-organizer-dashboard` | `organizer/dashboard.css` |
 | `page-organizer-check-in` | `organizer/check-in.css` |
 | `page-organizer-concert-management` | `organizer/concerts/concert-management.css` |
-| `page-admin-users` | `admin/users.css` |
+| `page-admin-mock-users` | `admin/users.css` |
 | `bo` (ใส่ให้อัตโนมัติ) | `backoffice/layout.css` — หน้า Organizer/Admin เพิ่ม class ของหน้าเองต่อท้ายได้ |
 | `st` (ใส่ให้อัตโนมัติ) | `staff/layout.css`, `staff/check-in.css` |
 
@@ -84,7 +84,7 @@
 | `user/my-ticket.js` | `user.js` | popup แสดง e-ticket ในหน้าตั๋วของฉัน |
 | `backoffice/layout.js` | `backoffice.js` | เปิด/ปิด sidebar หลังบ้านบนมือถือ/แท็บเล็ต |
 | `organizer/dashboard.js` | `backoffice.js` | แผงควบคุมของ Organizer (ไฟล์ตั้งต้น, `[data-organizer-dashboard]`) |
-| `admin/users.js` | `backoffice.js` | จัดการผู้ใช้ของ Admin (ไฟล์ตั้งต้น, `[data-admin-users]`) |
+| `admin/users.js` | `backoffice.js` | ฟอร์มทดสอบเชิญบัญชี (หน้า `[data-admin-users]`) |
 | `shared/check-in.js` | `backoffice.js` | สแกน/ตรวจตั๋ว ใช้ร่วมหน้า Organizer + Staff (ไฟล์ตั้งต้น, `[data-check-in]`) |
 | `shared/dropdown.js` | ทั้งสองไฟล์ | เมนู dropdown ทั่วไป (`data-dropdown`) |
 | `shared/pagination.js` | ทั้งสองไฟล์ | ปุ่ม "…" ในตัวแบ่งหน้า |
