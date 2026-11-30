@@ -33,11 +33,11 @@
     ON_SALE:   ['เปิดขาย', 'is-on-sale'],
     SCHEDULED: ['เร็ว ๆ นี้', ''],
     SOLD_OUT:  ['ขายหมด', 'is-closed'],
-    CANCELLED: ['ยกเลิก', 'is-closed'],
     COMPLETED: ['จบแล้ว', ''],
-    SALE_CLOSED: ['ปิดการขาย', 'is-closed'],   // เลยวันปิดขายแล้ว (Concert::displayStatus)
-    DRAFT: ['ยังไม่เผยแพร่', ''],
-    PAUSED: ['ปิดการจำหน่ายชั่วคราว', 'is-closed'],
+    SALE_CLOSED: ['ปิดการขาย', 'is-closed'],   // ผู้จัดปิดการจำหน่ายเอง
+    SALE_ENDED: ['ปิดการขาย', 'is-closed'],    // เลยวันปิดขายแล้ว (Concert::displayStatus)
+    UNPUBLISHED: ['ยังไม่เผยแพร่', ''],
+    SALE_SUSPENDED: ['ปิดการจำหน่ายชั่วคราว', 'is-closed'],
   };
 
   /**

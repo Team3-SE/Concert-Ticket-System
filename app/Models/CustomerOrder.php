@@ -83,7 +83,7 @@ class CustomerOrder extends Model
      */
     public function tickets(): HasMany
     {
-        return $this->hasMany(Ticket::class, 't_order_id', 'uo_id');
+        return $this->hasMany(Ticket::class, 't_booking_id', 'uo_booking_id');
     }
 
     /**

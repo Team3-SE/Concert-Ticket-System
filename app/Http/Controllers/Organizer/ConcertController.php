@@ -103,9 +103,8 @@ class ConcertController extends Controller
         abort_unless(
             in_array($targetStatus, [
                 Concert::STATUS_ON_SALE,
-                Concert::STATUS_PAUSED,
-                Concert::STATUS_SOLD_OUT,
-                Concert::STATUS_CLOSED,
+                Concert::STATUS_SALE_SUSPENDED,
+                Concert::STATUS_SALE_CLOSED,
             ], true)
             && $statusConfig['targetStatus'] === $targetStatus,
             422,
@@ -230,7 +229,7 @@ class ConcertController extends Controller
             )
             ->selectRaw(
                 'SUM(CASE WHEN seat_booking_status = ? AND seat_status = ? THEN 1 ELSE 0 END) AS available_seats',
-                [Seat::STATUS_AVAILABLE, Seat::SEAT_ACTIVE]
+                [Seat::STATUS_AVAILABLE, Seat::SEAT_AVAILABLE]
             )
             ->groupBy('s_zone_id')
             ->get()
@@ -383,17 +382,17 @@ class ConcertController extends Controller
      */
     private function resolveSeatDisplayInfo(Seat $seat): array
     {
-        if (strtolower((string) $seat->seat_status) !== Seat::SEAT_ACTIVE) {
+        if (strtoupper((string) $seat->seat_status) !== Seat::SEAT_AVAILABLE) {
             return [
                 'status' => self::SEAT_DISPLAY_DISABLED,
             ];
         }
 
-        $bookingStatus = strtolower((string) $seat->seat_booking_status);
+        $bookingStatus = strtoupper((string) $seat->seat_booking_status);
 
         return match ($bookingStatus) {
             Seat::STATUS_SOLD => ['status' => self::SEAT_DISPLAY_SOLD],
-            Seat::STATUS_LOCKED, Seat::STATUS_RESERVED => ['status' => self::SEAT_DISPLAY_LOCKED],
+            Seat::STATUS_LOCKED => ['status' => self::SEAT_DISPLAY_LOCKED],
             Seat::STATUS_AVAILABLE => ['status' => self::SEAT_DISPLAY_AVAILABLE],
             default => ['status' => self::SEAT_DISPLAY_DISABLED],
         };
@@ -414,7 +413,7 @@ class ConcertController extends Controller
                 'label' => 'กำลังเปิดขาย',
                 'textClass' => 'status-text--on-sale',
                 'isCheckInMode' => false,
-                'targetStatus' => Concert::STATUS_PAUSED,
+                'targetStatus' => Concert::STATUS_SALE_SUSPENDED,
                 'actionButtonLabel' => 'ปิดการจำหน่ายชั่วคราว',
                 'actionButtonClass' => 'btn-status-action--pause',
                 'confirmationModal' => [
@@ -422,7 +421,7 @@ class ConcertController extends Controller
                     'message' => 'คอนเสิร์ตจะปิดการจำหน่าย',
                 ],
             ],
-            Concert::STATUS_PAUSED => [
+            Concert::STATUS_SALE_SUSPENDED => [
                 'label' => 'ปิดการจำหน่ายชั่วคราว',
                 'textClass' => 'status-text--paused',
                 'isCheckInMode' => false,
@@ -443,7 +442,7 @@ class ConcertController extends Controller
                 'actionButtonClass' => null,
                 'confirmationModal' => null,
             ],
-            Concert::STATUS_SOLD_OUT => [
+            Concert::DISPLAY_SOLD_OUT => [
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
@@ -455,11 +454,11 @@ class ConcertController extends Controller
                     'message' => 'คอนเสิร์ตจะเปิดการจำหน่าย',
                 ],
             ],
-            Concert::STATUS_CLOSED => [
+            Concert::STATUS_SALE_CLOSED => [
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
-                'targetStatus' => Concert::STATUS_SOLD_OUT,
+                'targetStatus' => Concert::STATUS_ON_SALE,
                 'actionButtonLabel' => 'ปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--close-concert',
                 'confirmationModal' => [
@@ -471,7 +470,7 @@ class ConcertController extends Controller
                 'label' => 'เสร็จสิ้น',
                 'textClass' => 'status-text--ended',
                 'isCheckInMode' => false,
-                'targetStatus' => Concert::STATUS_CLOSED,
+                'targetStatus' => Concert::STATUS_SALE_CLOSED,
                 'actionButtonLabel' => 'เปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--open-concert',
                 'confirmationModal' => [
@@ -479,8 +478,8 @@ class ConcertController extends Controller
                     'message' => 'คอนเสิร์ตของคุณจะเปิดอีกครั้ง คอนเสิร์ตนี้จะถูกนำไปแสดงในหน้าตรวจสอบสิทธิ์เข้างาน',
                 ],
             ],
-            Concert::STATUS_DRAFT => [
-                'label' => 'ฉบับร่าง',
+            Concert::STATUS_UNPUBLISHED => [
+                'label' => 'ยังไม่เผยแพร่',
                 'textClass' => 'status-text--pending',
                 'isCheckInMode' => false,
                 'targetStatus' => null,
@@ -492,22 +491,13 @@ class ConcertController extends Controller
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
-                'targetStatus' => Concert::STATUS_SOLD_OUT,
+                'targetStatus' => Concert::STATUS_SALE_CLOSED,
                 'actionButtonLabel' => 'ปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--close-concert',
                 'confirmationModal' => [
                     'title' => 'ยืนยันการปิดคอนเสิร์ต',
                     'message' => 'คอนเสิร์ตของคุณจะปิดตัวลง และคุณจะไม่สามารถตรวจสอบสิทธิ์เข้างานของผู้ซื้อตั๋วได้',
                 ],
-            ],
-            Concert::STATUS_CANCELLED => [
-                'label' => 'ยกเลิกการแสดง',
-                'textClass' => 'status-text--sold-out',
-                'isCheckInMode' => false,
-                'targetStatus' => null,
-                'actionButtonLabel' => null,
-                'actionButtonClass' => null,
-                'confirmationModal' => null,
             ],
             default => [
                 'label' => 'รอเปิดจำหน่าย',
@@ -525,8 +515,8 @@ class ConcertController extends Controller
             && in_array($normalizedStatus, [
                 Concert::STATUS_ON_SALE,
                 Concert::STATUS_SCHEDULED,
-                Concert::STATUS_PAUSED,
-                Concert::STATUS_SOLD_OUT,
+                Concert::STATUS_SALE_SUSPENDED,
+                Concert::DISPLAY_SOLD_OUT,
                 Concert::DISPLAY_SALE_CLOSED,
             ], true)
         ) {

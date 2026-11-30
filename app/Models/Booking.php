@@ -5,7 +5,7 @@
  * การจองบัตรคอนเสิร์ต (ตาราง booking)
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -27,6 +27,9 @@ class Booking extends Model
 {
     public const SEAT_LOCK_MINUTES = 10;
 
+    /* ลำดับสูงสุดของเลขคำสั่งซื้อต่อคอนเสิร์ต (6 หลัก) */
+    private const MAX_ORDER_SEQUENCE = 999999;
+
     /* การจองที่มีรายการชำระเงินรอยืนยันอยู่ จะรอเพิ่มอีกกี่นาทีหลังหมดเวลา ก่อนปล่อยที่นั่ง (กันกรณีจ่ายเงินตอนใกล้หมดเวลา) */
     public const PAYMENT_GRACE_MINUTES = 2;
 
@@ -47,6 +50,7 @@ class Booking extends Model
 
     protected $fillable = [
         'booking_code',
+        'order_code_reserved',
         'b_user_id',
         'b_zone_id',
         'booking_date',
@@ -81,6 +85,37 @@ class Booking extends Model
     public function isStanding(): bool
     {
         return (int) $this->standing_quantity > 0;
+    }
+
+    /**
+     * generateOrderCode($concert)
+     * สร้างหมายเลขคำสั่งซื้อ ORD-[รหัสคอนเสิร์ต 7 ตัว]-[ลำดับ 6 หลัก] เช่น ORD-C000024-000038 เพื่อจองไว้ที่ booking.order_code_reserved (schema 3.5.1)
+     * ลำดับนับต่อคอนเสิร์ต รวมเลขที่จองไว้ใน booking และเลขที่ออกเป็นคำสั่งซื้อแล้ว ต้องเรียกระหว่างที่ล็อกแถวคอนเสิร์ต (lockForUpdate ใน transaction)
+     *
+     * @param Concert $concert ข้อมูลคอนเสิร์ต
+     * @return string หมายเลขคำสั่งซื้อ
+     */
+    public static function generateOrderCode(Concert $concert): string
+    {
+        $prefix = 'ORD-' . $concert->publicCode() . '-';
+        $pattern = '/^' . preg_quote($prefix, '/') . '([0-9]{6})$/';
+
+        $codes = static::query()->where('order_code_reserved', 'like', $prefix . '%')->pluck('order_code_reserved')
+            ->merge(CustomerOrder::query()->where('order_code', 'like', $prefix . '%')->pluck('order_code'));
+
+        $lastSequence = 0;
+        foreach ($codes as $code) {
+            if (preg_match($pattern, (string) $code, $matches)) {
+                $lastSequence = max($lastSequence, (int) $matches[1]);
+            }
+        }
+
+        $next = $lastSequence + 1;
+        if ($next > self::MAX_ORDER_SEQUENCE) {
+            throw new \RuntimeException("Order sequence is exhausted for concert {$concert->publicCode()}.");
+        }
+
+        return $prefix . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -300,6 +335,17 @@ class Booking extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class, 'p_booking_id', 'b_id');
+    }
+
+    /**
+     * tickets()
+     * ความสัมพันธ์กับตั๋วของการจอง (schema 3.5.1 ตั๋วผูกกับ booking)
+     *
+     * @return HasMany Ticket
+     */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class, 't_booking_id', 'b_id');
     }
 
     /**

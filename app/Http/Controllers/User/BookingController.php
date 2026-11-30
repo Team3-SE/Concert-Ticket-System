@@ -103,8 +103,8 @@ class BookingController extends Controller
                     $label = $seat->label();
                     if ($seat->seat_booking_status === Seat::STATUS_LOCKED && ! in_array((int) $seat->s_id, $ownLockedSeatIds, true)) {
                         $pending[] = $label;
-                    } elseif (in_array($seat->seat_booking_status, [Seat::STATUS_LOCKED, Seat::STATUS_RESERVED, Seat::STATUS_SOLD], true)
-                        || $seat->seat_status !== Seat::SEAT_ACTIVE) {
+                    } elseif (in_array($seat->seat_booking_status, [Seat::STATUS_LOCKED, Seat::STATUS_SOLD], true)
+                        || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
                         // ที่นั่งที่ถูกจอง/ขายแล้ว หรือที่นั่งที่ปิดใช้งาน (disabled / blocked) เลือกไม่ได้
                         $occupied[] = $label;
                         $occupiedSeats[] = $label;
@@ -245,7 +245,7 @@ class BookingController extends Controller
 
                     $zone = Zone::query()->whereKey($seats->first()->s_zone_id)->where('z_concert_id', $concertId)->firstOrFail();
                     foreach ($seats as $seat) {
-                        if ($seat->seat_booking_status !== Seat::STATUS_AVAILABLE || $seat->seat_status !== Seat::SEAT_ACTIVE) {
+                        if ($seat->seat_booking_status !== Seat::STATUS_AVAILABLE || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
                             abort(409, "ที่นั่ง {$seat->label()} ไม่ว่างแล้ว กรุณาเลือกที่นั่งใหม่");
                         }
                     }
@@ -268,9 +268,14 @@ class BookingController extends Controller
 
                 $unitPrice = (float) $zone->price;
 
+                // schema 3.5.1: จองเลขคำสั่งซื้อไว้ที่ booking.order_code_reserved ตั้งแต่สร้างการจอง (ล็อกแถวคอนเสิร์ตกันเลขซ้ำ)
+                $concert = Concert::query()->whereKey($concertId)->lockForUpdate()->firstOrFail();
+                $orderCodeReserved = Booking::generateOrderCode($concert);
+
                 // ── สร้าง Booking (1 การจอง = 1 โซน) ──
                 $booking = Booking::create([
                     'booking_code'        => 'BKG-'.strtoupper(Str::random(10)),
+                    'order_code_reserved' => $orderCodeReserved,
                     'b_user_id'           => $customerId,
                     'b_zone_id'           => $zone->z_id,
                     'booking_date'        => now(),

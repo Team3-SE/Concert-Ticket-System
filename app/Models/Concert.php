@@ -30,18 +30,20 @@ class Concert extends Model
     public $timestamps = false;
 
     // Status Enumerations (concert.status)
-    public const STATUS_DRAFT     = 'DRAFT';
+    public const STATUS_UNPUBLISHED = 'UNPUBLISHED';
     public const STATUS_SCHEDULED = 'SCHEDULED';
     public const STATUS_ON_SALE   = 'ON_SALE';
-    public const STATUS_PAUSED    = 'PAUSED';
-    public const STATUS_SOLD_OUT  = 'SOLD_OUT';
-    // Explicit post-event override that allows Organizer check-in again.
-    public const STATUS_CLOSED    = 'CLOSED';
-    public const STATUS_CANCELLED = 'CANCELLED';
+    public const STATUS_SALE_SUSPENDED = 'SALE_SUSPENDED';
+    // ปิดการจำหน่าย (เก็บใน DB) ใช้ตอนผู้จัดปิดเอง และเปิดให้ Organizer ตรวจเข้างานได้อีกครั้งหลังจบงาน
+    public const STATUS_SALE_CLOSED = 'SALE_CLOSED';
+    // เสร็จสิ้น (เก็บใน DB ได้ แต่ระบบคำนวณจากวันแสดงด้วย)
+    public const STATUS_COMPLETED = 'COMPLETED';
+    // บัตรหมด คำนวณจากบัตรคงเหลือเท่านั้น ไม่เก็บใน concert.status (ใช้เป็นค่าแสดงผลเท่านั้น)
+    public const DISPLAY_SOLD_OUT = 'SOLD_OUT';
 
     // สถานะสำหรับแสดงผลที่ระบบคำนวณเอง (ไม่ได้เก็บใน concert.status) ดู displayStatus()
     public const DISPLAY_COMPLETED   = 'COMPLETED';     // เลยเวลาแสดงแล้ว
-    public const DISPLAY_SALE_CLOSED = 'SALE_CLOSED';   // เลยวันปิดขายแล้ว แต่ยังไม่ถึงวันแสดง
+    public const DISPLAY_SALE_CLOSED = 'SALE_ENDED';   // เลยวันปิดขายแล้ว แต่ยังไม่ถึงวันแสดง
 
     /* จำนวนบัตรที่ยังจองได้ที่คำนวณไว้แล้ว (กัน query ซ้ำในหน้าเดียวกัน) */
     private ?int $availableTicketsCache = null;
@@ -171,7 +173,7 @@ class Concert extends Model
      */
     private static function availableTicketsBindings(): array
     {
-        return [Zone::TYPE_SEATED, Seat::STATUS_AVAILABLE, Seat::SEAT_ACTIVE, Zone::TYPE_STANDING];
+        return [Zone::TYPE_SEATED, Seat::STATUS_AVAILABLE, Seat::SEAT_AVAILABLE, Zone::TYPE_STANDING];
     }
 
     /**
@@ -215,34 +217,32 @@ class Concert extends Model
                 ->where(fn (Builder $q) => $q->where('concert.status', self::STATUS_SCHEDULED)
                     ->orWhere(fn (Builder $on) => $on->where('concert.status', self::STATUS_ON_SALE)
                         ->whereRaw('concert.sale_start_datetime > NOW()'))),
-            self::STATUS_PAUSED => $query->where('concert.status', self::STATUS_PAUSED)
+            self::STATUS_SALE_SUSPENDED => $query->where('concert.status', self::STATUS_SALE_SUSPENDED)
                 ->whereRaw($notEnded)
                 ->where(fn (Builder $sale) => $sale->whereNull('concert.sale_end_datetime')
                     ->orWhere('concert.sale_end_datetime', '>=', now())),
-            self::STATUS_SOLD_OUT => $query->where(function (Builder $closed) use ($notEnded, $saleOpen, $soldOut, $bindings) {
-                $closed->where('concert.status', self::STATUS_CLOSED)
+            self::DISPLAY_SOLD_OUT => $query->where(function (Builder $closed) use ($notEnded, $saleOpen, $soldOut, $bindings) {
+                $closed->where('concert.status', self::STATUS_SALE_CLOSED)
                     ->orWhere(function (Builder $saleEnded) use ($notEnded) {
-                        $saleEnded->whereIn('concert.status', [self::STATUS_ON_SALE, self::STATUS_PAUSED])
+                        $saleEnded->whereIn('concert.status', [self::STATUS_ON_SALE, self::STATUS_SALE_SUSPENDED])
                             ->whereRaw($notEnded)
                             ->whereNotNull('concert.sale_end_datetime')
                             ->where('concert.sale_end_datetime', '<', now());
                     })
                     ->orWhere(function (Builder $notEndedClosed) use ($notEnded, $saleOpen, $soldOut, $bindings) {
                         $notEndedClosed->whereRaw($notEnded)
-                            ->where(fn (Builder $q) => $q->where('concert.status', self::STATUS_SOLD_OUT)
-                                ->orWhere(fn (Builder $on) => $on->where('concert.status', self::STATUS_ON_SALE)
-                                    ->whereRaw("{$saleOpen} AND {$soldOut}", $bindings)));
+                            ->where('concert.status', self::STATUS_ON_SALE)
+                            ->whereRaw("{$saleOpen} AND {$soldOut}", $bindings);
                     });
             }),
-            self::STATUS_CLOSED => $query->where('concert.status', self::STATUS_CLOSED),
-            self::DISPLAY_SALE_CLOSED => $query->whereIn('concert.status', [self::STATUS_ON_SALE, self::STATUS_PAUSED])
+            self::STATUS_SALE_CLOSED => $query->where('concert.status', self::STATUS_SALE_CLOSED),
+            self::DISPLAY_SALE_CLOSED => $query->whereIn('concert.status', [self::STATUS_ON_SALE, self::STATUS_SALE_SUSPENDED])
                 ->whereRaw($notEnded)
                 ->whereNotNull('concert.sale_end_datetime')
                 ->where('concert.sale_end_datetime', '<', now()),
             self::DISPLAY_COMPLETED => $query->whereNotIn('concert.status', [
-                self::STATUS_DRAFT,
-                self::STATUS_CLOSED,
-                self::STATUS_CANCELLED,
+                self::STATUS_UNPUBLISHED,
+                self::STATUS_SALE_CLOSED,
             ])
                 ->whereNotNull('concert.event_datetime')
                 ->where('concert.event_datetime', '<=', now()),
@@ -301,24 +301,24 @@ class Concert extends Model
     /**
      * displayStatus()
      * สถานะที่ใช้แสดงผลและตัดสินว่าจองได้ไหม คำนวณจาก status + วันแสดง + ช่วงขายบัตร + บัตรคงเหลือ
-     * CANCELLED / DRAFT > explicit CLOSED > เลยวันแสดง (COMPLETED) > SALE_CLOSED / PAUSED / SOLD_OUT / SCHEDULED >
+     * UNPUBLISHED > SALE_CLOSED (ผู้จัดปิดเอง) > เลยวันแสดง (COMPLETED) > SALE_ENDED / SALE_SUSPENDED / SOLD_OUT / SCHEDULED >
      * ON_SALE แต่ยังไม่ถึงวันเปิดขาย (SCHEDULED) > เลยวันปิดขาย (SALE_CLOSED) > บัตรหมด (SOLD_OUT) > ON_SALE
      *
      * @return string ข้อความตามที่อธิบายข้างต้น
      */
     public function displayStatus(): string
     {
-        if (in_array($this->status, [self::STATUS_CANCELLED, self::STATUS_DRAFT], true)) {
+        if (in_array($this->status, [self::STATUS_UNPUBLISHED], true)) {
             return $this->status;
         }
-        if ($this->status === self::STATUS_CLOSED) {
-            return self::STATUS_CLOSED;
+        if ($this->status === self::STATUS_SALE_CLOSED) {
+            return self::STATUS_SALE_CLOSED;
         }
         if ($this->hasEnded()) {
             return self::DISPLAY_COMPLETED;
         }
         if (
-            $this->status === self::STATUS_PAUSED
+            $this->status === self::STATUS_SALE_SUSPENDED
             && $this->sale_end_datetime !== null
             && $this->sale_end_datetime->isPast()
         ) {
@@ -334,7 +334,7 @@ class Concert extends Model
             return self::DISPLAY_SALE_CLOSED;
         }
 
-        return $this->isSoldOut() ? self::STATUS_SOLD_OUT : self::STATUS_ON_SALE;
+        return $this->isSoldOut() ? self::DISPLAY_SOLD_OUT : self::STATUS_ON_SALE;
     }
 
     /**
@@ -357,8 +357,7 @@ class Concert extends Model
     public function bookingBlockedMessage(): string
     {
         return match ($this->displayStatus()) {
-            self::STATUS_SOLD_OUT    => 'บัตรหมดแล้ว',
-            self::STATUS_CANCELLED   => 'คอนเสิร์ตนี้ถูกยกเลิก',
+            self::DISPLAY_SOLD_OUT    => 'บัตรหมดแล้ว',
             self::DISPLAY_COMPLETED  => 'การแสดงจบแล้ว',
             self::DISPLAY_SALE_CLOSED => 'ปิดการขายบัตรแล้ว',
             default                  => 'ยังไม่เปิดขายบัตร',

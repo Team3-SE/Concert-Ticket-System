@@ -50,12 +50,12 @@ class ConcertController extends Controller
     private const STATUS_FILTERS = [
         Concert::STATUS_ON_SALE   => 'เปิดขาย',
         Concert::STATUS_SCHEDULED => 'เร็ว ๆ นี้',
-        Concert::STATUS_SOLD_OUT  => 'ปิดการจำหน่าย',
+        Concert::DISPLAY_SOLD_OUT  => 'ปิดการจำหน่าย',
     ];
 
     /**
      * getConcertList()
-     * ดึงรายการคอนเสิร์ตที่ลูกค้าเห็นได้ (ไม่ถูกลบ ไม่ใช่ DRAFT) เรียงตามวันเปิดขาย พร้อมจำนวนบัตรคงเหลือสำหรับป้ายสถานะ
+     * ดึงรายการคอนเสิร์ตที่ลูกค้าเห็นได้ (ไม่ถูกลบ ไม่ใช่ UNPUBLISHED) เรียงตามวันเปิดขาย พร้อมจำนวนบัตรคงเหลือสำหรับป้ายสถานะ
      *
      * @return Collection ของ Concert
      */
@@ -171,7 +171,7 @@ class ConcertController extends Controller
 
     /**
      * getConcertDetail($concertId)
-     * ดึงรายละเอียดคอนเสิร์ต พร้อมผู้จัดและโซน (คอนเสิร์ตฉบับร่าง DRAFT ลูกค้าเปิดไม่ได้ ตอบ 404)
+     * ดึงรายละเอียดคอนเสิร์ต พร้อมผู้จัดและโซน (คอนเสิร์ตยังไม่เผยแพร่ UNPUBLISHED ลูกค้าเปิดไม่ได้ ตอบ 404)
      *
      * @param int $concertId รหัสคอนเสิร์ต
      * @return Concert (ถ้าไม่พบจะตอบ 404)
@@ -180,7 +180,7 @@ class ConcertController extends Controller
     {
         return Concert::with(['organization', 'zones'])
             ->whereKey($concertId)
-            ->where('status', '!=', Concert::STATUS_DRAFT)
+            ->where('status', '!=', Concert::STATUS_UNPUBLISHED)
             ->firstOrFail();
     }
 
@@ -188,7 +188,7 @@ class ConcertController extends Controller
 
     /**
      * publicConcerts()
-     * สร้าง query ของคอนเสิร์ตที่ลูกค้าเห็นได้ (ไม่ถูกลบ และไม่ใช่ DRAFT) พร้อมจำนวนบัตรคงเหลือ (available_tickets)
+     * สร้าง query ของคอนเสิร์ตที่ลูกค้าเห็นได้ (ไม่ถูกลบ และไม่ใช่ UNPUBLISHED) พร้อมจำนวนบัตรคงเหลือ (available_tickets)
      *
      * @return Builder ค่าที่ส่งกลับตามที่อธิบายข้างต้น
      */
@@ -196,7 +196,7 @@ class ConcertController extends Controller
     {
         return Concert::with('organization')
             ->withAvailability()
-            ->where('concert.status', '!=', Concert::STATUS_DRAFT);
+            ->where('concert.status', '!=', Concert::STATUS_UNPUBLISHED);
     }
 
     /**

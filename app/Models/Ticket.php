@@ -28,14 +28,14 @@ class Ticket extends Model
     protected $keyType = 'int';
     public $timestamps = false;
 
-    // Status Enumerations (ticket.status ตัวพิมพ์เล็กตาม schema 3.4.2)
+    // Status Enumerations (ticket.status ตัวพิมพ์เล็กตาม schema 3.5.1)
     public const STATUS_VALID    = 'valid';
     public const STATUS_VOID     = 'void';
     public const STATUS_REFUNDED = 'refunded';
 
     // active_seat_id, active_slot เป็น generated column ห้ามใส่ใน fillable (MySQL ไม่ให้ insert/update ค่าเอง)
     protected $fillable = [
-        't_order_id',
+        't_booking_id',
         't_zone_id',
         't_seat_id',
         'qr_code',
@@ -125,14 +125,25 @@ class Ticket extends Model
     // ==========================================
 
     /**
+     * booking()
+     * ความสัมพันธ์กับการจอง (schema 3.5.1 ตั๋วผูกกับ booking)
+     *
+     * @return BelongsTo Booking
+     */
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class, 't_booking_id', 'b_id');
+    }
+
+    /**
      * order()
-     * ความสัมพันธ์กับคำสั่งซื้อ
+     * ความสัมพันธ์กับคำสั่งซื้อ (ผ่านรหัสการจองเดียวกัน)
      *
      * @return BelongsTo CustomerOrder
      */
     public function order(): BelongsTo
     {
-        return $this->belongsTo(CustomerOrder::class, 't_order_id', 'uo_id');
+        return $this->belongsTo(CustomerOrder::class, 't_booking_id', 'uo_booking_id');
     }
 
     /**

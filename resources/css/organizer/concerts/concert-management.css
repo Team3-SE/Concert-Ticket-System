@@ -130,13 +130,12 @@
 }
 .page-organizer-concert-management .cm-status--on_sale{background:#dcfce7;color:#16a34a;}
 .page-organizer-concert-management .cm-status--scheduled{background:#fffbeb;color:#b45309;}
-.page-organizer-concert-management .cm-status--closed,
+.page-organizer-concert-management .cm-status--sale_ended,
 .page-organizer-concert-management .cm-status--sale_closed,
 .page-organizer-concert-management .cm-status--sold_out{background:#e0f2fe;color:#0b2f61;}
-.page-organizer-concert-management .cm-status--draft{background:rgba(30,41,59,.7);color:#fff;}
-.page-organizer-concert-management .cm-status--paused{background:rgba(255,93,93,.35);color:#ef4444;}
+.page-organizer-concert-management .cm-status--unpublished{background:rgba(30,41,59,.7);color:#fff;}
+.page-organizer-concert-management .cm-status--sale_suspended{background:rgba(255,93,93,.35);color:#ef4444;}
 .page-organizer-concert-management .cm-status--completed{background:#f1f5f9;color:#475569;}
-.page-organizer-concert-management .cm-status--cancelled{background:#ffeceb;color:#bd3c35;}
 .page-organizer-concert-management .cm-actions{display:flex;align-items:center;justify-content:center;gap:7px;}
 .page-organizer-concert-management .cm-actions form{margin:0;}
 .page-organizer-concert-management .cm-actions .cm-button{min-height:0;padding:8px 16px;}

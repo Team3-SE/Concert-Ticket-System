@@ -5,7 +5,7 @@
  * ติดต่อ PayMock (mock payment gateway ในโฟลเดอร์ paymentsgateway) สร้างรายการชำระเงิน ตรวจลายเซ็น webhook
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
- * Updated : 29/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -317,7 +317,7 @@ class PaymockService
      * บันทึกความผิดปกติของการชำระเงินให้ผู้ดูแลระบบตรวจ (anomaly_code ซ้ำไม่ได้ จึงบันทึกครั้งเดียวต่อ payment)
      *
      * @param Booking|null $booking null ได้ = ข้าม
-     * @param string $type ประเภท
+     * @param string $type สาเหตุภายใน ใช้ประกอบ anomaly_code (ค่า type ที่เก็บเป็น PAYMENT_FRAUD_CARD_TESTING เสมอ)
      * @param int $paymentId รหัสการชำระเงิน
      * @param string $message ข้อความ
      * @return void ไม่มีค่าส่งกลับ
@@ -335,9 +335,9 @@ class PaymockService
             [
                 'sa_booking_id'        => $booking->b_id,
                 'sa_caused_by_user_id' => $booking->b_user_id,
-                'type'                 => $type,
-                'message'              => $message,
-                'status'               => 'OPEN',
+                'type'                 => SystemAnomaly::TYPE_PAYMENT_FRAUD_CARD_TESTING,   // schema 3.5.1 มีแค่ PAYMENT_FRAUD_CARD_TESTING / SEAT_HOARDING_ABUSE
+                'message'              => "[{$type}] {$message}",
+                'status'               => SystemAnomaly::STATUS_UNRESOLVED,
                 'detected_at'          => now(),
             ]
         );

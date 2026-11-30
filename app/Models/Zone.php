@@ -82,7 +82,7 @@ class Zone extends Model
     {
         return $this->seats()
             ->where('seat_booking_status', Seat::STATUS_AVAILABLE)
-            ->where('seat_status', Seat::SEAT_ACTIVE);
+            ->where('seat_status', Seat::SEAT_AVAILABLE);
     }
 
     /**

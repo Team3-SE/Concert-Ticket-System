@@ -38,12 +38,6 @@ class PaymentController extends Controller
     /* ตัวเลือกประกันที่รับได้ (ไม่เลือกเลยก็ได้) */
     private const PROTECTION_OPTIONS = ['show', 'travel'];
 
-    /* รูปแบบหมายเลขคำสั่งซื้อตาม Public Code Format Specification V2.0.0: ORD-[A-Z][0-9]{6}-[0-9]{6} */
-    private const ORDER_CODE_PATTERN = '/^ORD-[A-Z][0-9]{6}-[0-9]{6}$/';
-
-    /* ลำดับสูงสุดของรหัสต่อคอนเสิร์ต (6 หลัก) */
-    private const MAX_CODE_SEQUENCE = 999999;
-
     /* แปลงช่องทางชำระเงินจากหน้าเว็บเป็นค่าที่เก็บในตาราง payment */
     private const METHOD_MAP = ['promptpay' => 'PROMPTPAY', 'credit' => 'CREDIT_CARD'];
 
@@ -162,14 +156,6 @@ class PaymentController extends Controller
                 'serviceFee'    => self::SERVICE_FEE,
                 'protectionFee' => $this->calculateProtectionFee($booking, $protection),
             ]);
-
-            // รายการที่ออกเลขไว้ก่อนเปลี่ยนรูปแบบ (เช่น ORD-ZISQRXU9, ORD-C0024-261021-00001) ให้ออกเลขใหม่เป็น ORD-C000024-000001
-            if (!preg_match(self::ORDER_CODE_PATTERN, (string) ($metadata['orderCode'] ?? ''))) {
-                $metadata['orderCode'] = \Illuminate\Support\Facades\DB::transaction(function () use ($booking) {
-                    $concert = Concert::whereKey($booking->concertId())->lockForUpdate()->firstOrFail();
-                    return $this->generateOrderCode($concert);
-                });
-            }
 
             $payment->update([
                 'method'           => $method,
@@ -462,9 +448,6 @@ class PaymentController extends Controller
         }
 
         return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $booking, $bookingId, $protection, $ipAddress, $deviceFingerprint) {
-            // ล็อกแถวคอนเสิร์ต กันสองรายการได้เลขลำดับคำสั่งซื้อซ้ำกัน
-            $concert = Concert::whereKey($booking->concertId())->lockForUpdate()->firstOrFail();
-
             return Payment::create([
                 'p_booking_id'     => $bookingId,
                 'amount'           => $this->calculateAmount($booking, $protection),
@@ -473,8 +456,8 @@ class PaymentController extends Controller
                 'payment_metadata' => [
                     'ipAddress'         => $ipAddress,
                     'deviceFingerprint' => $deviceFingerprint,
-                    // ออกหมายเลขคำสั่งซื้อไว้ก่อน แสดงในหน้าต่าง QR และใช้ตอนสร้าง CustomerOrder
-                    'orderCode'         => $this->generateOrderCode($concert),
+                    // หมายเลขคำสั่งซื้อที่จองไว้ที่ booking.order_code_reserved แสดงในหน้าต่าง QR และใช้ตอนสร้าง CustomerOrder
+                    'orderCode'         => $booking->order_code_reserved,
                     'protection'        => $protection,
                     'serviceFee'        => self::SERVICE_FEE,
                     'protectionFee'     => $this->calculateProtectionFee($booking, $protection),
@@ -530,7 +513,7 @@ class PaymentController extends Controller
             $order = CustomerOrder::create([
                 'uo_booking_id'              => $booking->b_id,
                 'uo_payment_id'              => $payment->p_id,
-                'order_code'                 => $payment->payment_metadata['orderCode'] ?? $this->generateOrderCode($concert),
+                'order_code'                 => $booking->order_code_reserved,
                 'concert_name_snapshot'      => $concert->name,
                 'artist_snapshot'            => $concert->artist,
                 'venue_snapshot'             => $concert->venue,
@@ -639,42 +622,6 @@ class PaymentController extends Controller
     private function calculateAmount(Booking $booking, array $protection): float
     {
         return (float) $booking->total_amount + self::SERVICE_FEE + $this->calculateProtectionFee($booking, $protection);
-    }
-
-    /**
-     * generateOrderCode($concert)
-     * สร้างหมายเลขคำสั่งซื้อ ORD-[รหัสคอนเสิร์ต 7 ตัว]-[ลำดับ 6 หลัก] เช่น ORD-C000024-000038 (Public Code Format Specification V2.0.0)
-     * ลำดับนับต่อคอนเสิร์ต ไม่ผูกกับวันที่ รวมเลขที่ออกไว้แล้วในรายการชำระเงินทุกรายการ จึงไม่ออกเลขซ้ำกับที่เคยแสดงให้ผู้ใช้เห็น
-     * ต้องเรียกระหว่างที่ล็อกแถวคอนเสิร์ต (lockForUpdate ใน transaction) เพื่อให้ออกเลขแบบ atomic
-     *
-     * @param Concert $concert ข้อมูลคอนเสิร์ต
-     * @return string หมายเลขคำสั่งซื้อ
-     */
-    private function generateOrderCode(Concert $concert): string
-    {
-        $prefix = 'ORD-' . $concert->publicCode() . '-';
-        $pattern = '/^' . preg_quote($prefix, '/') . '([0-9]{6})$/';
-
-        $orderCodes = CustomerOrder::where('order_code', 'like', $prefix . '%')->pluck('order_code');
-
-        $metaCode = "JSON_UNQUOTE(JSON_EXTRACT(payment_metadata, '$.orderCode'))";
-        $issuedCodes = Payment::whereRaw("{$metaCode} LIKE ?", [$prefix . '%'])
-            ->selectRaw("{$metaCode} AS order_code")
-            ->pluck('order_code');
-
-        $lastSequence = 0;
-        foreach ($orderCodes->merge($issuedCodes) as $code) {
-            if (preg_match($pattern, (string) $code, $matches)) {
-                $lastSequence = max($lastSequence, (int) $matches[1]);
-            }
-        }
-
-        $next = $lastSequence + 1;
-        if ($next > self::MAX_CODE_SEQUENCE) {
-            throw new \RuntimeException("Order sequence is exhausted for concert {$concert->publicCode()}.");
-        }
-
-        return $prefix . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }
 
     /**

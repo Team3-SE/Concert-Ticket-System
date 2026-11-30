@@ -45,10 +45,10 @@ jobs:
           sleep 2
         done
         docker exec concert-ci-mysql mysqladmin ping --host=127.0.0.1 --user=root --password=rootsecret --silent
-        docker exec -i concert-ci-mysql mysql --user=root --password=rootsecret < "concert_ticketing_schema_v3_5_0 (1).sql"
+        docker exec -i concert-ci-mysql mysql --user=root --password=rootsecret < concert_ticketing_schema_v3.5.1.sql
         php artisan migrate:install
         # The checked-in schema dump replaces the legacy migrations, including the one that references a missing v3.1.0 dump.
-        docker exec concert-ci-mysql mysql --user=root --password=rootsecret concert_ticketing --execute="INSERT INTO migrations (migration, batch) VALUES ('2026_08_28_000001_create_concert_ticketing_schema', 1), ('2026_09_17_000001_add_banner_path_to_concert_table', 1), ('2026_10_21_000001_create_booking_standing_item_table', 1), ('2026_10_24_000001_add_remember_token_to_app_user_table', 1), ('2026_11_10_000001_upgrade_schema_to_v3_4_2', 1)"
+        docker exec concert-ci-mysql mysql --user=root --password=rootsecret concert_ticketing --execute="INSERT INTO migrations (migration, batch) VALUES ('2026_08_28_000001_create_concert_ticketing_schema', 1), ('2026_09_17_000001_add_banner_path_to_concert_table', 1), ('2026_10_21_000001_create_booking_standing_item_table', 1), ('2026_10_24_000001_add_remember_token_to_app_user_table', 1), ('2026_11_10_000001_upgrade_schema_to_v3_4_2', 1), ('2026_11_30_000001_upgrade_schema_to_v3_5_1', 1)"
         php artisan migrate --force
       health_check_url: "http://127.0.0.1:8081/up"
       startup_timeout: 60

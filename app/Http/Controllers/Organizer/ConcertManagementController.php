@@ -38,7 +38,7 @@ class ConcertManagementController extends Controller
         'ON_SALE' => 'กำลังเปิดจำหน่าย',
         'CLOSED' => 'ปิดการจำหน่าย',
         'DRAFT' => 'ยังไม่เผยแพร่',
-        Concert::STATUS_PAUSED => 'ปิดการจำหน่ายชั่วคราว',
+        Concert::STATUS_SALE_SUSPENDED => 'ปิดการจำหน่ายชั่วคราว',
         'COMPLETED' => 'เสร็จสิ้น',
     ];
 
@@ -181,7 +181,7 @@ class ConcertManagementController extends Controller
     {
         $concert = $this->buildOwnedConcertQuery()->withAvailability()->findOrFail($concertId);
         abort_unless(
-            in_array($concert->displayStatus(), [Concert::STATUS_SCHEDULED, Concert::STATUS_DRAFT], true),
+            in_array($concert->displayStatus(), [Concert::STATUS_SCHEDULED, Concert::STATUS_UNPUBLISHED], true),
             403,
             'ไม่สามารถลบคอนเสิร์ตที่เริ่มจำหน่ายหรือสิ้นสุดแล้วได้'
         );
@@ -225,9 +225,9 @@ class ConcertManagementController extends Controller
         match ($status) {
             'SCHEDULED' => $query->whereDisplayStatus(Concert::STATUS_SCHEDULED),
             'ON_SALE' => $query->whereDisplayStatus(Concert::STATUS_ON_SALE),
-            'CLOSED' => $query->whereDisplayStatus(Concert::STATUS_SOLD_OUT),
-            'DRAFT' => $query->where('status', Concert::STATUS_DRAFT),
-            Concert::STATUS_PAUSED => $query->whereDisplayStatus(Concert::STATUS_PAUSED),
+            'CLOSED' => $query->whereDisplayStatus(Concert::DISPLAY_SOLD_OUT),
+            'DRAFT' => $query->where('status', Concert::STATUS_UNPUBLISHED),
+            Concert::STATUS_SALE_SUSPENDED => $query->whereDisplayStatus(Concert::STATUS_SALE_SUSPENDED),
             'COMPLETED' => $query->whereDisplayStatus(Concert::DISPLAY_COMPLETED),
             default => null,
         };
@@ -244,9 +244,9 @@ class ConcertManagementController extends Controller
     {
         $displayStatus = $concert->displayStatus();
         $statusLabels = self::STATUS_FILTERS + [
-            Concert::STATUS_SOLD_OUT => 'ปิดการจำหน่าย',
-            Concert::STATUS_CLOSED => 'ปิดการจำหน่าย',
-            Concert::STATUS_CANCELLED => 'ยกเลิกการแสดง',
+            Concert::DISPLAY_SOLD_OUT => 'ปิดการจำหน่าย',
+            Concert::STATUS_SALE_CLOSED => 'ปิดการจำหน่าย',
+            Concert::STATUS_UNPUBLISHED => 'ยังไม่เผยแพร่',
             Concert::DISPLAY_SALE_CLOSED => 'ปิดการจำหน่าย',
         ];
 
@@ -262,7 +262,7 @@ class ConcertManagementController extends Controller
             'event_date' => $this->formatDate($concert->event_datetime),
             'status' => $displayStatus,
             'status_label' => $statusLabels[$displayStatus] ?? 'ไม่ทราบสถานะ',
-            'editable' => in_array($displayStatus, [Concert::STATUS_SCHEDULED, Concert::STATUS_DRAFT], true),
+            'editable' => in_array($displayStatus, [Concert::STATUS_SCHEDULED, Concert::STATUS_UNPUBLISHED], true),
         ];
     }
 

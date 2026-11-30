@@ -5,7 +5,7 @@
  * ความผิดปกติของระบบที่ตรวจพบ (ตาราง system_anomaly)
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Models;
@@ -16,6 +16,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SystemAnomaly extends Model
 {
+    // system_anomaly.type (schema 3.5.1)
+    public const TYPE_PAYMENT_FRAUD_CARD_TESTING = 'PAYMENT_FRAUD_CARD_TESTING';
+    public const TYPE_SEAT_HOARDING_ABUSE        = 'SEAT_HOARDING_ABUSE';
+
+    // system_anomaly.status (schema 3.5.1)
+    public const STATUS_UNRESOLVED   = 'UNRESOLVED';
+    public const STATUS_INVESTIGATED = 'INVESTIGATED';
+    public const STATUS_RESOLVED     = 'RESOLVED';
+
     protected $table = 'system_anomaly';
     protected $primaryKey = 'sa_id';   // schema 3.4.2: INT AUTO_INCREMENT (เดิมเป็น ULID)
     public $incrementing = true;

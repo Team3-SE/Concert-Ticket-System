@@ -22,24 +22,22 @@
   $statusStyle = [
     'ON_SALE' => 'bg-green-100 text-green-700',
     'SCHEDULED' => 'bg-yellow-100 text-yellow-700',
-    'PAUSED' => 'bg-red-100 text-red-700',
+    'SALE_SUSPENDED' => 'bg-red-100 text-red-700',
     'SOLD_OUT' => 'bg-blue-100 text-blue-700',
     'SALE_CLOSED' => 'bg-blue-100 text-blue-700',
-    'CLOSED' => 'bg-blue-100 text-blue-700',
+    'SALE_ENDED' => 'bg-blue-100 text-blue-700',
     'COMPLETED' => 'bg-slate-100 text-slate-700',
-    'DRAFT' => 'bg-gray-200 text-gray-600',
-    'CANCELLED' => 'bg-red-100 text-red-700',
+    'UNPUBLISHED' => 'bg-gray-200 text-gray-600',
   ];
   $statusShort = [
     'ON_SALE' => 'เปิดขาย',
     'SCHEDULED' => 'เร็ว ๆ นี้',
-    'PAUSED' => 'ปิดจำหน่ายชั่วคราว',
+    'SALE_SUSPENDED' => 'ปิดจำหน่ายชั่วคราว',
     'SOLD_OUT' => 'ปิดการจำหน่าย',
     'SALE_CLOSED' => 'ปิดการจำหน่าย',
-    'CLOSED' => 'ปิดการจำหน่าย',
+    'SALE_ENDED' => 'ปิดการจำหน่าย',
     'COMPLETED' => 'เสร็จสิ้น',
-    'DRAFT' => 'ฉบับร่าง',
-    'CANCELLED' => 'ยกเลิกการแสดง',
+    'UNPUBLISHED' => 'ยังไม่เผยแพร่',
   ];
 
   // class ของช่องกรอก (ขอบแดงเมื่อฟิลด์นั้นมี error)

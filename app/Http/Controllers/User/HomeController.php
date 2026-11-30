@@ -52,10 +52,10 @@ class HomeController extends Controller
             $concerts = $this->concertController->getConcertList()->take(self::CONCERT_LIMIT);
         }
 
-        // ไฮไลต์: เฉพาะคอนเสิร์ตที่ยังไม่จัดขึ้น ไม่ใช่ฉบับร่างหรือยกเลิก (คอนเสิร์ตที่ถูกลบ SoftDeletes ไม่ดึงมาเอง)
+        // ไฮไลต์: เฉพาะคอนเสิร์ตที่ยังไม่จัดขึ้น ไม่ใช่สถานะยังไม่เผยแพร่ (คอนเสิร์ตที่ถูกลบ SoftDeletes ไม่ดึงมาเอง)
         // เลือกคอนเสิร์ตที่มีแบนเนอร์ก่อน แล้วเรียงตามวันแสดง
         $highlights = Concert::query()
-            ->whereNotIn('status', [Concert::STATUS_DRAFT, Concert::STATUS_CANCELLED])
+            ->whereNotIn('status', [Concert::STATUS_UNPUBLISHED])
             ->where(fn ($q) => $q->whereNull('event_datetime')->orWhere('event_datetime', '>', now()))
             ->orderByRaw('banner_path IS NULL')
             ->orderBy('event_datetime', 'asc')

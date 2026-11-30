@@ -1,5 +1,7 @@
 -- =====================================================================
--- concert_ticketing  schema v3.5.0  (FRESH INSTALL)
+-- concert_ticketing  schema v3.5.1  (FRESH INSTALL)
+-- v3.5.1: สถานะคอนเสิร์ต (concert.status) 6 ค่า: UNPUBLISHED=ยังไม่เผยแพร่ | SCHEDULED=รอเปิดจำหน่าย | ON_SALE=กำลังเปิดจำหน่าย
+--         | SALE_SUSPENDED=ปิดการจำหน่ายชั่วคราว | SALE_CLOSED=ปิดการจำหน่าย | COMPLETED=เสร็จสิ้น (ส่วนอื่นเหมือน 3.5.0)
 -- ใช้ schema จาก 3.5.0 เป็นหลัก + CHECK constraints (ไม่มี stored procedure: logic ออกตั๋วใหม่อยู่ที่ app layer)
 -- !! สคริปต์นี้ DROP DATABASE concert_ticketing ก่อนสร้างใหม่ ข้อมูลเดิมหายทั้งหมด !!
 -- =====================================================================
@@ -93,7 +95,7 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`concert` (
   `sale_start_datetime` DATETIME NULL DEFAULT NULL,
   `sale_end_datetime` DATETIME NULL DEFAULT NULL,
   `max_ticket_per_order` INT NULL DEFAULT NULL,
-  `status` VARCHAR(50) NOT NULL,
+  `status` VARCHAR(50) NOT NULL COMMENT 'ConcertStatus: UNPUBLISHED = ยังไม่เผยแพร่ | SCHEDULED = รอเปิดจำหน่าย | ON_SALE = กำลังเปิดจำหน่าย | SALE_SUSPENDED = ปิดการจำหน่ายชั่วคราว | SALE_CLOSED = ปิดการจำหน่าย | COMPLETED = เสร็จสิ้น',
   `concert_code` VARCHAR(100) NOT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -559,7 +561,7 @@ ALTER TABLE `audit_log`
   ADD CONSTRAINT `chk_audit_type` CHECK (`type` IN ('Authentication','UserProfileAndAccount','ConcertManagement','OrganizationManagement','UserManagement','BookingAndPaymentTransaction','TicketValidationAndReissue','SystemAnomalyAndFraud'));
 
 ALTER TABLE `concert`
-  ADD CONSTRAINT `chk_concert_status` CHECK (`status` IN ('DRAFT','SCHEDULED','ON_SALE','SALE_CLOSED','SALE_SUSPENDED','COMPLETED'));
+  ADD CONSTRAINT `chk_concert_status` CHECK (`status` IN ('UNPUBLISHED','SCHEDULED','ON_SALE','SALE_CLOSED','SALE_SUSPENDED','COMPLETED'));
 
 ALTER TABLE `zone`
   ADD CONSTRAINT `chk_zone_type`    CHECK (`zone_type` IN ('SEATED','STANDING')),

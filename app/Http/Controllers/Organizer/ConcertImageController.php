@@ -54,13 +54,11 @@ class ConcertImageController extends Controller
 
     /* สถานะคอนเสิร์ตที่เลือกได้ในหน้าแก้ไข */
     private const STATUS_LABELS = [
-        Concert::STATUS_DRAFT     => 'ฉบับร่าง (ไม่แสดงหน้าเว็บ)',
+        Concert::STATUS_UNPUBLISHED     => 'ยังไม่เผยแพร่ (ไม่แสดงหน้าเว็บ)',
         Concert::STATUS_SCHEDULED => 'เร็ว ๆ นี้ (ยังไม่เปิดขาย)',
         Concert::STATUS_ON_SALE   => 'เปิดขาย',
-        Concert::STATUS_PAUSED    => 'ปิดการจำหน่ายชั่วคราว',
-        Concert::STATUS_SOLD_OUT  => 'ปิดการจำหน่าย',
-        Concert::STATUS_CLOSED    => 'ปิดการจำหน่าย (เปิดตรวจเข้างาน)',
-        Concert::STATUS_CANCELLED => 'ยกเลิกการแสดง',
+        Concert::STATUS_SALE_SUSPENDED    => 'ปิดการจำหน่ายชั่วคราว',
+        Concert::STATUS_SALE_CLOSED    => 'ปิดการจำหน่าย',
     ];
 
     /* ประเภทโซน: SEATED = ระบุที่นั่ง, STANDING = โซนยืน */
@@ -554,7 +552,7 @@ class ConcertImageController extends Controller
                     'row'                 => chr(64 + $r),
                     'number'              => $start + $n,
                     'seat_booking_status' => Seat::STATUS_AVAILABLE,
-                    'seat_status'         => Seat::SEAT_ACTIVE,
+                    'seat_status'         => Seat::SEAT_AVAILABLE,
                 ];
             }
         }

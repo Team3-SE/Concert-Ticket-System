@@ -2,7 +2,7 @@
 
 /**
  * DatabaseSeeder
- * ข้อมูลตัวอย่างสำหรับ schema 3.4.2 (องค์กร ผู้ใช้ทุกบทบาท คอนเสิร์ต โซน ที่นั่ง และการจองที่ชำระเงินแล้ว 1 รายการ)
+ * ข้อมูลตัวอย่างสำหรับ schema 3.5.1 (องค์กร ผู้ใช้ทุกบทบาท คอนเสิร์ต โซน ที่นั่ง และการจองที่ชำระเงินแล้ว 1 รายการ)
  * ทุกบัญชีใช้รหัสผ่าน Password123!
  * Author :
  * Created :
@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
 
         $now = now();
 
-        // Organizations (schema 3.4.2 เหลือแค่ชื่อ ช่องทางติดต่อย้ายไปอยู่ที่คอนเสิร์ต)
+        // Organizations (schema 3.5.1 เหลือแค่ชื่อ ช่องทางติดต่อย้ายไปอยู่ที่คอนเสิร์ต)
         $orgGmmId = DB::table('organization')->insertGetId([
             'name' => 'GMM Grammy',
             'created_at' => $now,
@@ -185,6 +185,7 @@ class DatabaseSeeder extends Seeder
 
         $seatBookingId = DB::table('booking')->insertGetId([
             'booking_code' => $this->makeCode('BKG'),   // booking_code เป็นรหัสภายใน (ไม่ใช่ Public Code)
+            'order_code_reserved' => $this->makeCode('ORD', 'C024'),   // schema 3.5.1: จองเลขคำสั่งซื้อไว้ที่ booking
             'b_user_id' => $user1Id,
             'b_zone_id' => $rockVipZoneId,
             'booking_date' => $now->copy()->subMinutes(30),
@@ -201,17 +202,17 @@ class DatabaseSeeder extends Seeder
                 'bs_seat_id' => $seat->s_id,
                 'seat_label_snapshot' => $seat->row . $seat->number,
             ]);
-            DB::table('seat')->where('s_id', $seat->s_id)->update(['seat_booking_status' => 'sold']);
+            DB::table('seat')->where('s_id', $seat->s_id)->update(['seat_booking_status' => 'SOLD']);
         }
 
         $this->seedPaymentOrderAndTickets($seatBookingId, $vipSeats->pluck('s_id')->all(), 6000, 'C024');
 
-        $this->command->info('Seeded the v3.4.2 schema successfully.');
+        $this->command->info('Seeded the v3.5.1 schema successfully.');
     }
 
     /**
      * truncateSchema()
-     * ล้างข้อมูลทุกตารางของ schema 3.4.2 (ปิดการตรวจ foreign key ระหว่างล้าง)
+     * ล้างข้อมูลทุกตารางของ schema 3.5.1 (ปิดการตรวจ foreign key ระหว่างล้าง)
      * param : -
      * return : void
      */
@@ -276,8 +277,8 @@ class DatabaseSeeder extends Seeder
                     's_zone_id' => $zoneId,
                     'row' => $row,
                     'number' => $seatNumber,
-                    'seat_booking_status' => 'available',
-                    'seat_status' => 'active',
+                    'seat_booking_status' => 'AVAILABLE',
+                    'seat_status' => 'AVAILABLE',
                 ];
             }
         }
@@ -333,7 +334,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $orderId = DB::table('user_order')->insertGetId([
-            'order_code' => $this->makeCode('ORD', $concertCode),
+            'order_code' => $booking->order_code_reserved,
             'uo_booking_id' => $bookingId,
             'uo_payment_id' => $paymentId,
             'concert_name_snapshot' => $concert->name,
@@ -356,7 +357,7 @@ class DatabaseSeeder extends Seeder
 
             DB::table('ticket')->insert([
                 'ticket_code' => $this->makeCode('TKT', $concertCode),
-                't_order_id' => $orderId,
+                't_booking_id' => $bookingId,
                 't_zone_id' => $booking->b_zone_id,
                 't_seat_id' => $seatId,
                 'qr_code' => hash('sha256', uniqid() . $orderId . config('app.key', 'dev-key')),

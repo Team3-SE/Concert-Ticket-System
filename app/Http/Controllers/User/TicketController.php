@@ -109,7 +109,7 @@ class TicketController extends Controller
 
             $seatId = $item['seat']?->s_id;
             $tickets->push(Ticket::create([
-                't_order_id'          => $orderId,
+                't_booking_id'        => $booking->b_id,
                 't_zone_id'           => $booking->b_zone_id,
                 't_seat_id'           => $seatId,
                 'qr_code'             => hash('sha256', $orderId.($seatId ?? $booking->b_zone_id).Str::uuid()),
