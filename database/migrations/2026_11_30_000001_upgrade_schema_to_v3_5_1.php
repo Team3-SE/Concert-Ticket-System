@@ -2,21 +2,20 @@
 
 /**
  * 2026_11_30_000001_upgrade_schema_to_v3_5_1
- * อัปเกรดฐานข้อมูลจาก schema 3.4.2 เป็น 3.5.1 (ลบตารางเดิมทั้งหมดแล้วสร้างใหม่ ข้อมูลเดิมหาย)
+ * migration หลัก (baseline) สร้างฐานข้อมูลตาม schema 3.5.1 ทั้งหมด (รวมแทน migration ชุดเก่า ไม่รองรับ rollback ไปเวอร์ชันก่อนหน้า)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 30/11/2569
- * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     /**
-     * ตารางของ schema 3.4.2 / 3.5.1 (ชุดเดียวกัน) เรียงจากตารางลูกไปตารางแม่
+     * ตารางของ schema 3.5.1 เรียงจากตารางลูกไปตารางแม่
      */
     private const TABLES = [
         'ticket_validation_log',
@@ -40,7 +39,7 @@ return new class extends Migration
 
     /**
      * up()
-     * ลบตารางของ 3.4.2 แล้วสร้างตารางตาม 3.5.1 (รวม CHECK constraints)
+     * ลบตารางเดิม (ถ้ามี) แล้วสร้างตารางตาม 3.5.1 (รวม CHECK constraints)
      *
      * @return void ไม่มีค่าส่งกลับ
      */
@@ -48,40 +47,17 @@ return new class extends Migration
     {
         $this->dropTables();
         $this->loadSchema('concert_ticketing_schema_v3.5.1.sql');
-        $this->restoreAppColumns();
-    }
-
-    /**
-     * restoreAppColumns()
-     * ไฟล์ schema ไม่มีคอลัมน์ที่แอปเพิ่มเอง (concert.banner_path, app_user.remember_token) จึงเติมกลับหลังโหลด schema
-     *
-     * @return void ไม่มีค่าส่งกลับ
-     */
-    private function restoreAppColumns(): void
-    {
-        if (! Schema::hasColumn('concert', 'banner_path')) {
-            Schema::table('concert', function (Blueprint $table) {
-                $table->string('banner_path')->nullable()->after('poster_path')->comment('path รูปแบนเนอร์แนวนอนของคอนเสิร์ต');
-            });
-        }
-
-        if (! Schema::hasColumn('app_user', 'remember_token')) {
-            Schema::table('app_user', function (Blueprint $table) {
-                $table->rememberToken()->comment('token ของช่อง "จำฉันไว้" ตอนเข้าสู่ระบบ (Laravel)');
-            });
-        }
     }
 
     /**
      * down()
-     * ลบตารางของ 3.5.1 แล้วสร้างตารางตาม 3.4.2 กลับ (ได้คืนแค่โครงสร้าง ข้อมูลไม่กลับมา)
+     * ลบตารางทั้งหมดของ schema (ไม่ย้อนกลับไปเวอร์ชันเก่า)
      *
      * @return void ไม่มีค่าส่งกลับ
      */
     public function down(): void
     {
         $this->dropTables();
-        $this->loadSchema('concert_ticketing_schema_v3.4.2.sql');
     }
 
     /**
