@@ -95,7 +95,7 @@
                           <button class="cm-button cm-button--delete" type="button" data-delete-trigger data-concert-name="{{ $concert['name'] }}">ลบ</button>
                         </form>
                       @else
-                        <a class="cm-button cm-button--inspect" href="{{ url('/organizer/check-concert?concert_id='.$concert['id']) }}">ตรวจสอบ</a>
+                        <a class="cm-button cm-button--inspect" href="{{ route('organizer.concerts.check', ['concertId' => $concert['id']]) }}">ตรวจสอบ</a>
                       @endif
                     </div>
                   </td>

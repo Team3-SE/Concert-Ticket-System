@@ -149,7 +149,7 @@ class ConcertManagementController extends Controller
                     'poster' => $item['poster'],
                     'url' => $item['editable']
                         ? route('organizer.concerts.edit', $item['id'])
-                        : url('/organizer/check-concert?concert_id='.$item['id']),
+                        : route('organizer.concerts.check', ['concertId' => $item['id']]),
                 ];
             });
 
