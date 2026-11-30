@@ -5,7 +5,7 @@
  * ที่นั่ง (ตาราง seat)
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Models;
@@ -34,6 +34,12 @@ class Seat extends Model
     public const SEAT_AVAILABLE   = 'AVAILABLE';
     public const SEAT_UNAVAILABLE = 'UNAVAILABLE';
     public const SEAT_DAMAGED     = 'DAMAGED';
+
+    // สถานะที่นั่งสำหรับแสดงผลบนผังที่นั่ง (ไม่ได้เก็บใน DB ได้จาก displayStatus())
+    public const DISPLAY_AVAILABLE = 'AVAILABLE';
+    public const DISPLAY_LOCKED    = 'LOCKED';
+    public const DISPLAY_SOLD      = 'SOLD';
+    public const DISPLAY_DISABLED  = 'DISABLED';
 
     protected $fillable = [
         's_zone_id',
@@ -64,6 +70,27 @@ class Seat extends Model
     public function label(): string
     {
         return $this->row . $this->number;
+    }
+
+    /**
+     * displayStatus()
+     * สถานะที่นั่งสำหรับแสดงผลบนผังที่นั่ง คำนวณจาก seat_status + seat_booking_status
+     * ที่นั่งที่ใช้ไม่ได้ (seat_status ไม่ใช่ AVAILABLE) = DISABLED, SOLD และ CheckedIn = SOLD, LOCKED = LOCKED, AVAILABLE = AVAILABLE ส่วนที่เหลือ (เช่น SUSPENDED) = DISABLED
+     *
+     * @return string ค่า Seat::DISPLAY_* ตามที่อธิบายข้างต้น
+     */
+    public function displayStatus(): string
+    {
+        if (strtoupper((string) $this->seat_status) !== self::SEAT_AVAILABLE) {
+            return self::DISPLAY_DISABLED;
+        }
+
+        return match (strtoupper((string) $this->seat_booking_status)) {
+            self::STATUS_SOLD, strtoupper(self::STATUS_CHECKED_IN) => self::DISPLAY_SOLD,
+            self::STATUS_LOCKED => self::DISPLAY_LOCKED,
+            self::STATUS_AVAILABLE => self::DISPLAY_AVAILABLE,
+            default => self::DISPLAY_DISABLED,
+        };
     }
 
     /**

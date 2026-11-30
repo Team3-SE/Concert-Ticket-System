@@ -5,7 +5,7 @@
  * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงหน้าจอตรวจสอบรายละเอียดคอนเสิร์ต ผังที่นั่ง และรายงานยอดขาย
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
- * Updated : 28/11/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -35,11 +35,6 @@ class ConcertController extends Controller
      * รหัสสีเริ่มต้นของโซนกรณีไม่ได้ระบุสีในฐานข้อมูล
      */
     private const DEFAULT_ZONE_COLOR = '#3b82f6';
-
-    private const SEAT_DISPLAY_AVAILABLE = 'AVAILABLE';
-    private const SEAT_DISPLAY_LOCKED = 'LOCKED';
-    private const SEAT_DISPLAY_SOLD = 'SOLD';
-    private const SEAT_DISPLAY_DISABLED = 'DISABLED';
 
     private const COLOR_RED_WEIGHT = 299;
     private const COLOR_GREEN_WEIGHT = 587;
@@ -205,7 +200,7 @@ class ConcertController extends Controller
 
     /**
      * buildZoneReportData($concert)
-     * คำนวณข้อมูลสรุปรายโซนทั้งโซนนั่งและโซนยืนตามโครงสร้างฐานข้อมูล Schema 3.4.2
+     * คำนวณข้อมูลสรุปรายโซนทั้งโซนนั่งและโซนยืนตามโครงสร้างฐานข้อมูล Schema 3.5.1
      *
      * @param Concert $concert ข้อมูลคอนเสิร์ตพร้อมความสัมพันธ์โซน
      * @return Collection รายการสรุปแยกตามโซน
@@ -224,8 +219,8 @@ class ConcertController extends Controller
             ->select('s_zone_id')
             ->selectRaw('COUNT(*) AS total_seats')
             ->selectRaw(
-                'SUM(CASE WHEN seat_booking_status = ? THEN 1 ELSE 0 END) AS sold_tickets',
-                [Seat::STATUS_SOLD]
+                'SUM(CASE WHEN seat_booking_status IN (?, ?) THEN 1 ELSE 0 END) AS sold_tickets',
+                [Seat::STATUS_SOLD, Seat::STATUS_CHECKED_IN]
             )
             ->selectRaw(
                 'SUM(CASE WHEN seat_booking_status = ? AND seat_status = ? THEN 1 ELSE 0 END) AS available_seats',
@@ -331,7 +326,6 @@ class ConcertController extends Controller
             $rowLabel = (string) ($seat->row ?? '-');
             $seatNumber = (string) ($seat->number ?? '');
             $zoneColor = $zone?->color ?: self::DEFAULT_ZONE_COLOR;
-            $seatDisplayInfo = $this->resolveSeatDisplayInfo($seat);
 
             $zoneKey = (string) $seat->s_zone_id;
             if (! isset($seatMapsByZone[$zoneKey])) {
@@ -352,12 +346,11 @@ class ConcertController extends Controller
                 'number' => $seatNumber,
                 'seatNumber' => $seatNumber,
                 'label' => $rowLabel . $seatNumber,
-                'status' => $seatDisplayInfo['status'],
+                'status' => $seat->displayStatus(),
                 'isCheckedIn' => (bool) ($seat->ticket?->is_used ?? false),
             ];
 
             $seatMapsByZone[$zoneKey][$rowLabel][] = $seatData;
-            $groupedRows[$zoneKey] = $seatMapsByZone[$zoneKey];
             $seatColumnsByZone[$zoneKey] = max(
                 $seatColumnsByZone[$zoneKey],
                 (int) $seatNumber
@@ -365,37 +358,13 @@ class ConcertController extends Controller
         }
 
         /* End: จัดกลุ่มรายการที่นั่งตามชื่อแถวให้ตรงกับโครงสร้างหน้าผังที่นั่ง */
+        $groupedRows = $seatMapsByZone;
 
         return [
             'rows' => $groupedRows,
             'seatMapsByZone' => $seatMapsByZone,
             'seatColumnsByZone' => $seatColumnsByZone,
         ];
-    }
-
-    /**
-     * resolveSeatDisplayInfo($seat)
-     * แปลงค่า seat_status และ seat_booking_status จากฐานข้อมูลให้เป็นสถานะมาตรฐานสำหรับหน้าผังที่นั่ง
-     *
-     * @param Seat $seat ข้อมูลที่นั่งจากฐานข้อมูล
-     * @return array สถานะที่นั่งสำหรับแสดงผลบนผังที่นั่ง
-     */
-    private function resolveSeatDisplayInfo(Seat $seat): array
-    {
-        if (strtoupper((string) $seat->seat_status) !== Seat::SEAT_AVAILABLE) {
-            return [
-                'status' => self::SEAT_DISPLAY_DISABLED,
-            ];
-        }
-
-        $bookingStatus = strtoupper((string) $seat->seat_booking_status);
-
-        return match ($bookingStatus) {
-            Seat::STATUS_SOLD => ['status' => self::SEAT_DISPLAY_SOLD],
-            Seat::STATUS_LOCKED => ['status' => self::SEAT_DISPLAY_LOCKED],
-            Seat::STATUS_AVAILABLE => ['status' => self::SEAT_DISPLAY_AVAILABLE],
-            default => ['status' => self::SEAT_DISPLAY_DISABLED],
-        };
     }
 
     /**
