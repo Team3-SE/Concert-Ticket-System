@@ -3,12 +3,12 @@
  * อีเมลรหัสยืนยัน 6 หลักสำหรับตั้งรหัสผ่านใหม่ (HTML) แบบเดียวกับอีเมลยืนยันการสมัคร (หัวไล่สี + ไอคอน)
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 29/10/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{--
  * เขียนด้วยตาราง + สไตล์ในบรรทัด ให้ Gmail / Outlook / แอปมือถือแสดงได้ (Outlook บนคอมเห็นหัวเป็นสีกรมท่าเรียบ)
  * ใช้กับ : App\Notifications\PasswordResetCode (คู่กับ password-reset-code-text สำหรับอีเมลแบบข้อความล้วน)
- * ข้อมูล : $code (รหัส 6 หลัก), $firstName (ชื่อผู้ใช้ ว่างได้), $ttl (อายุรหัส นาที), $maxAttempts (กรอกผิดได้กี่ครั้ง)
+ * ข้อมูล : $code (รหัส 6 หลัก), $reference (รหัสอ้างอิง ว่างได้), $firstName (ชื่อผู้ใช้ ว่างได้), $ttl (อายุรหัส นาที), $maxAttempts (กรอกผิดได้กี่ครั้ง)
 --}}
 <!DOCTYPE html>
 <html lang="th">
@@ -22,7 +22,7 @@
 <body style="margin:0;padding:0;background:#f2f4f8;-webkit-text-size-adjust:100%;">
   {{-- ข้อความตัวอย่างที่โปรแกรมอีเมลแสดงต่อจากหัวเรื่องในกล่องจดหมาย (ซ่อนในตัวอีเมล) --}}
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f2f4f8;">
-    รหัสยืนยันของคุณคือ {{ $code }} ใช้ได้ {{ $ttl }} นาที อย่าบอกรหัสนี้กับใคร
+    รหัสยืนยันของคุณคือ {{ $code }}@if(($reference ?? '') !== '') (อ้างอิง {{ $reference }})@endif ใช้ได้ {{ $ttl }} นาที อย่าบอกรหัสนี้กับใคร
   </div>
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8;">
@@ -49,6 +49,12 @@
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;"><tr>
             <td style="background:#fff4e6;border-radius:999px;padding:6px 14px;font-family:Tahoma,'Leelawadee UI',sans-serif;font-size:12px;color:#b4610a;">&#9201; รหัสหมดอายุใน {{ $ttl }} นาที</td>
           </tr></table>
+          @if(($reference ?? '') !== '')
+          {{-- รหัสอ้างอิง: ให้เทียบกับที่แสดงในหน้ากรอกรหัสบนเว็บ ใช้แยกอีเมลเมื่อขอรหัสหลายครั้ง (ไม่ใช่ตัวที่ต้องกรอก) --}}
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;"><tr>
+            <td align="center" style="font-family:Tahoma,'Leelawadee UI',sans-serif;font-size:13px;line-height:1.6;color:#4b4f63;">รหัสอ้างอิง <b style="font-family:Tahoma,'Leelawadee UI',sans-serif;font-size:15px;font-weight:bold;letter-spacing:2px;color:#0d1757;">{{ $reference }}</b><br><span style="font-size:12px;color:#7b8096;">ให้ตรงกับรหัสอ้างอิงในหน้ากรอกรหัสบนเว็บ (ขอรหัสใหม่แล้ว รหัสเก่าจะใช้ไม่ได้)</span></td>
+          </tr></table>
+          @endif
         </td></tr>
 
         {{-- 3 ขั้นตอน --}}

@@ -5,7 +5,7 @@
  * รหัสยืนยัน 6 หลักสำหรับลืมรหัสผ่าน เก็บใน Cache (Redis) แบบ hash ตามอีเมล หมดอายุเองตาม TTL
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 29/10/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -36,6 +36,12 @@ class PasswordResetOtp
     /* หลังยืนยันรหัสสำเร็จ มีเวลาตั้งรหัสผ่านใหม่กี่นาที */
     public const RESET_WINDOW_MINUTES = 15;
 
+    /* ความยาวรหัสอ้างอิง (ไว้ให้ผู้ใช้เทียบอีเมลหลายฉบับกับหน้าที่ต้องกรอก ไม่ใช่ความลับ) */
+    public const REFERENCE_LENGTH = 6;
+
+    /* ตัวอักษรของรหัสอ้างอิง ตัดตัวที่สับสนง่ายออก (I, L, O, 0, 1) */
+    private const REFERENCE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
     /* ผลการตรวจรหัส */
     public const OK = 'ok';
     public const INVALID = 'invalid';
@@ -55,6 +61,24 @@ class PasswordResetOtp
     }
 
     /**
+     * makeReference()
+     * สุ่มรหัสอ้างอิง (สุ่มแยกจากรหัส 6 หลัก จึงไม่เปิดเผยอะไรเกี่ยวกับรหัสนั้น)
+     *
+     * @return string ตัวอักษรตัวพิมพ์ใหญ่และตัวเลข ความยาว REFERENCE_LENGTH
+     */
+    private static function makeReference(): string
+    {
+        $last = strlen(self::REFERENCE_ALPHABET) - 1;
+        $reference = '';
+
+        for ($i = 0; $i < self::REFERENCE_LENGTH; $i++) {
+            $reference .= self::REFERENCE_ALPHABET[random_int(0, $last)];
+        }
+
+        return $reference;
+    }
+
+    /**
      * send($user)
      * สร้างรหัสใหม่ (แทนรหัสเดิม) แล้วส่งอีเมลไปยังผู้ใช้
      *
@@ -64,11 +88,13 @@ class PasswordResetOtp
     public static function send(AppUser $user): void
     {
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $reference = self::makeReference();
         $expiresAt = now()->addMinutes(self::TTL_MINUTES);
 
         Cache::put(self::key($user->email), [
             'user_id'    => $user->u_id,
             'hash'       => Hash::make($code),
+            'reference'  => $reference,
             'attempts'   => 0,
             'sent_at'    => now()->timestamp,
             'expires_at' => $expiresAt->timestamp,
@@ -76,7 +102,7 @@ class PasswordResetOtp
 
         try {
             Notification::route('mail', $user->email)
-                ->notify(new PasswordResetCode($code, (string) $user->first_name));
+                ->notify(new PasswordResetCode($code, (string) $user->first_name, $reference));
         } catch (\Throwable $e) {
             self::forget($user->email);
             throw $e;
@@ -117,6 +143,20 @@ class PasswordResetOtp
         Cache::put(self::key($email), $data, Carbon::createFromTimestamp($data['expires_at']));
 
         return ['status' => self::INVALID, 'user_id' => null, 'left' => $left];
+    }
+
+    /**
+     * reference($email)
+     * รหัสอ้างอิงของรหัสล่าสุดที่ส่งไปยังอีเมลนี้ (แสดงในหน้ากรอกรหัสและในอีเมล)
+     *
+     * @param string $email อีเมล
+     * @return string|null null = ไม่มีรหัสหรือรหัสหมดอายุแล้ว
+     */
+    public static function reference(string $email): ?string
+    {
+        $data = Cache::get(self::key($email));
+
+        return $data['reference'] ?? null;
     }
 
     /**

@@ -5,7 +5,7 @@
  * อีเมลรหัสยืนยัน 6 หลักสำหรับตั้งรหัสผ่านใหม่ (ลืมรหัสผ่าน)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 29/10/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Notifications;
@@ -22,8 +22,9 @@ class PasswordResetCode extends Notification
      *
      * @param string $code รหัส 6 หลัก
      * @param string $firstName ชื่อผู้ใช้ (ว่างได้ เช่นบัญชี Organizer/Admin ที่ไม่มีชื่อ
+     * @param string $reference รหัสอ้างอิงของรหัสนี้ (แสดงในหัวเรื่องและเนื้อหาอีเมล ว่างได้)
      */
-    public function __construct(private string $code, private string $firstName = '')
+    public function __construct(private string $code, private string $firstName = '', private string $reference = '')
     {
     }
 
@@ -50,7 +51,11 @@ class PasswordResetCode extends Notification
     public function toMail($notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('รหัสยืนยันสำหรับตั้งรหัสผ่านใหม่ - TEAM 3 Ticket')
+            ->subject(
+                $this->reference !== ''
+                    ? "รหัสยืนยันสำหรับตั้งรหัสผ่านใหม่ (อ้างอิง {$this->reference}) - TEAM 3 Ticket"
+                    : 'รหัสยืนยันสำหรับตั้งรหัสผ่านใหม่ - TEAM 3 Ticket'
+            )
             ->view(
                 [
                     'html' => 'emails.password-reset-code',
@@ -58,6 +63,7 @@ class PasswordResetCode extends Notification
                 ],
                 [
                     'code'        => $this->code,
+                    'reference'   => $this->reference,
                     'firstName'   => trim($this->firstName),
                     'ttl'         => PasswordResetOtp::TTL_MINUTES,
                     'maxAttempts' => PasswordResetOtp::MAX_ATTEMPTS,

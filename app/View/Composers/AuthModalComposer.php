@@ -69,7 +69,7 @@ class AuthModalComposer
      * codeStep()
      * ข้อมูลขั้นที่ 2 (กรอกรหัส 6 หลัก) เมื่อขอรหัสไปแล้ว
      * param : -
-     * return : array (email, secondsLeft, cooldown, ttl, maxAttempts, webmail) หรือ null ถ้ายังไม่ได้ขอรหัส
+     * return : array (email, reference, secondsLeft, cooldown, ttl, maxAttempts, webmail) หรือ null ถ้ายังไม่ได้ขอรหัส
      */
     private function codeStep(): ?array
     {
@@ -80,6 +80,7 @@ class AuthModalComposer
 
         return [
             'email'       => $email,
+            'reference'   => PasswordResetOtp::reference($email),
             'secondsLeft' => PasswordResetOtp::secondsLeft($email),
             'cooldown'    => PasswordResetOtp::cooldownLeft($email),
             'ttl'         => PasswordResetOtp::TTL_MINUTES,

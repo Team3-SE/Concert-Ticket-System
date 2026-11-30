@@ -3,7 +3,7 @@
  * หน้าต่างลืมรหัสผ่าน 3 ขั้น (กรอกอีเมล → กรอกรหัส 6 หลักจากอีเมล → ตั้งรหัสผ่านใหม่) แทนหน้าแยก forgot-password, verify-code, reset-password เดิม
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 15/11/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{--
  * แต่ละขั้นส่งฟอร์มไป PasswordResetController แล้วกลับหน้าเดิมพร้อมเปิดหน้าต่างนี้ที่ขั้นถัดไป (session open_modal)
@@ -69,6 +69,10 @@
         <span class="vn-chip__email" title="{{ $code['email'] }}">{{ $code['email'] }}</span>
         <button type="button" class="vn-chip__edit" data-forgot-step-to="1">เปลี่ยน</button>
       </div>
+      @if($code['reference'])
+        {{-- รหัสอ้างอิงของรหัสล่าสุด: ให้เทียบกับที่อยู่ในหัวเรื่องและเนื้อหาอีเมล เมื่อกดส่งรหัสหลายครั้ง --}}
+        <p class="pr-ref">รหัสอ้างอิง <b class="pr-ref__code">{{ $code['reference'] }}</b><span class="pr-ref__hint">ใช้รหัสจากอีเมลฉบับที่มีรหัสอ้างอิงนี้</span></p>
+      @endif
 
       @include('user.auth.partials.reset-steps', ['current' => 2])
 
