@@ -12,5 +12,5 @@ Artisan::command('inspire', function () {
 // ถ้าไม่ได้รัน ระบบยังปล่อยให้เมื่อมีคนเปิดหน้าเลือกที่นั่ง/กดจอง/เปิดหน้าชำระเงิน
 Schedule::call(fn () => \App\Models\Booking::releaseExpired())->everyMinute()->name('release-expired-bookings');
 
-// ตรวจรายการชำระเงินที่ค้างรอยืนยันกับ PayMock ทุกนาที (กรณี webhook หาย) — ไม่ตั้งค่า PAYMOCK_URL = ข้ามเอง
-Schedule::command('payments:reconcile')->everyMinute()->withoutOverlapping()->name('reconcile-payments');
+// Reconcile ตามสเปก PayMock ทุก 5 นาที เมื่อ webhook หายหรือมาช้า.
+Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping()->name('reconcile-payments');

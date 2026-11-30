@@ -104,19 +104,19 @@ class CheckoutController extends Controller
         }
 
         $meta = $payment->metadata ?? [];
-        $merchantPaymentId = (string) ($meta['p_id'] ?? '');
-        $bookingId = (int) ($meta['b_id'] ?? 0);
+        $attemptId = (int) ($meta['payment_attempt_id'] ?? 0);
+        $intentId = (int) ($meta['payment_intent_id'] ?? 0);
         $callbackUrl = (string) $payment->callback_url;
         $endpoint = preg_replace('#/webhooks/paymock$#', '/internal/paymock/card-retry', $callbackUrl);
 
-        if ($merchantPaymentId === '' || $bookingId < 1 || ! $endpoint || $endpoint === $callbackUrl) {
+        if ($attemptId < 1 || $intentId < 1 || ! $endpoint || $endpoint === $callbackUrl) {
             return redirect()->route('checkout.show', $publicId)
                 ->with('error', 'ไม่สามารถเริ่มรายการชำระเงินใหม่ได้ กรุณาลองอีกครั้ง');
         }
 
         $payload = json_encode([
-            'p_id' => (int) $merchantPaymentId,
-            'b_id' => $bookingId,
+            'payment_attempt_id' => $attemptId,
+            'payment_intent_id' => $intentId,
             'provider_id' => $payment->public_id,
             'failure_code' => $payment->failure_code,
         ], JSON_THROW_ON_ERROR);

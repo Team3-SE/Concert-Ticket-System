@@ -253,6 +253,9 @@ class BookingController extends Controller
                 // ── สร้าง Booking (1 การจอง = 1 โซน) ──
                 $booking = Booking::create([
                     'booking_code'        => 'BKG-'.strtoupper(Str::random(10)),
+                    // v3.5.0 reserves the public order code at booking time,
+                    // before any payment attempt is sent to the gateway.
+                    'order_code_reserved' => 'ORD-RES-' . strtoupper(Str::random(16)),
                     'b_user_id'           => $customerId,
                     'b_zone_id'           => $zone->z_id,
                     'booking_date'        => now(),

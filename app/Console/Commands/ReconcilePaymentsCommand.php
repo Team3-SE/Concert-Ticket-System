@@ -10,7 +10,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Services\PaymockService;
 use Illuminate\Console\Command;
 
@@ -31,7 +31,7 @@ class ReconcilePaymentsCommand extends Command
             return self::SUCCESS;
         }
 
-        $payments = Payment::where('status', Payment::STATUS_PENDING)
+        $payments = PaymentAttempt::where('status', PaymentAttempt::STATUS_PENDING)
             ->whereNotNull('provider_transaction_id')
             ->where('created_at', '<=', now()->subMinutes((int) $this->option('minutes')))
             ->where('created_at', '>=', now()->subDay())

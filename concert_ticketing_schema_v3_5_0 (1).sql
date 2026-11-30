@@ -11,7 +11,8 @@ DROP DATABASE IF EXISTS `concert_ticketing`;
 -- MySQL Workbench Forward Engineering
 
 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0;
-SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0;
+SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_C
+HECKS, FOREIGN_KEY_CHECKS=0;
 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
 
 -- -----------------------------------------------------
@@ -322,6 +323,86 @@ COLLATE = utf8mb4_0900_ai_ci;
 
 
 -- -----------------------------------------------------
+-- Table `concert_ticketing`.`payment_intent`
+-- One commercial payment decision per booking.  It remains stable while a
+-- customer retries card entry or starts a new PromptPay attempt.
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_intent` (
+  `pi_id` INT NOT NULL AUTO_INCREMENT,
+  `pi_booking_id` INT NOT NULL,
+  `amount` DECIMAL(12,2) NOT NULL,
+  `currency` CHAR(3) NOT NULL DEFAULT 'THB',
+  `status` VARCHAR(50) NOT NULL,
+  `order_code` VARCHAR(100) NOT NULL,
+  `metadata` JSON NULL DEFAULT NULL,
+  `succeeded_attempt_id` INT NULL DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`pi_id`),
+  UNIQUE INDEX `uq_payment_intent_booking` (`pi_booking_id` ASC) VISIBLE,
+  UNIQUE INDEX `uq_payment_intent_order_code` (`order_code` ASC) VISIBLE,
+  INDEX `idx_payment_intent_status` (`status` ASC, `updated_at` ASC) VISIBLE,
+  CONSTRAINT `fk_payment_intent_booking`
+    FOREIGN KEY (`pi_booking_id`)
+    REFERENCES `concert_ticketing`.`booking` (`b_id`))
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_0900_ai_ci;
+
+
+-- -----------------------------------------------------
+-- Table `concert_ticketing`.`payment_attempt`
+-- Every gateway transaction is immutable audit evidence.  A retry creates a
+-- new row and a new idempotency key; it never overwrites a failed attempt.
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_attempt` (
+  `pa_id` INT NOT NULL AUTO_INCREMENT,
+  `pa_payment_intent_id` INT NOT NULL,
+  `attempt_number` INT NOT NULL,
+  `method` VARCHAR(50) NOT NULL,
+  `amount` DECIMAL(12,2) NOT NULL,
+  `currency` CHAR(3) NOT NULL DEFAULT 'THB',
+  `status` VARCHAR(50) NOT NULL,
+  `provider` VARCHAR(50) NOT NULL DEFAULT 'paymock',
+  `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL,
+  `idempotency_key` VARCHAR(255) NOT NULL,
+  `failure_code` VARCHAR(100) NULL DEFAULT NULL,
+  `gateway_snapshot` JSON NULL DEFAULT NULL,
+  `expires_at` DATETIME NULL DEFAULT NULL,
+  `paid_at` DATETIME NULL DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`pa_id`),
+  UNIQUE INDEX `uq_payment_attempt_number` (`pa_payment_intent_id` ASC, `attempt_number` ASC) VISIBLE,
+  UNIQUE INDEX `uq_payment_attempt_provider_txn` (`provider_transaction_id` ASC) VISIBLE,
+  UNIQUE INDEX `uq_payment_attempt_idempotency` (`idempotency_key` ASC) VISIBLE,
+  INDEX `idx_payment_attempt_pending` (`status` ASC, `expires_at` ASC) VISIBLE,
+  CONSTRAINT `fk_payment_attempt_intent`
+    FOREIGN KEY (`pa_payment_intent_id`)
+    REFERENCES `concert_ticketing`.`payment_intent` (`pi_id`))
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_0900_ai_ci;
+
+
+-- -----------------------------------------------------
+-- Table `concert_ticketing`.`payment_webhook_receipt`
+-- Deduplicates provider deliveries before business processing.
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_webhook_receipt` (
+  `pwr_id` BIGINT NOT NULL AUTO_INCREMENT,
+  `event_id` VARCHAR(255) NOT NULL,
+  `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL,
+  `received_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`pwr_id`),
+  UNIQUE INDEX `uq_payment_webhook_event` (`event_id` ASC) VISIBLE,
+  INDEX `idx_payment_webhook_provider` (`provider_transaction_id` ASC) VISIBLE)
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_0900_ai_ci;
+
+
+-- -----------------------------------------------------
 -- Table `concert_ticketing`.`user_order`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `concert_ticketing`.`user_order` (
@@ -575,6 +656,16 @@ ALTER TABLE `booking`
 ALTER TABLE `payment`
   ADD CONSTRAINT `chk_payment_status` CHECK (`status` IN ('PENDING','COMPLETED','FAILED','EXPIRED')),
   ADD CONSTRAINT `chk_payment_method` CHECK (`method` IN ('PROMPTPAY','CREDIT_CARD'));
+
+ALTER TABLE `payment_intent`
+  ADD CONSTRAINT `chk_payment_intent_amount` CHECK (`amount` >= 0),
+  ADD CONSTRAINT `chk_payment_intent_status` CHECK (`status` IN ('REQUIRES_PAYMENT_METHOD','PROCESSING','SUCCEEDED','CANCELLED'));
+
+ALTER TABLE `payment_attempt`
+  ADD CONSTRAINT `chk_payment_attempt_amount` CHECK (`amount` >= 0),
+  ADD CONSTRAINT `chk_payment_attempt_number` CHECK (`attempt_number` >= 1),
+  ADD CONSTRAINT `chk_payment_attempt_status` CHECK (`status` IN ('PENDING','COMPLETED','FAILED','EXPIRED')),
+  ADD CONSTRAINT `chk_payment_attempt_method` CHECK (`method` IN ('PROMPTPAY','CREDIT_CARD'));
 
 ALTER TABLE `system_anomaly`
   ADD CONSTRAINT `chk_anomaly_status` CHECK (`status` IN ('UNRESOLVED','INVESTIGATED','RESOLVED')),

@@ -31,6 +31,7 @@ class Booking extends Model
     public const STATUS_PENDING_PAYMENT = 'PENDING_PAYMENT';
     public const STATUS_CONFIRMED       = 'CONFIRMED';
     public const STATUS_CANCELLED       = 'CANCELLED';
+    public const STATUS_EXPIRED         = 'EXPIRED';
 
     protected $table = 'booking';
 
@@ -44,6 +45,7 @@ class Booking extends Model
 
     protected $fillable = [
         'booking_code',
+        'order_code_reserved',
         'b_user_id',
         'b_zone_id',
         'booking_date',
@@ -162,15 +164,14 @@ class Booking extends Model
 
     /**
      * releaseSeats()
-     * ยกเลิกการจองที่หมดเวลา/ถูกยกเลิก: ปลดล็อกที่นั่งกลับเป็น available, ปิดล็อกที่นั่ง (released_at),
-     * คืนจำนวนบัตรยืนใน zone_inventory (held) และตั้งการจองเป็น CANCELLED
+     * ปลดล็อกที่นั่งเมื่อหมดเวลาหรือผู้ใช้ยกเลิก แล้วบันทึกสถานะปลายทางให้ตรงเหตุการณ์
      * ทำเฉพาะการจองที่ยังรอชำระเงิน (ล็อกแถวก่อนตรวจ กันการปล่อยซ้ำตอน scheduler กับผู้ใช้กดพร้อมกัน)
      * param : -
      * return : void
      */
-    public function releaseSeats(): void
+    public function releaseSeats(string $finalStatus = self::STATUS_EXPIRED): void
     {
-        DB::transaction(function () {
+        DB::transaction(function () use ($finalStatus) {
             $current = static::query()->whereKey($this->getKey())->lockForUpdate()->first();
             if ($current === null || $current->status !== self::STATUS_PENDING_PAYMENT) {
                 return;
@@ -189,8 +190,13 @@ class Booking extends Model
             }
 
             // รายการชำระเงินที่ยังรอยืนยันของการจองนี้ ถือว่าไม่สำเร็จ
-            $this->payments()->where('status', Payment::STATUS_PENDING)->update(['status' => Payment::STATUS_FAILED]);
-            $this->cancelBooking();
+            PaymentAttempt::whereHas('intent', fn ($q) => $q->where('pi_booking_id', $current->b_id))
+                ->where('status', PaymentAttempt::STATUS_PENDING)
+                ->update(['status' => PaymentAttempt::STATUS_EXPIRED, 'failure_code' => 'payment_expired']);
+            PaymentIntent::where('pi_booking_id', $current->b_id)
+                ->where('status', '!=', PaymentIntent::STATUS_SUCCEEDED)
+                ->update(['status' => PaymentIntent::STATUS_CANCELLED]);
+            $current->update(['status' => $finalStatus]);
         });
 
         $this->releaseRedisSeatLocks();
@@ -220,14 +226,14 @@ class Booking extends Model
             ->whereNotNull('expiry_time')
             ->where('expiry_time', '<=', now())
             ->where(function ($q) {
-                $q->whereDoesntHave('payments', fn ($p) => $p->where('status', Payment::STATUS_PENDING))
+                $q->whereDoesntHave('paymentIntent.attempts', fn ($a) => $a->where('status', PaymentAttempt::STATUS_PENDING))
                     ->orWhere('expiry_time', '<=', now()->subMinutes(self::PAYMENT_GRACE_MINUTES));
             })
             ->when($concertId, fn ($q) => $q->whereHas('zone', fn ($z) => $z->where('z_concert_id', $concertId)))
             ->get();
 
         foreach ($expired as $booking) {
-            $booking->releaseSeats();
+            $booking->releaseSeats(self::STATUS_EXPIRED);
         }
 
         return $expired->count();
@@ -290,6 +296,11 @@ class Booking extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class, 'p_booking_id', 'b_id');
+    }
+
+    public function paymentIntent(): HasOne
+    {
+        return $this->hasOne(PaymentIntent::class, 'pi_booking_id', 'b_id');
     }
 
     /**

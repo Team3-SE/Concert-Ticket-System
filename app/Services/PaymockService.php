@@ -13,7 +13,8 @@ namespace App\Services;
 
 use App\Http\Controllers\User\PaymentController;
 use App\Models\Booking;
-use App\Models\Payment;
+use App\Models\PaymentAttempt;
+use App\Models\PaymentIntent;
 use App\Models\SystemAnomaly;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -42,16 +43,13 @@ class PaymockService
      * return : array ข้อมูล gateway { id, qrcode_url, checkout_url, attempt }
      * throws : \RuntimeException เมื่อติดต่อ gateway ไม่ได้หรือถูกปฏิเสธ
      */
-    public function createPayment(Payment $payment, Booking $booking, int $attempt): array
+    public function createPayment(PaymentAttempt $attempt, PaymentIntent $intent, Booking $booking): array
     {
         $expiresIn = $booking->expiry_time ? (int) now()->diffInSeconds($booking->expiry_time, false) : 600;
-        $orderCode = $payment->payment_metadata['orderCode'] ?? null;
 
         $body = [
-            'payment_id'   => $payment->p_id . '-' . $attempt,
-            'booking_ref'  => $orderCode,
-            'amount'       => (float) $payment->amount,
-            'method'       => self::METHOD_MAP[$payment->method] ?? 'promptpay',
+            'amount'       => (float) $attempt->amount,
+            'method'       => self::METHOD_MAP[$attempt->method] ?? 'promptpay',
             'callback_url' => config('services.paymock.callback_url'),
             // Redirect กลับเป็นเพียงจุดให้ browser กลับเข้าเว็บเราเท่านั้น
             // ปลายทางจะอ่านสถานะจาก PayMock ซ้ำก่อนตัดสินผล จึงไม่เชื่อ
@@ -63,24 +61,28 @@ class PaymockService
             'return_url'   => rtrim((string) config('app.url'), '/')
                 . route('payments.gateway-return', ['bookingId' => $booking->b_id], false),
             'expires_in'   => max(60, $expiresIn),
-            'metadata'     => ['p_id' => $payment->p_id, 'b_id' => $booking->b_id],
+            'metadata'     => [
+                'payment_intent_id' => $intent->pi_id,
+                'payment_attempt_id' => $attempt->pa_id,
+                'booking_ref' => $booking->booking_code,
+            ],
         ];
 
         $response = $this->client()
-            ->withHeaders(['Idempotency-Key' => $body['payment_id']])
-            ->post('/v1/payments', $body);
+            ->withHeaders(['Idempotency-Key' => $attempt->idempotency_key])
+            ->post('/payments', $body);
 
         $responseData = $response->json();
-        $expectedMethod = self::METHOD_MAP[$payment->method] ?? null;
+        $expectedMethod = self::METHOD_MAP[$attempt->method] ?? null;
         $isValidResponse = $response->successful()
             && is_array($responseData)
             && filled($responseData['id'] ?? null)
             && ($responseData['method'] ?? null) === $expectedMethod
             && strtoupper((string) ($responseData['currency'] ?? 'THB')) === 'THB'
-            && abs((float) ($responseData['amount'] ?? -1) - (float) $payment->amount) < 0.01;
+            && abs((float) ($responseData['amount'] ?? -1) - (float) $attempt->amount) < 0.01;
 
         if (! $isValidResponse) {
-            Log::warning('PayMock create failed', ['p_id' => $payment->p_id, 'status' => $response->status(), 'body' => $response->body()]);
+            Log::warning('PayMock create failed', ['attempt_id' => $attempt->pa_id, 'status' => $response->status(), 'body' => $response->body()]);
             throw new \RuntimeException('PayMock create payment failed: HTTP ' . $response->status());
         }
 
@@ -89,7 +91,7 @@ class PaymockService
             'qrcode_url'   => $response->json('qrcode_url'),
             'checkout_url' => $response->json('checkout_url'),
             'bank_simulator_url' => $response->json('bank_simulator_url'),
-            'attempt'      => $attempt,
+            'metadata'     => $response->json('metadata'),
         ];
     }
 
@@ -122,7 +124,7 @@ class PaymockService
     public function fetchQrImage(string $providerId): ?string
     {
         try {
-            $response = $this->client()->get('/v1/payments/' . urlencode($providerId) . '/qr.svg');
+            $response = $this->client()->get('/payments/' . urlencode($providerId) . '/qr.svg');
             $body = ltrim($response->body());
 
             if (! $response->successful() || ! str_contains(substr($body, 0, 300), '<svg')) {
@@ -146,7 +148,7 @@ class PaymockService
     public function cancelPayment(string $providerId): void
     {
         try {
-            $this->client()->post('/v1/payments/' . urlencode($providerId) . '/cancel');
+            $this->client()->post('/payments/' . urlencode($providerId) . '/cancel');
         } catch (\Throwable $e) {
             Log::info('PayMock cancel skipped', ['id' => $providerId, 'error' => $e->getMessage()]);
         }
@@ -161,7 +163,7 @@ class PaymockService
     public function fetchPayment(string $providerId): ?array
     {
         try {
-            $response = $this->client()->get('/v1/payments/' . urlencode($providerId));
+            $response = $this->client()->get('/payments/' . urlencode($providerId));
 
             return $response->successful() ? $response->json() : null;
         } catch (\Throwable $e) {
@@ -209,10 +211,10 @@ class PaymockService
      * param : data
      * return : Payment|null
      */
-    public function findPayment(array $data): ?Payment
+    public function findAttempt(array $data): ?PaymentAttempt
     {
         if (! empty($data['id'])) {
-            return Payment::where('provider_transaction_id', $data['id'])->first();
+            return PaymentAttempt::where('provider_transaction_id', $data['id'])->first();
         }
 
         return null;
@@ -226,50 +228,59 @@ class PaymockService
      * param : payment, data (ข้อมูลจาก gateway), source (webhook|reconcile|poll)
      * return : string completed|failed|anomaly|pending|ignored
      */
-    public function applyResult(Payment $payment, array $data, string $source): string
+    public function applyResult(PaymentAttempt $attempt, array $data, string $source): string
     {
         $status = strtoupper((string) ($data['status'] ?? ''));
-        if (! in_array($status, ['COMPLETED', 'FAILED'], true)) {
+        if (! in_array($status, ['COMPLETED', 'FAILED', 'EXPIRED'], true)) {
             return 'pending';
         }
 
-        return DB::transaction(function () use ($payment, $data, $status, $source) {
-            $locked = Payment::with('booking')->whereKey($payment->p_id)->lockForUpdate()->first();
-            if ($locked === null || $locked->status !== Payment::STATUS_PENDING) {
+        return DB::transaction(function () use ($attempt, $data, $status, $source) {
+            $locked = PaymentAttempt::with('intent.booking')->whereKey($attempt->pa_id)->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== PaymentAttempt::STATUS_PENDING) {
                 return 'ignored';   // ประมวลผลไปแล้ว (webhook ซ้ำ/ส่งหลัง reconcile)
             }
 
-            $booking = $locked->booking;
-            $metadata = array_merge($locked->payment_metadata ?? [], [
-                'gateway_result' => ['status' => $status, 'source' => $source, 'at' => now()->toIso8601String(), 'failure_code' => $data['failure_code'] ?? null],
+            $intent = $locked->intent;
+            $booking = $intent?->booking;
+            $snapshot = array_merge($locked->gateway_snapshot ?? [], [
+                'result' => ['status' => $status, 'source' => $source, 'at' => now()->toIso8601String(), 'failure_code' => $data['failure_code'] ?? null],
             ]);
 
-            if ($status === 'FAILED') {
-                $locked->update(['status' => Payment::STATUS_FAILED, 'payment_metadata' => $metadata]);
+            if ($status !== 'COMPLETED') {
+                $locked->update([
+                    'status' => $status,
+                    'failure_code' => $data['failure_code'] ?? ($status === 'EXPIRED' ? 'payment_expired' : null),
+                    'gateway_snapshot' => $snapshot,
+                ]);
+                $intent?->update(['status' => PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD]);
 
-                return 'failed';
+                return strtolower($status);
             }
 
             // COMPLETED
             $paidAmount = (float) ($data['amount'] ?? 0);
             if (abs($paidAmount - (float) $locked->amount) > 0.009) {
-                $this->recordAnomaly($booking, 'PAYMENT_AMOUNT_MISMATCH', $locked->p_id,
-                    "ยอดที่ gateway รับ ({$paidAmount}) ไม่ตรงกับยอดที่ระบบเรียกเก็บ ({$locked->amount}) payment #{$locked->p_id}");
-                $locked->update(['status' => Payment::STATUS_FAILED, 'payment_metadata' => $metadata + ['anomaly' => 'amount_mismatch']]);
+                $this->recordAnomaly($booking, 'PAYMENT_AMOUNT_MISMATCH', $locked->pa_id,
+                    "ยอดที่ gateway รับ ({$paidAmount}) ไม่ตรงกับยอดที่ระบบเรียกเก็บ ({$locked->amount}) attempt #{$locked->pa_id}");
+                $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'amount_mismatch', 'gateway_snapshot' => $snapshot]);
+                $intent?->update(['status' => PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD]);
 
                 return 'anomaly';
             }
 
             if ($booking === null || $booking->status !== Booking::STATUS_PENDING_PAYMENT) {
-                $this->recordAnomaly($booking, 'LATE_PAYMENT', $locked->p_id,
-                    "ได้รับเงินจาก gateway หลังการจองหมดเวลา/ถูกยกเลิก (ที่นั่งถูกปล่อยแล้ว) payment #{$locked->p_id} ต้องคืนเงินหรือจัดการด้วยมือ");
-                $locked->update(['status' => Payment::STATUS_FAILED, 'payment_metadata' => $metadata + ['anomaly' => 'late_payment']]);
+                $this->recordAnomaly($booking, 'LATE_PAYMENT', $locked->pa_id,
+                    "ได้รับเงินจาก gateway หลังการจองหมดเวลา/ถูกยกเลิก (ที่นั่งถูกปล่อยแล้ว) attempt #{$locked->pa_id} ต้องคืนเงินหรือจัดการด้วยมือ");
+                $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'late_payment', 'gateway_snapshot' => $snapshot]);
+                $intent?->update(['status' => PaymentIntent::STATUS_CANCELLED]);
 
                 return 'anomaly';
             }
 
-            $locked->update(['payment_metadata' => $metadata]);
-            app(PaymentController::class)->completePayment($locked->p_id);
+            $locked->update(['status' => PaymentAttempt::STATUS_COMPLETED, 'paid_at' => now(), 'gateway_snapshot' => $snapshot]);
+            $intent->update(['status' => PaymentIntent::STATUS_SUCCEEDED, 'succeeded_attempt_id' => $locked->pa_id]);
+            app(PaymentController::class)->completePaymentIntent($intent, $locked);
 
             return 'completed';
         });
@@ -281,15 +292,15 @@ class PaymockService
      * param : payment, source
      * return : string ผลเหมือน applyResult() หรือ unreachable
      */
-    public function syncPayment(Payment $payment, string $source): string
+    public function syncPayment(PaymentAttempt $attempt, string $source): string
     {
-        if (! $payment->provider_transaction_id) {
+        if (! $attempt->provider_transaction_id) {
             return 'ignored';
         }
 
-        $data = $this->fetchPayment($payment->provider_transaction_id);
+        $data = $this->fetchPayment($attempt->provider_transaction_id);
 
-        return $data === null ? 'unreachable' : $this->applyResult($payment, $data, $source);
+        return $data === null ? 'unreachable' : $this->applyResult($attempt, $data, $source);
     }
 
     /**

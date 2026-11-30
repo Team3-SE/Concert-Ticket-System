@@ -185,6 +185,7 @@ class DatabaseSeeder extends Seeder
 
         $seatBookingId = DB::table('booking')->insertGetId([
             'booking_code' => $this->makeCode('BKG'),   // booking_code เป็นรหัสภายใน (ไม่ใช่ Public Code)
+            'order_code_reserved' => $this->makeCode('ORD'),
             'b_user_id' => $user1Id,
             'b_zone_id' => $rockVipZoneId,
             'booking_date' => $now->copy()->subMinutes(30),
@@ -333,7 +334,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $orderId = DB::table('user_order')->insertGetId([
-            'order_code' => $this->makeCode('ORD', $concertCode),
+            'order_code' => $booking->order_code_reserved,
             'uo_booking_id' => $bookingId,
             'uo_payment_id' => $paymentId,
             'concert_name_snapshot' => $concert->name,

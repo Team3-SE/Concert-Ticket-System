@@ -17,8 +17,8 @@ class PaymockCardRetryController extends Controller
         }
 
         $data = $request->validate([
-            'p_id'          => ['required', 'integer'],
-            'b_id'          => ['required', 'integer'],
+            'payment_attempt_id' => ['required', 'integer'],
+            'payment_intent_id'  => ['required', 'integer'],
             'provider_id'   => ['required', 'string', 'max:255'],
             'failure_code'  => ['nullable', 'string', 'max:100'],
         ]);
@@ -26,8 +26,8 @@ class PaymockCardRetryController extends Controller
         try {
             return response()->json(
                 app(PaymentController::class)->createGatewayCardRetry(
-                    (int) $data['p_id'],
-                    (int) $data['b_id'],
+                    (int) $data['payment_attempt_id'],
+                    (int) $data['payment_intent_id'],
                     (string) $data['provider_id'],
                     $data['failure_code'] ?? null,
                 )

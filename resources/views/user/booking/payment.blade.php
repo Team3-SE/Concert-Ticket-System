@@ -349,6 +349,10 @@
               this.showSuccessModal = true;
               return;
             }
+            if (data.status === 'EXPIRED') {
+              this.returnToSeatSelection();
+              return;
+            }
             if (data.status === 'PENDING_PAYMENT' && data.seconds_left > 2) {
               // นาฬิกาเครื่องเพี้ยน: server ยังมีเวลาเหลือ นับต่อ
               this.expiresAt = Date.now() + data.seconds_left * 1000;
@@ -380,15 +384,19 @@
          */
         retryPayment() {
           if (this.failReason === 'timeout') {
-            if (this.bookingId && concertId) {
-              window.location.href = `/booking?concert_id=${concertId}`;
-            } else {
-              window.history.back();
-            }
+            this.returnToSeatSelection();
             return;
           }
           this.showFailModal = false;
           this.processPayment();
+        },
+
+        returnToSeatSelection() {
+          if (this.bookingId && concertId) {
+            window.location.href = `/booking?concert_id=${concertId}`;
+          } else {
+            window.history.back();
+          }
         },
 
         calculateSubtotal() {
@@ -455,6 +463,9 @@
                 this.paidTotal = this.calculateTotal();
                 this.showQrModal = false;
                 this.showSuccessModal = true;
+              } else if (data.status === 'EXPIRED') {
+                this.stopPolling();
+                this.returnToSeatSelection();
               } else if (data.payment_status === 'FAILED') {
                 this.stopPolling();
                 this.showFail('error', 'การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');

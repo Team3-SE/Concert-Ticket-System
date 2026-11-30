@@ -83,7 +83,7 @@ class PaymockService
                 ->withHeaders($headers)
                 ->timeout(8)          // timeout 8 วินาที
                 ->retry(2, 500, throw: false) // retry 2 ครั้ง ห่างกัน 500ms
-                ->post(config('services.paymock.url') . '/v1/payments', [
+                ->post(config('services.paymock.url') . '/payments', [
                     'order_ref'    => $booking->b_booking_code,
                     'amount'       => (float) $booking->b_total_amount,
                     'currency'     => 'THB',
@@ -365,7 +365,7 @@ class ReconcilePaymentsCommand extends Command
                 try {
                     $response = Http::withToken(config('services.paymock.key'))
                         ->timeout(5)
-                        ->get(config('services.paymock.url') . '/v1/payments/' . $payment->p_provider_transaction_id);
+                        ->get(config('services.paymock.url') . '/payments/' . $payment->p_provider_transaction_id);
 
                     if ($response->successful()) {
                         $data = $response->json();

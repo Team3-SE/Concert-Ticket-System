@@ -14,6 +14,7 @@ use App\Services\PaymockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class PaymockWebhookController extends Controller
 {
@@ -39,15 +40,32 @@ class PaymockWebhookController extends Controller
             return response()->json(['message' => 'invalid payload'], 400);
         }
 
-        $payment = $paymock->findPayment($data);
-        if ($payment === null) {
+        $eventId = (string) $request->header('X-Event-Id', '');
+        if ($eventId === '') {
+            return response()->json(['message' => 'missing event id'], 400);
+        }
+
+        // Receipt-level idempotency is separate from state-transition
+        // idempotency. Duplicate deliveries receive 200 without issuing a
+        // second order or even re-running reconciliation logic.
+        $recorded = DB::table('payment_webhook_receipt')->insertOrIgnore([
+            'event_id' => $eventId,
+            'provider_transaction_id' => $data['id'] ?? null,
+            'received_at' => now(),
+        ]);
+        if ($recorded === 0) {
+            return response()->json(['ok' => true, 'result' => 'duplicate']);
+        }
+
+        $attempt = $paymock->findAttempt($data);
+        if ($attempt === null) {
             Log::info('PayMock webhook: payment not found', ['id' => $data['id'] ?? null]);
 
             return response()->json(['ok' => true, 'result' => 'unknown_payment']);
         }
 
         try {
-            $result = $paymock->applyResult($payment, $data, 'webhook');
+            $result = $paymock->applyResult($attempt, $data, 'webhook');
         } catch (\Throwable $e) {
             report($e);
 

@@ -19,11 +19,11 @@ class PaymentService
             return $existing;
         }
 
-        $merchantPaymentId = (string) $data['payment_id'];
-
         return Payment::create([
-            'payment_id'      => $merchantPaymentId,
-            'order_ref'       => $data['booking_ref'] ?? $data['order_ref'] ?? $merchantPaymentId,
+            'payment_id'      => null,
+            // Legacy non-null column. Merchant identity lives only in opaque
+            // metadata, so this gateway-local value is never used for lookup.
+            'order_ref'       => 'gw_' . strtolower((string) Str::ulid()),
             'amount'          => $data['amount'],
             'currency'        => $data['currency'] ?? 'THB',
             'method'          => $data['method'],

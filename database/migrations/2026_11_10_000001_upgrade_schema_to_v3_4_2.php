@@ -18,6 +18,9 @@ return new class extends Migration
         'seat_lock_log',
         'user_order',
         'payment',
+        'payment_attempt',
+        'payment_intent',
+        'payment_webhook_receipt',
         'booking_standing_item',
         'booking_seat',
         'seat',
@@ -34,7 +37,7 @@ return new class extends Migration
     ];
 
     /**
-     * ตารางของ schema 3.4.2
+     * ตารางของ schema 3.5.0
      */
     private const NEW_TABLES = [
         'ticket_validation_log',
@@ -43,6 +46,9 @@ return new class extends Migration
         'seat_lock_log',
         'user_order',
         'payment',
+        'payment_attempt',
+        'payment_intent',
+        'payment_webhook_receipt',
         'booking_seat',
         'seat',
         'zone_inventory',
@@ -58,7 +64,7 @@ return new class extends Migration
 
     /**
      * up()
-     * ลบตารางของ 3.1.0 แล้วสร้างตารางตาม 3.4.2
+     * ลบตารางเดิมแล้วสร้างตารางตาม 3.5.0
      * param : -
      * return : void
      */
@@ -66,7 +72,7 @@ return new class extends Migration
     {
         $this->dropTables(self::OLD_TABLES);
 
-        $sql = file_get_contents(base_path('concert_ticketing_schema_v3.4.2.sql'));
+        $sql = file_get_contents(base_path('concert_ticketing_schema_v3_5_0 (1).sql'));
 
         // ตัดคำสั่งสร้าง/เลือก schema ออก ให้สร้างตารางลงฐานข้อมูลที่ตั้งไว้ใน .env
         $sql = preg_replace('/CREATE SCHEMA IF NOT EXISTS `concert_ticketing`[^;]*;/', '', $sql);
@@ -78,7 +84,7 @@ return new class extends Migration
 
     /**
      * down()
-     * ลบตารางของ 3.4.2 แล้วสร้างโครงสร้าง 3.1.0 กลับด้วย migration เดิม (ได้คืนแค่โครงสร้าง ข้อมูลไม่กลับมา)
+     * ลบตารางของ 3.5.0 แล้วสร้างโครงสร้าง 3.1.0 กลับด้วย migration เดิม (ได้คืนแค่โครงสร้าง ข้อมูลไม่กลับมา)
      * param : -
      * return : void
      */

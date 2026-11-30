@@ -14,7 +14,7 @@ class PaymentController extends Controller
     public function __construct(private readonly PaymentService $service) {}
 
     /**
-     * GET /v1/payments
+     * GET /payments
      * ดูสถานะบริการและรายการล่าสุด
      */
     public function index(): JsonResponse
@@ -30,16 +30,13 @@ class PaymentController extends Controller
     }
 
     /**
-     * POST /v1/payments
+     * POST /payments
      * สร้างรายการจ่ายเงิน (idempotent ด้วย Idempotency-Key)
      * Card จะสร้างเป็น PENDING แล้วให้ redirect ไปยัง hosted checkout เพื่อกรอกบัตร
      */
     public function store(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'payment_id'   => 'required|string|max:255',
-            'booking_ref'  => 'nullable|string|max:255',
-            'order_ref'    => 'nullable|string|max:255',
             'amount'       => 'required|numeric|min:1',
             'method'       => 'required|in:card,promptpay',
             'callback_url' => 'required|url',
@@ -57,9 +54,9 @@ class PaymentController extends Controller
         }
 
         $validated = $validator->validated();
-        $validated['booking_ref'] = $validated['booking_ref'] ?? $validated['order_ref'] ?? null;
-        $merchantPaymentId = (string) $validated['payment_id'];
-        $idempotencyKey = $request->header('Idempotency-Key') ?? $merchantPaymentId;
+        // No header means this is deliberately a fresh attempt. The key is
+        // still stored internally but is never exposed in an API response.
+        $idempotencyKey = $request->header('Idempotency-Key') ?: 'auto_' . (string) \Illuminate\Support\Str::ulid();
 
         $payment = $this->service->createOrFind(
             array_merge($validated, ['idempotency_key' => $idempotencyKey])
@@ -69,7 +66,7 @@ class PaymentController extends Controller
     }
 
     /**
-     * GET /v1/payments/{publicId}
+     * GET /payments/{publicId}
      * ดูสถานะ – ใช้ polling/reconcile
      */
     public function show(string $publicId): JsonResponse
@@ -79,7 +76,7 @@ class PaymentController extends Controller
     }
 
     /**
-     * GET /v1/payments/{publicId}/qr.svg
+     * GET /payments/{publicId}/qr.svg
      * ส่งคืนไฟล์ภาพ SVG QR Code สำหรับ PromptPay
      */
     public function qrSvg(string $publicId): \Symfony\Component\HttpFoundation\Response
@@ -95,7 +92,7 @@ class PaymentController extends Controller
     }
 
     /**
-     * POST /v1/payments/{publicId}/cancel
+     * POST /payments/{publicId}/cancel
      */
     public function cancel(string $publicId): JsonResponse
     {
@@ -118,8 +115,6 @@ class PaymentController extends Controller
             // return a second alias for it; use this value for GET, cancel,
             // QR, polling and reconciliation.
             'id'           => $payment->public_id,
-            'payment_id'   => $payment->merchantPaymentId(),
-            'booking_ref'  => $payment->order_ref,
             'amount'       => (float) $payment->amount,
             'currency'     => $payment->currency,
             'method'       => $payment->method,
@@ -129,10 +124,11 @@ class PaymentController extends Controller
             'paid_at'      => $payment->paid_at?->toIso8601String(),
             'created_at'   => $payment->created_at?->toIso8601String(),
             'return_url'   => $payment->return_url,
+            'metadata'     => $payment->metadata,
         ];
 
         if ($payment->method === 'promptpay') {
-            $data['qrcode_url']         = url("/v1/payments/{$payment->public_id}/qr.svg");
+            $data['qrcode_url']         = url("/payments/{$payment->public_id}/qr.svg");
             $data['bank_simulator_url'] = url("/bank-simulate/{$payment->public_id}");
         } elseif ($payment->method === 'card') {
             $data['checkout_url'] = url("/checkout/{$payment->public_id}");

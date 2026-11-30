@@ -5,13 +5,11 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| PayMock API Routes  (/v1/*)
+| PayMock API Routes  (/payments/*)
 |--------------------------------------------------------------------------
 | Middleware stack: ChaosMiddleware → VerifyApiKey
 */
-Route::prefix('v1')
-    ->middleware(['chaos', 'verify.api_key'])
-    ->group(function () {
+Route::middleware(['chaos', 'verify.api_key'])->group(function () {
         // รายการ payment และสถานะ API
         Route::get('payments', [PaymentController::class, 'index']);
 
@@ -23,10 +21,7 @@ Route::prefix('v1')
 
         // ยกเลิก
         Route::post('payments/{publicId}/cancel', [PaymentController::class, 'cancel']);
-    });
+});
 
 // ไฟล์ภาพ SVG QR Code (ไม่ต้องใช้ Bearer token เพื่อให้แท็ก <img> หน้าเว็บโหลดได้โดยตรง)
-Route::prefix('v1')
-    ->group(function () {
-        Route::get('payments/{publicId}/qr.svg', [PaymentController::class, 'qrSvg'])->name('api.payment.qr');
-    });
+Route::get('payments/{publicId}/qr.svg', [PaymentController::class, 'qrSvg'])->name('api.payment.qr');
