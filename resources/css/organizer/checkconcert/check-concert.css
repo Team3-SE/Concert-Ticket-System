@@ -1,16 +1,20 @@
 /*
  * resources/css/organizer/checkconcert/check-concert.css
  * หน้าที่ : ตกแต่งหน้าจอตรวจสอบรายละเอียดคอนเสิร์ต ผังที่นั่งจำลองสถานะปัจจุบัน และรายงานจำนวนตั๋วแยกตามโซนให้ตรงตาม Figma
- * ใช้กับ : checkconcert/check-concert.blade.php (<body class="bo page-organizer-check-concert">)
+ * ใช้กับ : organizer/concerts/check-concert.blade.php (<body class="bo page-organizer-check-concert">)
  * Author: 67160434 จิตฏิยากร โสภา
  * Created: 25/11/2569
  * Updated: 28/11/2569 67160434 จิตฏิยากร โสภา
  */
 
+.bo.page-organizer-check-concert .bo-content {
+    padding: 40px;
+}
+
 .page-organizer-check-concert .check-concert-container {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 28px 32px 56px;
+    padding: 0;
     font-family: 'IBM Plex Sans Thai', sans-serif;
     color: #0f172a;
 }
@@ -29,7 +33,7 @@
     margin: 0 0 6px;
     font-size: 22px;
     font-weight: 700;
-    color: #082f66;
+    color: #0b2f61;
 }
 
 .page-organizer-check-concert .concert-sub-meta {
@@ -52,13 +56,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 38px;
-    padding: 0 18px;
+    min-height: 40px;
+    padding: 8px 16px;
     border-radius: 8px;
     border: none;
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 500;
     color: #ffffff;
     text-decoration: none;
     cursor: pointer;
@@ -67,6 +71,20 @@
 
 .page-organizer-check-concert .btn-top-action:hover {
     opacity: 0.92;
+}
+
+.page-organizer-check-concert .btn-top-action:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.page-organizer-check-concert .btn-top-action:disabled:hover {
+    opacity: 0.55;
+}
+
+.page-organizer-check-concert .btn-top-action:focus-visible {
+    outline: 2px solid #3b5bdb;
+    outline-offset: 2px;
 }
 
 .page-organizer-check-concert .btn-status-action--pause {
@@ -82,11 +100,11 @@
 }
 
 .page-organizer-check-concert .btn-status-action--open-concert {
-    background-color: #082f66;
+    background-color: #0b2f61;
 }
 
 .page-organizer-check-concert .btn-top-action--edit {
-    background-color: #94a3b8;
+    background-color: #757575;
 }
 
 /* การ์ดสรุปยอด 5 ใบ */
@@ -109,15 +127,15 @@
 }
 
 .page-organizer-check-concert .summary-card__label {
-    font-size: 13px;
-    font-weight: 500;
-    color: #64748b;
+    font-size: 16px;
+    font-weight: 400;
+    color: #6b7280;
 }
 
 .page-organizer-check-concert .summary-card__value {
-    font-size: 21px;
+    font-size: 24px;
     font-weight: 700;
-    color: #082f66;
+    color: #0b2f61;
 }
 
 /* สีข้อความสถานะทั้ง 4 สถานะตาม Figma */
@@ -130,7 +148,7 @@
 }
 
 .page-organizer-check-concert .status-text--closed {
-    color: #082f66;
+    color: #0b2f61;
 }
 
 .page-organizer-check-concert .status-text--ended {
@@ -146,10 +164,93 @@
     color: #082f66;
 }
 
+.page-organizer-check-concert .status-confirm-dialog {
+    width: min(420px, calc(100% - 32px));
+    padding: 24px;
+    border: 0;
+    border-radius: 6px;
+    color: #2d3748;
+    font-family: 'IBM Plex Sans Thai', sans-serif;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+}
+
+.page-organizer-check-concert .status-confirm-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+.page-organizer-check-concert .status-confirm-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.48);
+}
+
+.page-organizer-check-concert .status-confirm-dialog__icon {
+    display: grid;
+    place-items: center;
+    width: 55px;
+    height: 55px;
+    border: 3px solid #cbd5e1;
+    border-radius: 50%;
+    color: #94a3b8;
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.page-organizer-check-concert .status-confirm-dialog h2 {
+    margin: 0;
+    color: #2d3748;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.page-organizer-check-concert .status-confirm-dialog p {
+    margin: 0;
+    color: #4a5568;
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+.page-organizer-check-concert .status-confirm-dialog__actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.page-organizer-check-concert .status-confirm-dialog__actions button {
+    width: 166px;
+    height: 55px;
+    border: 0;
+    border-radius: 8px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.page-organizer-check-concert .status-confirm-dialog__actions button:focus-visible {
+    outline: 2px solid #3b5bdb;
+    outline-offset: 2px;
+}
+
+.page-organizer-check-concert .status-confirm-dialog__cancel {
+    background: #e4e9f4;
+    color: #5b6580;
+    font-size: 14px;
+}
+
+.page-organizer-check-concert .status-confirm-dialog__confirm {
+    background: #153c7a;
+    color: #ffffff;
+    font-size: 16px;
+}
+
 /* Layout ส่วนผังที่นั่งและรายงานโซน (รองรับทั้ง 20 และ 40 คอลัมน์) */
 .page-organizer-check-concert .seat-and-report-layout.layout-split {
     display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     gap: 28px;
     align-items: start;
 }
@@ -178,9 +279,9 @@
 
 .page-organizer-check-concert .section-heading-title {
     margin: 0;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
-    color: #1e293b;
+    color: #0b2f61;
 }
 
 /* แท็บปุ่มเลือกโซน */
@@ -197,11 +298,11 @@
     justify-content: center;
     min-width: 64px;
     height: 32px;
-    padding: 6px 14px;
-    border-radius: 6px;
+    padding: 0 10px;
+    border-radius: 4px;
     border: 2px solid transparent;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
@@ -210,8 +311,8 @@
 }
 
 .page-organizer-check-concert .zone-pill-btn.is-active {
-    border-color: #f97316;
-    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.25);
+    border-color: #f47b20;
+    box-shadow: 0 0 0 1px rgba(244, 123, 32, 0.18);
 }
 
 /* บอร์ดผังที่นั่งรายโซน */
@@ -231,17 +332,31 @@
 .page-organizer-check-concert .seat-matrix-container {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 5.5px;
     align-items: center;
     min-width: max-content;
     margin: 0 auto;
+}
+
+.page-organizer-check-concert .seat-stage {
+    width: 100%;
+    max-width: 339px;
+    margin: 0 auto 10px;
+    padding: 8px;
+    border-radius: 4px;
+    background: #0b2f61;
+    color: #ffffff;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 1px;
 }
 
 .page-organizer-check-concert .seat-col-numbers-row,
 .page-organizer-check-concert .seat-matrix-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 5.5px;
 }
 
 .page-organizer-check-concert .seat-row-spacer,
@@ -249,33 +364,44 @@
     width: 24px;
     flex: 0 0 24px;
     text-align: center;
-    font-size: 13px;
-    font-weight: 600;
-    color: #475569;
+    font-size: 14px;
+    font-weight: 700;
+    color: #5b6580;
 }
 
 .page-organizer-check-concert .seat-col-numbers,
 .page-organizer-check-concert .seat-cells-group {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(var(--seat-columns), 22px);
+    gap: 5.5px;
+}
+
+.page-organizer-check-concert .seat-col-numbers {
     align-items: center;
-    gap: 5px;
+}
+
+.page-organizer-check-concert .seat-cells-group {
+    align-items: center;
 }
 
 .page-organizer-check-concert .seat-col-num {
     width: 22px;
+    height: 22px;
     flex: 0 0 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
-    font-size: 11px;
-    font-weight: 500;
-    color: #475569;
+    font-size: 14px;
+    font-weight: 700;
+    color: #5b6580;
 }
 
-/* กล่องที่นั่งสี่เหลี่ยมจัตุรัสมุมมน ขนาดเดียวกับแผนผังฝั่ง User */
 .page-organizer-check-concert .seat-box {
     width: 22px;
     height: 22px;
     flex: 0 0 22px;
-    border-radius: 6px;
+    border-radius: 4.7px 4.7px 9.4px 9.4px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -285,11 +411,11 @@
 .page-organizer-check-concert .seat-box__icon {
     width: 14px;
     height: 14px;
+    pointer-events: none;
 }
 
-/* สีสถานะกล่องที่นั่งทั้งหมด */
 .page-organizer-check-concert .seat-box--available {
-    background-color: #3b82f6;
+    background-color: var(--seat-zone-color, #4d7ee0);
 }
 
 .page-organizer-check-concert .seat-box--sold {
@@ -297,7 +423,7 @@
 }
 
 .page-organizer-check-concert .seat-box--locked {
-    background-color: #f97316;
+    background-color: #f47b1f;
 }
 
 .page-organizer-check-concert .seat-box--not-checked-in {
@@ -315,16 +441,12 @@
     color: #ffffff;
 }
 
-/* Legend ด้านล่างผังที่นั่ง */
-.page-organizer-check-concert .seat-legend-bar {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 18px;
-    margin-top: 20px;
+/* Mirror the seat shape used by the user booking map. */
+.page-organizer-check-concert .seat-cells-group > .seat-box {
+    grid-row: 1;
 }
 
+.page-organizer-check-concert .seat-legend-bar,
 .page-organizer-check-concert .seat-legend-content {
     display: flex;
     justify-content: center;
@@ -333,19 +455,23 @@
     gap: 18px;
 }
 
+.page-organizer-check-concert .seat-legend-bar {
+    margin-top: 20px;
+}
+
 .page-organizer-check-concert .legend-entry {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
-    color: #475569;
+    font-size: 16px;
+    color: #6b7280;
 }
 
 .page-organizer-check-concert .legend-box {
     width: 22px;
     height: 22px;
     flex: 0 0 22px;
-    border-radius: 6px;
+    border-radius: 4.7px 4.7px 9.4px 9.4px;
 }
 
 .page-organizer-check-concert [hidden] {
@@ -359,7 +485,6 @@
     text-align: center;
 }
 
-/* โซนยืน */
 .page-organizer-check-concert .standing-zone-card {
     background-color: #ffffff;
     border: 1px solid #e2e8f0;
@@ -382,7 +507,7 @@
 
 .page-organizer-check-concert .standing-zone-card__name {
     font-size: 18px;
-    color: #082f66;
+    color: #0b2f61;
 }
 
 .page-organizer-check-concert .standing-zone-card__detail {
@@ -395,7 +520,7 @@
 .page-organizer-check-concert .zone-report-card {
     background-color: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
+    border-radius: 14px;
     padding: 8px 20px;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     overflow-x: auto;
@@ -405,7 +530,7 @@
     width: 100%;
     table-layout: fixed;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: 16px;
 }
 
 .page-organizer-check-concert .zone-report-table th,
@@ -419,7 +544,7 @@
     padding-top: 14px;
     padding-bottom: 14px;
     font-weight: 500;
-    color: #64748b;
+    color: #6b7280;
     border-bottom: 1px solid #f1f5f9;
 }
 
@@ -500,17 +625,13 @@
 /* Responsive */
 @media (max-width: 1024px) {
     .page-organizer-check-concert .summary-cards-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .page-organizer-check-concert .seat-and-report-layout.layout-split {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 640px) {
-    .page-organizer-check-concert .check-concert-container {
-        padding: 20px 16px 36px;
+@media (max-width: 767px) {
+    .page-organizer-check-concert .seat-and-report-layout.layout-split {
+        grid-template-columns: 1fr;
     }
 
     .page-organizer-check-concert .concert-top-header__actions {
@@ -518,15 +639,19 @@
         flex-wrap: wrap;
     }
 
-    .page-organizer-check-concert .btn-top-action {
-        padding: 0 12px;
-    }
-
     .page-organizer-check-concert .summary-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
     }
+}
 
-    .page-organizer-check-concert .summary-card {
-        padding: 14px;
+@media (max-width: 420px) {
+    .page-organizer-check-concert .summary-cards-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .page-organizer-check-concert .status-confirm-dialog__actions button {
+        width: auto;
+        flex: 1;
     }
 }

@@ -86,7 +86,7 @@
                   <td class="cm-table__actions">
                     <div class="cm-actions">
                       @if($concert['editable'])
-                        <a class="cm-button cm-button--edit" href="{{ route('organizer.concerts.edit', $concert['id']) }}">แก้ไขคอนเสิร์ต</a>
+                        <button class="cm-button cm-button--edit" type="button" disabled title="ปุ่มแก้ไขยังไม่พร้อมใช้งาน">แก้ไขคอนเสิร์ต</button>
                         <form method="POST" action="{{ route('organizer.concerts.destroy', $concert['id']) }}" data-delete-form>
                           @csrf
                           @method('DELETE')

@@ -50,7 +50,7 @@ class ConcertController extends Controller
     private const STATUS_FILTERS = [
         Concert::STATUS_ON_SALE   => 'เปิดขาย',
         Concert::STATUS_SCHEDULED => 'เร็ว ๆ นี้',
-        Concert::STATUS_SOLD_OUT  => 'ขายหมด',
+        Concert::STATUS_SOLD_OUT  => 'ปิดการจำหน่าย',
     ];
 
     /**

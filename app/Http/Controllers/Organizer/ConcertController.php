@@ -59,10 +59,13 @@ class ConcertController extends Controller
         $concert = $this->buildOwnedConcertQuery()->with('zones')->findOrFail($concertId);
         $summary = $this->buildSummary($concert);
         $seatMapData = $this->buildSeatMapData($concert);
-        $maxSeatsPerRow = $seatMapData['maxSeatsPerRow'];
+        $firstZoneId = $summary['zoneReports']->first()['id'] ?? null;
+        $firstZoneColumns = $firstZoneId === null
+            ? 0
+            : ($seatMapData['seatColumnsByZone'][(string) $firstZoneId] ?? 0);
         $displayStatus = $concert->displayStatus();
 
-        return view('organizer.checkconcert.check-concert', [
+        return view('organizer.concerts.check-concert', [
             'concert' => $concert,
             'totalRevenue' => $summary['totalRevenue'],
             'soldTickets' => $summary['soldTickets'],
@@ -75,8 +78,9 @@ class ConcertController extends Controller
             'zoneReports' => $summary['zoneReports'],
             'seatRows' => $seatMapData['rows'],
             'seatMapsByZone' => $seatMapData['seatMapsByZone'],
-            'maxSeatsPerRow' => $maxSeatsPerRow,
-            'isWideLayout' => $maxSeatsPerRow > self::WIDE_LAYOUT_SEAT_THRESHOLD,
+            'seatColumnsByZone' => $seatMapData['seatColumnsByZone'],
+            'wideLayoutSeatThreshold' => self::WIDE_LAYOUT_SEAT_THRESHOLD,
+            'isWideLayout' => $firstZoneColumns > self::WIDE_LAYOUT_SEAT_THRESHOLD,
         ]);
     }
 
@@ -99,8 +103,9 @@ class ConcertController extends Controller
         abort_unless(
             in_array($targetStatus, [
                 Concert::STATUS_ON_SALE,
-                Concert::STATUS_SCHEDULED,
+                Concert::STATUS_PAUSED,
                 Concert::STATUS_SOLD_OUT,
+                Concert::STATUS_CLOSED,
             ], true)
             && $statusConfig['targetStatus'] === $targetStatus,
             422,
@@ -137,7 +142,10 @@ class ConcertController extends Controller
         $concert = $this->buildOwnedConcertQuery()->with('zones')->findOrFail($concertId);
         $summary = $this->buildSummary($concert);
         $seatMapData = $this->buildSeatMapData($concert);
-        $statusConfig = $this->getConcertStatusConfig($concert->displayStatus());
+        $statusConfig = $this->getConcertStatusConfig(
+            $concert->displayStatus(),
+            $concert->event_datetime?->isToday() ?? false
+        );
 
         return response()->json([
             'totalRevenue' => number_format($summary['totalRevenue']) . ' บาท',
@@ -150,6 +158,7 @@ class ConcertController extends Controller
             'actionTargetStatus' => $statusConfig['targetStatus'],
             'actionButtonLabel' => $statusConfig['actionButtonLabel'],
             'actionButtonClass' => $statusConfig['actionButtonClass'],
+            'actionConfirmationModal' => $statusConfig['confirmationModal'] ?? null,
             'zoneReports' => $summary['zoneReports']->values(),
             'seatRows' => $seatMapData['rows'],
             'seatMapsByZone' => $seatMapData['seatMapsByZone'],
@@ -213,7 +222,6 @@ class ConcertController extends Controller
         /* Start: ดึงข้อมูลสถิติที่นั่งจากตาราง seat และตัวนับโซนยืนจาก zone_inventory */
         $seatStatistics = Seat::query()
             ->whereIn('s_zone_id', $zoneIds)
-            ->where('seat_status', Seat::SEAT_ACTIVE)
             ->select('s_zone_id')
             ->selectRaw('COUNT(*) AS total_seats')
             ->selectRaw(
@@ -221,8 +229,8 @@ class ConcertController extends Controller
                 [Seat::STATUS_SOLD]
             )
             ->selectRaw(
-                'SUM(CASE WHEN seat_booking_status = ? THEN 1 ELSE 0 END) AS available_seats',
-                [Seat::STATUS_AVAILABLE]
+                'SUM(CASE WHEN seat_booking_status = ? AND seat_status = ? THEN 1 ELSE 0 END) AS available_seats',
+                [Seat::STATUS_AVAILABLE, Seat::SEAT_ACTIVE]
             )
             ->groupBy('s_zone_id')
             ->get()
@@ -301,7 +309,7 @@ class ConcertController extends Controller
             return [
                 'rows' => [],
                 'seatMapsByZone' => [],
-                'maxSeatsPerRow' => 0,
+                'seatColumnsByZone' => [],
             ];
         }
 
@@ -315,7 +323,9 @@ class ConcertController extends Controller
         /* Start: จัดกลุ่มรายการที่นั่งตามชื่อแถวให้ตรงกับโครงสร้างหน้าผังที่นั่ง */
         $groupedRows = [];
         $seatMapsByZone = [];
-        $maxSeatsPerRow = 0;
+        $seatColumnsByZone = $zoneIds
+            ->mapWithKeys(fn ($zoneId) => [(string) $zoneId => 0])
+            ->all();
 
         foreach ($seats as $seat) {
             $zone = $zonesById->get($seat->s_zone_id);
@@ -349,22 +359,18 @@ class ConcertController extends Controller
 
             $seatMapsByZone[$zoneKey][$rowLabel][] = $seatData;
             $groupedRows[$zoneKey] = $seatMapsByZone[$zoneKey];
+            $seatColumnsByZone[$zoneKey] = max(
+                $seatColumnsByZone[$zoneKey],
+                (int) $seatNumber
+            );
         }
 
-        foreach ($seatMapsByZone as $zoneSeatRows) {
-            foreach ($zoneSeatRows as $seatRow) {
-                $seatCountInRow = count($seatRow);
-                if ($seatCountInRow > $maxSeatsPerRow) {
-                    $maxSeatsPerRow = $seatCountInRow;
-                }
-            }
-        }
         /* End: จัดกลุ่มรายการที่นั่งตามชื่อแถวให้ตรงกับโครงสร้างหน้าผังที่นั่ง */
 
         return [
             'rows' => $groupedRows,
             'seatMapsByZone' => $seatMapsByZone,
-            'maxSeatsPerRow' => $maxSeatsPerRow,
+            'seatColumnsByZone' => $seatColumnsByZone,
         ];
     }
 
@@ -408,33 +414,70 @@ class ConcertController extends Controller
                 'label' => 'กำลังเปิดขาย',
                 'textClass' => 'status-text--on-sale',
                 'isCheckInMode' => false,
-                'targetStatus' => Concert::STATUS_SCHEDULED,
+                'targetStatus' => Concert::STATUS_PAUSED,
                 'actionButtonLabel' => 'ปิดการจำหน่ายชั่วคราว',
                 'actionButtonClass' => 'btn-status-action--pause',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการปิดจำหน่าย',
+                    'message' => 'คอนเสิร์ตจะปิดการจำหน่าย',
+                ],
             ],
-            Concert::STATUS_SCHEDULED => [
+            Concert::STATUS_PAUSED => [
                 'label' => 'ปิดการจำหน่ายชั่วคราว',
                 'textClass' => 'status-text--paused',
                 'isCheckInMode' => false,
                 'targetStatus' => Concert::STATUS_ON_SALE,
                 'actionButtonLabel' => 'ดำเนินการจำหน่าย',
                 'actionButtonClass' => 'btn-status-action--resume',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการเปิดจำหน่าย',
+                    'message' => 'คอนเสิร์ตจะเปิดการจำหน่าย',
+                ],
+            ],
+            Concert::STATUS_SCHEDULED => [
+                'label' => 'รอเปิดจำหน่าย',
+                'textClass' => 'status-text--pending',
+                'isCheckInMode' => false,
+                'targetStatus' => null,
+                'actionButtonLabel' => null,
+                'actionButtonClass' => null,
+                'confirmationModal' => null,
             ],
             Concert::STATUS_SOLD_OUT => [
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
                 'targetStatus' => Concert::STATUS_ON_SALE,
-                'actionButtonLabel' => 'เปิดคอนเสิร์ต',
-                'actionButtonClass' => 'btn-status-action--open-concert',
+                'actionButtonLabel' => 'ดำเนินการจำหน่าย',
+                'actionButtonClass' => 'btn-status-action--resume',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการเปิดจำหน่าย',
+                    'message' => 'คอนเสิร์ตจะเปิดการจำหน่าย',
+                ],
+            ],
+            Concert::STATUS_CLOSED => [
+                'label' => 'ปิดการจำหน่าย',
+                'textClass' => 'status-text--closed',
+                'isCheckInMode' => true,
+                'targetStatus' => Concert::STATUS_SOLD_OUT,
+                'actionButtonLabel' => 'ปิดคอนเสิร์ต',
+                'actionButtonClass' => 'btn-status-action--close-concert',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการปิดคอนเสิร์ต',
+                    'message' => 'คอนเสิร์ตของคุณจะปิดตัวลง และคุณจะไม่สามารถตรวจสอบสิทธิ์เข้างานของผู้ซื้อตั๋วได้',
+                ],
             ],
             Concert::DISPLAY_COMPLETED => [
                 'label' => 'เสร็จสิ้น',
                 'textClass' => 'status-text--ended',
-                'isCheckInMode' => true,
-                'targetStatus' => null,
-                'actionButtonLabel' => null,
-                'actionButtonClass' => null,
+                'isCheckInMode' => false,
+                'targetStatus' => Concert::STATUS_CLOSED,
+                'actionButtonLabel' => 'เปิดคอนเสิร์ต',
+                'actionButtonClass' => 'btn-status-action--open-concert',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการเปิดคอนเสิร์ตอีกครั้ง',
+                    'message' => 'คอนเสิร์ตของคุณจะเปิดอีกครั้ง คอนเสิร์ตนี้จะถูกนำไปแสดงในหน้าตรวจสอบสิทธิ์เข้างาน',
+                ],
             ],
             Concert::STATUS_DRAFT => [
                 'label' => 'ฉบับร่าง',
@@ -443,6 +486,7 @@ class ConcertController extends Controller
                 'targetStatus' => null,
                 'actionButtonLabel' => null,
                 'actionButtonClass' => null,
+                'confirmationModal' => null,
             ],
             Concert::DISPLAY_SALE_CLOSED => [
                 'label' => 'ปิดการจำหน่าย',
@@ -450,7 +494,11 @@ class ConcertController extends Controller
                 'isCheckInMode' => true,
                 'targetStatus' => Concert::STATUS_SOLD_OUT,
                 'actionButtonLabel' => 'ปิดคอนเสิร์ต',
-                'actionButtonClass' => 'btn-status-action--open-concert',
+                'actionButtonClass' => 'btn-status-action--close-concert',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการปิดคอนเสิร์ต',
+                    'message' => 'คอนเสิร์ตของคุณจะปิดตัวลง และคุณจะไม่สามารถตรวจสอบสิทธิ์เข้างานของผู้ซื้อตั๋วได้',
+                ],
             ],
             Concert::STATUS_CANCELLED => [
                 'label' => 'ยกเลิกการแสดง',
@@ -459,6 +507,7 @@ class ConcertController extends Controller
                 'targetStatus' => null,
                 'actionButtonLabel' => null,
                 'actionButtonClass' => null,
+                'confirmationModal' => null,
             ],
             default => [
                 'label' => 'รอเปิดจำหน่าย',
@@ -467,6 +516,7 @@ class ConcertController extends Controller
                 'targetStatus' => null,
                 'actionButtonLabel' => null,
                 'actionButtonClass' => null,
+                'confirmationModal' => null,
             ],
         };
 
@@ -475,6 +525,7 @@ class ConcertController extends Controller
             && in_array($normalizedStatus, [
                 Concert::STATUS_ON_SALE,
                 Concert::STATUS_SCHEDULED,
+                Concert::STATUS_PAUSED,
                 Concert::STATUS_SOLD_OUT,
                 Concert::DISPLAY_SALE_CLOSED,
             ], true)

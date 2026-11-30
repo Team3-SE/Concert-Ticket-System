@@ -36,6 +36,8 @@
                 action="{{ route('organizer.concerts.update-status', ['concertId' => $concert->c_id]) }}"
                 class="status-action-form"
                 id="concertStatusActionForm"
+                data-confirmation-title="{{ $statusConfig['confirmationModal']['title'] ?? '' }}"
+                data-confirmation-message="{{ $statusConfig['confirmationModal']['message'] ?? '' }}"
                 @if(empty($statusConfig['targetStatus'])) hidden @endif
             >
                 @csrf
@@ -49,12 +51,9 @@
                 </button>
             </form>
 
-            <a
-                href="{{ route('manage.images', ['concert' => $concert->c_id]) }}"
-                class="btn-top-action btn-top-action--edit"
-            >
+            <button type="button" class="btn-top-action btn-top-action--edit" disabled title="ปุ่มแก้ไขยังไม่พร้อมใช้งาน">
                 แก้ไขคอนเสิร์ต
-            </a>
+            </button>
         </div>
     </header>
 
@@ -105,8 +104,10 @@
                         type="button"
                         class="zone-pill-btn {{ $zoneIndex === 0 ? 'is-active' : '' }}"
                         data-zone-id="{{ $zone['id'] }}"
+                        data-seat-columns="{{ $seatColumnsByZone[(string) $zone['id']] ?? 0 }}"
+                        data-zone-color="{{ $zone['colorHex'] }}"
                         aria-pressed="{{ $zoneIndex === 0 ? 'true' : 'false' }}"
-                        style="background-color: {{ $zone['colorHex'] }}; color: {{ $zone['textColor'] }};"
+                        style="background-color: {{ $zone['colorHex'] }}; color: #ffffff;"
                     >
                         {{ $zone['name'] }}
                     </button>
@@ -117,9 +118,7 @@
             @foreach($zoneReports as $zoneIndex => $zone)
                 @php
                     $zoneRows = $seatMapsByZone[(string) $zone['id']] ?? [];
-                    $firstRowSeats = collect($zoneRows)
-                        ->sortByDesc(fn ($seatRow) => count($seatRow))
-                        ->first() ?? [];
+                    $zoneSeatColumns = (int) ($seatColumnsByZone[(string) $zone['id']] ?? 0);
                 @endphp
 
                 <div
@@ -140,14 +139,18 @@
                     @else
                         <div class="seat-matrix-scroll">
                             <div class="seat-matrix-container">
+                                @if($zoneSeatColumns > 0)
+                                    <div class="seat-stage">STAGE</div>
+                                @endif
+
                                 {{-- แถวเลขคอลัมน์ด้านบน --}}
-                                @if(!empty($firstRowSeats))
-                                    <div class="seat-col-numbers-row">
+                                @if($zoneSeatColumns > 0)
+                                    <div class="seat-col-numbers-row" style="--seat-columns: {{ $zoneSeatColumns }};">
                                         <span class="seat-row-spacer"></span>
                                         <div class="seat-col-numbers">
-                                            @foreach($firstRowSeats as $columnSeat)
-                                                <span class="seat-col-num">{{ $columnSeat['number'] }}</span>
-                                            @endforeach
+                                            @for($columnNumber = 1; $columnNumber <= $zoneSeatColumns; $columnNumber++)
+                                                <span class="seat-col-num">{{ $columnNumber }}</span>
+                                            @endfor
                                         </div>
                                         <span class="seat-row-spacer"></span>
                                     </div>
@@ -158,7 +161,7 @@
                                     <div class="seat-matrix-row">
                                         <span class="seat-row-label">{{ $rowLabel }}</span>
 
-                                        <div class="seat-cells-group">
+                                        <div class="seat-cells-group" style="--seat-columns: {{ $zoneSeatColumns }};">
                                             @foreach($seatRow as $seat)
                                                 @php
                                                     $seatStateClass = 'seat-box--available';
@@ -188,6 +191,7 @@
                                                 <span
                                                     class="seat-box {{ $seatStateClass }}"
                                                     data-seat-id="{{ $seat['id'] }}"
+                                                    style="--seat-zone-color: {{ $zone['colorHex'] }}; grid-column: {{ max(1, (int) $seat['number']) }};"
                                                     title="โซน {{ $zone['name'] }} แถว {{ $rowLabel }} ที่นั่ง {{ $seat['number'] }}"
                                                 >
                                                     @if($showPersonIcon)
@@ -221,7 +225,7 @@
             <div class="seat-legend-bar">
                 <div id="checkInLegend" class="seat-legend-content" @if(!$statusConfig['isCheckInMode']) hidden @endif>
                     <div class="legend-entry">
-                        <span class="seat-box seat-box--available legend-box"></span>
+                        <span class="seat-box seat-box--available legend-box" style="--seat-zone-color: {{ $zoneReports->first()['colorHex'] ?? '#4d7ee0' }};"></span>
                         <span>ว่าง</span>
                     </div>
                     <div class="legend-entry">
@@ -245,7 +249,7 @@
                 </div>
                 <div id="salesLegend" class="seat-legend-content" @if($statusConfig['isCheckInMode']) hidden @endif>
                     <div class="legend-entry">
-                        <span class="seat-box seat-box--available legend-box"></span>
+                        <span class="seat-box seat-box--available legend-box" style="--seat-zone-color: {{ $zoneReports->first()['colorHex'] ?? '#4d7ee0' }};"></span>
                         <span>ว่าง</span>
                     </div>
                     <div class="legend-entry">
@@ -310,17 +314,34 @@
         </section>
     </div>
 </div>
+
+<dialog
+    class="status-confirm-dialog"
+    id="statusConfirmationDialog"
+    aria-labelledby="statusConfirmationTitle"
+    aria-describedby="statusConfirmationMessage"
+>
+    <div class="status-confirm-dialog__icon" aria-hidden="true">?</div>
+    <h2 id="statusConfirmationTitle">{{ $statusConfig['confirmationModal']['title'] ?? '' }}</h2>
+    <p id="statusConfirmationMessage">{{ $statusConfig['confirmationModal']['message'] ?? '' }}</p>
+    <div class="status-confirm-dialog__actions">
+        <button type="button" class="status-confirm-dialog__cancel" id="statusConfirmationCancel">ยกเลิก</button>
+        <button type="button" class="status-confirm-dialog__confirm" id="statusConfirmationConfirm">ยืนยัน</button>
+    </div>
+</dialog>
 @endsection
 
 @push('scripts')
 <script>
     // กำหนดค่าคงที่สำหรับช่วงเวลาการอัปเดตสถานะที่นั่งและไอคอน SVG
     const POLLING_INTERVAL_MS = 5000;
+    const WIDE_LAYOUT_SEAT_THRESHOLD = @json($wideLayoutSeatThreshold);
     const ICON_PERSON_SVG = '<svg viewBox="0 0 24 24" class="seat-box__icon" aria-hidden="true"><path fill="currentColor" d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>';
     const ICON_CROSS_SVG = '<svg viewBox="0 0 24 24" class="seat-box__icon" aria-hidden="true"><path fill="currentColor" d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/></svg>';
 
     document.addEventListener('DOMContentLoaded', () => {
         initZonePillTabs();
+        initStatusConfirmationModal();
         initRealtimePolling();
     });
 
@@ -333,6 +354,8 @@
     function initZonePillTabs() {
         const tabButtons = document.querySelectorAll('#zoneFilterTabs .zone-pill-btn');
         const zoneBoards = document.querySelectorAll('.zone-seat-board');
+        const seatAndReportLayout = document.querySelector('.seat-and-report-layout');
+        const availableLegendBoxes = document.querySelectorAll('.seat-legend-content .seat-box--available');
 
         tabButtons.forEach((button) => {
             button.addEventListener('click', () => {
@@ -349,7 +372,64 @@
                         board.classList.remove('is-visible');
                     }
                 });
+
+                const seatColumns = Number(button.getAttribute('data-seat-columns'));
+                if (seatAndReportLayout) {
+                    seatAndReportLayout.classList.toggle('layout-stacked', seatColumns > WIDE_LAYOUT_SEAT_THRESHOLD);
+                    seatAndReportLayout.classList.toggle('layout-split', seatColumns <= WIDE_LAYOUT_SEAT_THRESHOLD);
+                }
+
+                const zoneColor = button.getAttribute('data-zone-color');
+                if (zoneColor) {
+                    availableLegendBoxes.forEach((legendBox) => {
+                        legendBox.style.setProperty('--seat-zone-color', zoneColor);
+                    });
+                }
             });
+        });
+    }
+
+    /**
+     * initStatusConfirmationModal()
+     * ยืนยันก่อนส่งคำขอเปลี่ยนสถานะคอนเสิร์ต
+     *
+     * @return void
+     */
+    function initStatusConfirmationModal() {
+        const form = document.getElementById('concertStatusActionForm');
+        const dialog = document.getElementById('statusConfirmationDialog');
+        const title = document.getElementById('statusConfirmationTitle');
+        const message = document.getElementById('statusConfirmationMessage');
+        const cancelButton = document.getElementById('statusConfirmationCancel');
+        const confirmButton = document.getElementById('statusConfirmationConfirm');
+        let isConfirmed = false;
+
+        form.addEventListener('submit', (event) => {
+            if (isConfirmed) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (!form.dataset.confirmationTitle || !form.dataset.confirmationMessage) {
+                console.error('Concert status confirmation is missing its title or message.');
+                return;
+            }
+
+            if (typeof dialog.showModal !== 'function') {
+                console.error('The browser does not support the concert status confirmation dialog.');
+                return;
+            }
+
+            title.textContent = form.dataset.confirmationTitle;
+            message.textContent = form.dataset.confirmationMessage;
+            dialog.showModal();
+        });
+
+        cancelButton.addEventListener('click', () => dialog.close());
+        confirmButton.addEventListener('click', () => {
+            isConfirmed = true;
+            form.requestSubmit();
         });
     }
 
@@ -432,6 +512,9 @@
             return;
         }
 
+        const confirmationModal = payload.actionConfirmationModal;
+        form.dataset.confirmationTitle = confirmationModal ? confirmationModal.title : '';
+        form.dataset.confirmationMessage = confirmationModal ? confirmationModal.message : '';
         targetStatusInput.value = payload.actionTargetStatus;
         button.textContent = payload.actionButtonLabel;
         button.className = `btn-top-action ${payload.actionButtonClass}`;
