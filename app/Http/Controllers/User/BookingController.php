@@ -19,12 +19,12 @@ use App\Models\Seat;
 use App\Models\SeatLockLog;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
+use App\Services\PublicCodeGenerator;
 use App\Services\SeatLockService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Throwable;
 
 class BookingController extends Controller
@@ -212,6 +212,7 @@ class BookingController extends Controller
 
         try {
             return DB::transaction(function () use ($customerId, $concertId, $seatIds, $standingQuantities) {
+                $concert = Concert::query()->whereKey($concertId)->lockForUpdate()->firstOrFail();
                 $inventory = null;
                 $seats = collect();
 
@@ -251,11 +252,10 @@ class BookingController extends Controller
                 $unitPrice = (float) $zone->price;
 
                 // ── สร้าง Booking (1 การจอง = 1 โซน) ──
+                $publicCodes = app(PublicCodeGenerator::class);
                 $booking = Booking::create([
-                    'booking_code'        => 'BKG-'.strtoupper(Str::random(10)),
-                    // v3.5.0 reserves the public order code at booking time,
-                    // before any payment attempt is sent to the gateway.
-                    'order_code_reserved' => 'ORD-RES-' . strtoupper(Str::random(16)),
+                    'booking_code'        => $publicCodes->next('BKK', $concert),
+                    'order_code_reserved' => $publicCodes->next('ORD', $concert),
                     'b_user_id'           => $customerId,
                     'b_zone_id'           => $zone->z_id,
                     'booking_date'        => now(),

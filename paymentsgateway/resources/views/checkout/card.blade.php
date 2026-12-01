@@ -59,7 +59,7 @@
         <div class="merchant">PayMock Secure Checkout</div>
         <div class="amount">฿{{ number_format($payment->amount, 2) }}</div>
         <dl>
-            <dt>เลขที่คำสั่งซื้อ</dt><dd>{{ $payment->order_ref }}</dd>
+            <dt>เลขที่คำสั่งซื้อ</dt><dd>{{ $payment->merchantOrderCode() ?: '—' }}</dd>
             <dt>รายการ</dt><dd>ชำระเงินผ่านบัตรเครดิต/เดบิต</dd>
         </dl>
     </section>

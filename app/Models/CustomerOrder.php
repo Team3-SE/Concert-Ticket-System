@@ -3,7 +3,7 @@
 /**
  * CustomerOrder
  * คำสั่งซื้อหลังชำระเงินสำเร็จ (ตาราง user_order)
- * schema 3.4.2: เก็บ snapshot ชื่อโซน ราคาต่อใบ ยอดรวม จำนวนบัตร และอีเมลผู้ซื้อไว้ที่คำสั่งซื้อ
+ * เก็บ snapshot รายละเอียดคำสั่งซื้อและอ้างอิง payment_attempt ตาม schema 3.6.0
  * Author :
  * Created :
  * Updated : 10/11/2569 67160292 ธีรเมธ พลสาย
@@ -14,7 +14,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 
 class CustomerOrder extends Model
 {
@@ -24,7 +23,7 @@ class CustomerOrder extends Model
 
     protected $fillable = [
         'uo_booking_id',
-        'uo_payment_id',
+        'uo_payment_attempt_id',
         'order_date',
         'order_code',
         'concert_name_snapshot',
@@ -62,14 +61,14 @@ class CustomerOrder extends Model
     }
 
     /**
-     * payment()
+     * paymentAttempt()
      * ความสัมพันธ์กับการชำระเงิน
      * param : -
-     * return : BelongsTo Payment
+     * return : BelongsTo PaymentAttempt
      */
-    public function payment(): BelongsTo
+    public function paymentAttempt(): BelongsTo
     {
-        return $this->belongsTo(Payment::class, 'uo_payment_id', 'p_id');
+        return $this->belongsTo(PaymentAttempt::class, 'uo_payment_attempt_id', 'pa_id');
     }
 
     /**
@@ -80,7 +79,7 @@ class CustomerOrder extends Model
      */
     public function tickets(): HasMany
     {
-        return $this->hasMany(Ticket::class, 't_order_id', 'uo_id');
+        return $this->hasMany(Ticket::class, 't_booking_id', 'uo_booking_id');
     }
 
     /**
@@ -96,16 +95,13 @@ class CustomerOrder extends Model
 
     /**
      * booted()
-     * ตั้งค่าเริ่มต้นตอนสร้างคำสั่งซื้อ (order_code และ order_date)
+     * ตั้งค่าเริ่มต้นตอนสร้างคำสั่งซื้อ
      * param : -
      * return : void
      */
     protected static function booted(): void
     {
         static::creating(function (CustomerOrder $order) {
-            if (empty($order->order_code)) {
-                $order->order_code = 'ORD-' . Str::upper(Str::random(8));
-            }
             if (empty($order->order_date)) {
                 $order->order_date = now();
             }

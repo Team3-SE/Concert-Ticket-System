@@ -111,7 +111,7 @@ class ConcertImageController extends Controller
 
         $rules = [
             'c_organization_id'    => ['required', 'integer', 'exists:organization,org_id'],
-            // Public Code Format Specification V2.0.0: ตัวอักษร 1 ตัว + ตัวเลข (ระบบเติม 0 ให้ครบ 6 หลักตอนออกรหัส)
+            // Public Code Format Specification V2.0.0: ตัวอักษร 1 ตัว + ตัวเลข 6 หลัก
             'concert_code'         => ['required', 'string', 'max:100', 'regex:' . Concert::CODE_INPUT_PATTERN, Rule::unique('concert', 'concert_code')->ignore($concert->c_id, 'c_id')],
             'name'                 => ['required', 'string', 'max:255'],
             // schema 3.4.2: artist และ venue เป็น NOT NULL, ตัดคอลัมน์ address, ช่องทางติดต่อย้ายมาอยู่ที่ concert
@@ -151,6 +151,7 @@ class ConcertImageController extends Controller
         }
 
         $data = $request->validate($rules, $this->validationMessages(), $this->validationAttributes());
+        $data['concert_code'] = strtoupper($data['concert_code']);
 
         // รหัสคอนเสิร์ตอยู่ในรหัสคำสั่งซื้อ/บัตรที่ออกไปแล้ว (ห้ามเปลี่ยนตามเอกสาร Public Code) จึงแก้ไม่ได้เมื่อมีการจองแล้ว
         if (strcasecmp((string) $data['concert_code'], (string) $concert->concert_code) !== 0 && $concert->bookings()->exists()) {
@@ -592,7 +593,7 @@ class ConcertImageController extends Controller
             'image'        => ':attribute ต้องเป็นไฟล์รูปภาพ',
             'mimes'        => ':attribute รองรับเฉพาะ JPEG, PNG, WEBP',
             'sale_end_datetime.after_or_equal' => 'วันปิดขายต้องไม่ก่อนวันเปิดขาย',
-            'concert_code.regex' => 'รหัสคอนเสิร์ตต้องเป็นตัวอักษรภาษาอังกฤษ 1 ตัวตามด้วยตัวเลข 1–6 หลัก เช่น C000024',
+            'concert_code.regex' => 'รหัสคอนเสิร์ตต้องเป็นตัวอักษรภาษาอังกฤษ 1 ตัวตามด้วยตัวเลข 6 หลัก เช่น C000024',
         ];
     }
 

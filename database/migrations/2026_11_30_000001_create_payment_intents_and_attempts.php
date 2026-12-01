@@ -4,19 +4,55 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use App\Models\Concert;
 
 return new class extends Migration {
     public function up(): void
     {
-        // Existing 3.4.2 databases do not have this v3.5.0 reservation. Add
-        // it safely before creating intents so every intent has an order code.
+        // Legacy databases may lack this reservation; every intent needs an order code.
         if (! Schema::hasColumn('booking', 'order_code_reserved')) {
             Schema::table('booking', function (Blueprint $table) {
                 $table->string('order_code_reserved', 100)->nullable()->after('booking_code');
             });
-            foreach (DB::table('booking')->whereNull('order_code_reserved')->orderBy('b_id')->cursor() as $booking) {
+
+            $sequences = [];
+            $existingOrderCodes = [];
+            if (Schema::hasTable('user_order') && Schema::hasColumn('user_order', 'order_code')) {
+                $existingOrders = DB::table('user_order')
+                    ->join('booking', 'booking.b_id', '=', 'user_order.uo_booking_id')
+                    ->join('zone', 'zone.z_id', '=', 'booking.b_zone_id')
+                    ->join('concert', 'concert.c_id', '=', 'zone.z_concert_id')
+                    ->select('user_order.uo_booking_id', 'user_order.order_code', 'concert.concert_code')
+                    ->get();
+
+                foreach ($existingOrders as $existingOrder) {
+                    $concertCode = Concert::normalizePublicCode((string) $existingOrder->concert_code);
+                    $pattern = '/^ORD-' . preg_quote($concertCode, '/') . '-([0-9]{6})$/';
+                    if (preg_match($pattern, (string) $existingOrder->order_code, $matches)) {
+                        $existingOrderCodes[$existingOrder->uo_booking_id] = $existingOrder->order_code;
+                        $sequences[$concertCode] = max($sequences[$concertCode] ?? 0, (int) $matches[1]);
+                    }
+                }
+            }
+
+            $bookings = DB::table('booking')
+                ->join('zone', 'zone.z_id', '=', 'booking.b_zone_id')
+                ->join('concert', 'concert.c_id', '=', 'zone.z_concert_id')
+                ->whereNull('booking.order_code_reserved')
+                ->orderBy('booking.b_id')
+                ->select('booking.b_id', 'concert.concert_code')
+                ->cursor();
+
+            foreach ($bookings as $booking) {
+                $concertCode = Concert::normalizePublicCode((string) $booking->concert_code);
+                $orderCode = $existingOrderCodes[$booking->b_id] ?? null;
+                if ($orderCode === null) {
+                    $sequences[$concertCode] = ($sequences[$concertCode] ?? 0) + 1;
+                    $orderCode = sprintf('ORD-%s-%06d', $concertCode, $sequences[$concertCode]);
+                }
+
                 DB::table('booking')->where('b_id', $booking->b_id)->update([
-                    'order_code_reserved' => 'ORD-LEGACY-' . $booking->b_id,
+                    'order_code_reserved' => $orderCode,
                 ]);
             }
             Schema::table('booking', function (Blueprint $table) {

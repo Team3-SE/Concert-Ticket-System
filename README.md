@@ -52,6 +52,8 @@ docker exec concert_app php artisan key:generate
 docker exec concert_app php artisan migrate --seed
 ```
 
+`DatabaseSeeder` targets the v3.6.0 schema and replaces all application rows with demo data. Run it only against a development/test database. Demo logins use `Password123!`: `user1@example.com`, `organizer@v360.test`, and `admin@v360.test`.
+
 **6. Fix storage permissions**
 ```bash
 docker exec concert_app php artisan storage:link
@@ -80,7 +82,7 @@ http://localhost:8080
 | รัน migration ใหม่ | `docker exec concert_app php artisan migrate` |
 | รัน Queue worker | `docker exec concert_app php artisan queue:work --queue=default` |
 | เข้า shell container | `docker exec -it concert_app bash` |
-| เข้า MySQL | `docker exec -it concert_db mysql -u concert_user -p concert_db` |
+| เข้า MySQL | `docker exec -it concert_db mysql -u concert_user -p concert_ticketing_v360_test_20261201` |
 | เข้า Redis CLI | `docker exec -it concert_redis redis-cli` |
 | Rebuild image (หลังแก้ Dockerfile) | `docker-compose up -d --build` |
 | Build CSS/JS ใหม่ (หลังแก้ไฟล์ใน `resources/css`, `resources/js`) | `docker-compose run --rm node npm run build` |

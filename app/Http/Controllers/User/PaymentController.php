@@ -15,9 +15,9 @@ use App\Models\AppUser;
 use App\Models\Booking;
 use App\Models\Concert;
 use App\Models\CustomerOrder;
-use App\Models\Payment;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentIntent;
+use App\Services\PublicCodeGenerator;
 use App\Services\PaymockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,12 +25,6 @@ use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
-    /* ช่วงเวลาที่ใช้นับการชำระเงินล้มเหลว (นาที) */
-    private const RATE_LIMIT_WINDOW_MINUTES = 15;
-
-    /* จำนวนครั้งที่ชำระเงินล้มเหลวได้สูงสุดในช่วงเวลา */
-    private const RATE_LIMIT_MAX_FAILURES = 5;
-
     /* ค่าธรรมเนียมบริการต่อคำสั่งซื้อ (บาท) */
     private const SERVICE_FEE = 30;
 
@@ -40,13 +34,9 @@ class PaymentController extends Controller
     /* ตัวเลือกประกันที่รับได้ (ไม่เลือกเลยก็ได้) */
     private const PROTECTION_OPTIONS = ['show', 'travel'];
 
-    /* รูปแบบหมายเลขคำสั่งซื้อตาม Public Code Format Specification V2.0.0: ORD-[A-Z][0-9]{6}-[0-9]{6} */
     private const ORDER_CODE_PATTERN = '/^ORD-[A-Z][0-9]{6}-[0-9]{6}$/';
 
-    /* ลำดับสูงสุดของรหัสต่อคอนเสิร์ต (6 หลัก) */
-    private const MAX_CODE_SEQUENCE = 999999;
-
-    /* แปลงช่องทางชำระเงินจากหน้าเว็บเป็นค่าที่เก็บในตาราง payment */
+    /* แปลงช่องทางชำระเงินจากหน้าเว็บเป็นค่าที่เก็บใน payment_attempt.method */
     private const METHOD_MAP = ['promptpay' => 'PROMPTPAY', 'credit' => 'CREDIT_CARD'];
 
     /**
@@ -84,7 +74,7 @@ class PaymentController extends Controller
             $user = $request->user();
             $seats = $booking->bookingSeats;
             $pendingIntent = PaymentIntent::where('pi_booking_id', $booking->b_id)->first();
-            $pendingAttempt = $pendingIntent?->attempts()->where('status', PaymentAttempt::STATUS_PENDING)->latest('id')->first();
+            $pendingAttempt = $pendingIntent?->attempts()->where('status', PaymentAttempt::STATUS_PENDING)->latest('pa_id')->first();
 
             // schema 3.4.2: 1 การจอง = 1 โซน ชื่อโซนและราคาต่อใบเก็บไว้ที่ booking
             $checkout = [
@@ -219,12 +209,18 @@ class PaymentController extends Controller
 
             if (! $intent) {
                 $concert = Concert::whereKey($lockedBooking->concertId())->lockForUpdate()->firstOrFail();
+                $orderCode = $lockedBooking->order_code_reserved;
+                if (! $orderCode || ! preg_match(self::ORDER_CODE_PATTERN, $orderCode)) {
+                    $orderCode = $this->generateOrderCode($concert);
+                    $lockedBooking->update(['order_code_reserved' => $orderCode]);
+                }
+
                 $intent = PaymentIntent::create([
                     'pi_booking_id' => $lockedBooking->b_id,
                     'amount' => $amount,
                     'currency' => 'THB',
                     'status' => PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD,
-                    'order_code' => $lockedBooking->order_code_reserved ?: $this->generateOrderCode($concert),
+                    'order_code' => $orderCode,
                     'metadata' => [],
                 ]);
             }
@@ -277,14 +273,21 @@ class PaymentController extends Controller
     {
         abort_unless(app()->environment('local'), 404);
 
-        $payment = Payment::with('booking')->findOrFail($paymentId);
-        abort_unless((int) $payment->booking?->b_user_id === (int) $request->user()->u_id, 403);
+        $attempt = PaymentAttempt::with('intent.booking')->findOrFail($paymentId);
+        $intent = $attempt->intent;
+        $booking = $intent?->booking;
+        abort_unless((int) $booking?->b_user_id === (int) $request->user()->u_id, 403);
 
-        if ($payment->status !== Payment::STATUS_PENDING) {
+        if (! $attempt->isPending()) {
             return response()->json(['message' => 'รายการนี้ไม่ได้อยู่ในสถานะรอชำระ'], 409);
         }
 
-        $order = $this->completePayment($paymentId);
+        $attempt->update(['status' => PaymentAttempt::STATUS_COMPLETED, 'paid_at' => now()]);
+        $intent->update([
+            'status' => PaymentIntent::STATUS_SUCCEEDED,
+            'succeeded_attempt_id' => $attempt->pa_id,
+        ]);
+        $order = $this->completePaymentIntent($intent, $attempt);
 
         return response()->json([
             'order_code' => $order->order_code,
@@ -302,7 +305,7 @@ class PaymentController extends Controller
     {
         $booking = $this->findOwnBooking($request, $bookingId);
         $intent = PaymentIntent::where('pi_booking_id', $booking->b_id)->first();
-        $attempt = $intent?->attempts()->latest('id')->first();
+        $attempt = $intent?->attempts()->latest('pa_id')->first();
 
         if ($attempt && $attempt->isPending() && $attempt->provider_transaction_id && app(PaymockService::class)->enabled()) {
             app(PaymockService::class)->syncPayment($attempt, 'return');
@@ -385,144 +388,35 @@ class PaymentController extends Controller
         ];
     }
 
-    /**
-     * checkRateLimit(customerId, ipAddress, deviceFingerprint)
-     * ตรวจว่าการชำระเงินล้มเหลวเกินจำนวนที่กำหนดในช่วงเวลาหรือไม่ (ตามผู้ใช้ IP และอุปกรณ์)
-     * param : customerId, ipAddress, deviceFingerprint
-     * return : bool – true ถ้ายังชำระเงินได้
-     */
-    public function checkRateLimit(int $customerId, string $ipAddress, ?string $deviceFingerprint): bool
-    {
-        $failCount = Payment::whereHas('booking', fn ($q) => $q->where('b_user_id', $customerId))
-            ->where('status', Payment::STATUS_FAILED)
-            ->where('created_at', '>=', now()->subMinutes(self::RATE_LIMIT_WINDOW_MINUTES))
-            ->where(function ($q) use ($ipAddress, $deviceFingerprint) {
-                $q->whereJsonContains('payment_metadata->ipAddress', $ipAddress);
-                if ($deviceFingerprint) {
-                    $q->orWhereJsonContains('payment_metadata->deviceFingerprint', $deviceFingerprint);
-                }
-            })
-            ->count();
-
-        return $failCount < self::RATE_LIMIT_MAX_FAILURES;
-    }
-
-    /**
-     * processPayment(request, bookingId, protection)
-     * ตรวจ rate limit แล้วสร้างรายการชำระเงิน (บันทึก IP, device fingerprint, ค่าธรรมเนียม และหมายเลขคำสั่งซื้อใน payment_metadata)
-     * param : request, bookingId, protection (array ของ show/travel)
-     * return : Payment ที่สร้างขึ้น
-     */
-    public function processPayment(Request $request, int $bookingId, array $protection = []): \App\Models\Payment
-    {
-        $request->validate([
-            'method' => ['required', 'in:PROMPTPAY,CREDIT_CARD'],
-        ]);
-
-        $booking = \App\Models\Booking::findOrFail($bookingId);
-        $ipAddress = $request->ip();
-        $deviceFingerprint = $request->header('X-Device-Fingerprint');
-
-        if (!$this->checkRateLimit((int) $booking->b_user_id, $ipAddress, $deviceFingerprint)) {
-            abort(429, 'คำขอชำระเงินเกินจำนวนที่กำหนด กรุณารอสักครู่');
-        }
-
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $booking, $bookingId, $protection, $ipAddress, $deviceFingerprint) {
-            // ล็อกแถวคอนเสิร์ต กันสองรายการได้เลขลำดับคำสั่งซื้อซ้ำกัน
-            $concert = Concert::whereKey($booking->concertId())->lockForUpdate()->firstOrFail();
-
-            return Payment::create([
-                'p_booking_id'     => $bookingId,
-                'amount'           => $this->calculateAmount($booking, $protection),
-                'method'           => $request->input('method'),
-                'status'           => Payment::STATUS_PENDING,
-                'payment_metadata' => [
-                    'ipAddress'         => $ipAddress,
-                    'deviceFingerprint' => $deviceFingerprint,
-                    // ออกหมายเลขคำสั่งซื้อไว้ก่อน แสดงในหน้าต่าง QR และใช้ตอนสร้าง CustomerOrder
-                    'orderCode'         => $this->generateOrderCode($concert),
-                    'protection'        => $protection,
-                    'serviceFee'        => self::SERVICE_FEE,
-                    'protectionFee'     => $this->calculateProtectionFee($booking, $protection),
-                ],
-                'created_at'       => now(),
-            ]);
-        });
-    }
-
-    /**
-     * verifyPayment(paymentId)
-     * ตรวจสอบสถานะธุรกรรมการชำระเงิน
-     * param : paymentId
-     * return : bool – true ถ้าชำระเงินสำเร็จ
-     */
-    public function verifyPayment(int $paymentId): bool
-    {
-        $payment = \App\Models\Payment::findOrFail($paymentId);
-        // TODO: เรียก Payment Provider API จริง
-        // ตัวอย่าง: ส่งคืน true ถ้า COMPLETED
-        return $payment->status === Payment::STATUS_COMPLETED;
-    }
-
-    /** Complete an intent once; the legacy payment row is the accounting/order projection. */
+    /** Complete a successful payment attempt once and create its order and tickets. */
     public function completePaymentIntent(PaymentIntent $intent, PaymentAttempt $attempt): CustomerOrder
     {
-        $legacy = \Illuminate\Support\Facades\DB::transaction(function () use ($intent, $attempt) {
-            $intent = PaymentIntent::with('booking')->lockForUpdate()->findOrFail($intent->pi_id);
-            $existing = $intent->booking->payments()->where('status', Payment::STATUS_COMPLETED)->first();
+        $order = \Illuminate\Support\Facades\DB::transaction(function () use ($intent, $attempt) {
+            $intent = PaymentIntent::lockForUpdate()->findOrFail($intent->pi_id);
+            $attempt = PaymentAttempt::whereKey($attempt->pa_id)->lockForUpdate()->firstOrFail();
+            if ((int) $attempt->pa_payment_intent_id !== (int) $intent->pi_id
+                || $attempt->status !== PaymentAttempt::STATUS_COMPLETED) {
+                abort(409, 'รายการชำระเงินไม่ตรงกับคำสั่งซื้อหรือยังไม่สำเร็จ');
+            }
+
+            $booking = Booking::with(['zone', 'concert.organization'])->findOrFail($intent->pi_booking_id);
+            $existing = CustomerOrder::where('uo_booking_id', $booking->b_id)->first();
             if ($existing) {
                 return $existing;
             }
 
-            return Payment::create([
-                'p_booking_id' => $intent->pi_booking_id,
-                'amount' => $intent->amount,
-                'method' => $attempt->method,
-                'status' => Payment::STATUS_PENDING,
-                'provider_transaction_id' => $attempt->provider_transaction_id,
-                'payment_metadata' => array_merge($intent->metadata ?? [], [
-                    'orderCode' => $intent->order_code,
-                    'payment_intent_id' => $intent->pi_id,
-                    'payment_attempt_id' => $attempt->pa_id,
-                ]),
-                'created_at' => now(),
-            ]);
-        });
-
-        return $legacy->customerOrder ?: $this->completePayment($legacy->p_id);
-    }
-
-    /**
-     * completePayment(paymentId)
-     * ยืนยันการชำระเงินและการจอง สร้างคำสั่งซื้อพร้อม snapshot แล้วสร้างบัตร
-     * param : paymentId
-     * return : CustomerOrder ที่สร้างขึ้น
-     */
-    public function completePayment(int $paymentId): \App\Models\CustomerOrder
-    {
-        $order = \Illuminate\Support\Facades\DB::transaction(function () use ($paymentId) {
-            $payment = Payment::with(['booking.zone', 'booking.concert.organization'])->findOrFail($paymentId);
-            $booking = $payment->booking;
-
-            // การจองหมดเวลา/ถูกยกเลิกแล้ว (ที่นั่งถูกปล่อยไปแล้ว) ห้ามยืนยันการชำระเงิน
             if ($booking->status !== Booking::STATUS_PENDING_PAYMENT) {
                 abort(409, 'การจองนี้หมดเวลาหรือถูกยกเลิกแล้ว');
             }
 
             $concert = $booking->concert;
             $customer = AppUser::find($booking->b_user_id);
-
-            // อัปเดต Payment → COMPLETED
-            $payment->update(['status' => Payment::STATUS_COMPLETED]);
-
-            // ยืนยัน Booking (ที่นั่งเป็น sold, ปิดล็อกที่นั่ง, โซนยืนย้ายจาก held ไป sold)
             $booking->confirmBooking();
 
-            // สร้าง CustomerOrder พร้อม Snapshot (schema 3.4.2 เก็บโซน ราคา ยอดรวม จำนวน และอีเมลผู้ซื้อด้วย)
             $order = CustomerOrder::create([
                 'uo_booking_id'              => $booking->b_id,
-                'uo_payment_id'              => $payment->p_id,
-                'order_code'                 => $payment->payment_metadata['orderCode'] ?? $this->generateOrderCode($concert),
+                'uo_payment_attempt_id'       => $attempt->pa_id,
+                'order_code'                 => $intent->order_code,
                 'concert_name_snapshot'      => $concert->name,
                 'artist_snapshot'            => $concert->artist,
                 'venue_snapshot'             => $concert->venue,
@@ -539,13 +433,11 @@ class PaymentController extends Controller
                 'order_date'                 => now(),
             ]);
 
-            // สร้าง Ticket ผ่าน TicketController (1 ใบต่อ 1 ที่นั่ง/บัตรยืน)
             (new TicketController())->generateTickets($order->uo_id);
 
             return $order;
         });
 
-        // ปล่อยล็อกที่นั่งใน Redis หลังบันทึกฐานข้อมูลสำเร็จ (ที่นั่งขายแล้ว ไม่ต้องล็อกต่อ)
         Booking::find($order->uo_booking_id)?->releaseRedisSeatLocks();
 
         return $order;
@@ -561,7 +453,7 @@ class PaymentController extends Controller
     {
         $booking = $this->findOwnBooking($request, $bookingId);
         $intent = PaymentIntent::where('pi_booking_id', $booking->b_id)->first();
-        $attempt = $intent?->attempts()->latest('id')->first();
+        $attempt = $intent?->attempts()->latest('pa_id')->first();
 
         // webhook ยังไม่มา/หาย: ถาม PayMock ตรง ๆ แล้วปรับสถานะ (หน้าชำระเงินเรียกทุกไม่กี่วินาทีขณะเปิด QR)
         if ($attempt && $booking->status === Booking::STATUS_PENDING_PAYMENT
@@ -637,37 +529,14 @@ class PaymentController extends Controller
     /**
      * generateOrderCode(concert)
      * สร้างหมายเลขคำสั่งซื้อ ORD-[รหัสคอนเสิร์ต 7 ตัว]-[ลำดับ 6 หลัก] เช่น ORD-C000024-000038 (Public Code Format Specification V2.0.0)
-     * ลำดับนับต่อคอนเสิร์ต ไม่ผูกกับวันที่ รวมเลขที่ออกไว้แล้วในรายการชำระเงินทุกรายการ จึงไม่ออกเลขซ้ำกับที่เคยแสดงให้ผู้ใช้เห็น
+     * ลำดับนับต่อคอนเสิร์ต ไม่ผูกกับวันที่ รวมเลขที่อยู่ใน intents และ orders แล้วเพื่อป้องกันเลขซ้ำ
      * ต้องเรียกระหว่างที่ล็อกแถวคอนเสิร์ต (lockForUpdate ใน transaction) เพื่อให้ออกเลขแบบ atomic
      * param : concert
      * return : string หมายเลขคำสั่งซื้อ
      */
     private function generateOrderCode(Concert $concert): string
     {
-        $prefix = 'ORD-' . $concert->publicCode() . '-';
-        $pattern = '/^' . preg_quote($prefix, '/') . '([0-9]{6})$/';
-
-        $orderCodes = CustomerOrder::where('order_code', 'like', $prefix . '%')->pluck('order_code');
-        $intentCodes = PaymentIntent::where('order_code', 'like', $prefix . '%')->pluck('order_code');
-
-        $metaCode = "JSON_UNQUOTE(JSON_EXTRACT(payment_metadata, '$.orderCode'))";
-        $issuedCodes = Payment::whereRaw("{$metaCode} LIKE ?", [$prefix . '%'])
-            ->selectRaw("{$metaCode} AS order_code")
-            ->pluck('order_code');
-
-        $lastSequence = 0;
-        foreach ($orderCodes->merge($intentCodes)->merge($issuedCodes) as $code) {
-            if (preg_match($pattern, (string) $code, $matches)) {
-                $lastSequence = max($lastSequence, (int) $matches[1]);
-            }
-        }
-
-        $next = $lastSequence + 1;
-        if ($next > self::MAX_CODE_SEQUENCE) {
-            throw new \RuntimeException("Order sequence is exhausted for concert {$concert->publicCode()}.");
-        }
-
-        return $prefix . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+        return app(PublicCodeGenerator::class)->next('ORD', $concert);
     }
 
     /**

@@ -16,6 +16,7 @@ use App\Models\Booking;
 use App\Models\Concert;
 use App\Models\CustomerOrder;
 use App\Models\Ticket;
+use App\Services\PublicCodeGenerator;
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
@@ -80,9 +81,6 @@ class TicketController extends Controller
             ->whereKey($booking->concertId())
             ->lockForUpdate()
             ->firstOrFail();
-        $concertCode = $concert->publicCode();   // C0024 -> C000024 (Concert::publicCode)
-        $lastSequence = $this->findLastTicketSequence($concertCode);
-
         // schema 3.4.2: 1 การจอง = 1 โซน, ตั๋ว 1 แถว = 1 ใบ, slot_no = ลำดับในคำสั่งซื้อ 1..quantity
         $items = $booking->isStanding()
             ? collect(range(1, (int) $booking->standing_quantity))->map(fn () => ['seat' => null, 'label' => 'บัตรยืน'])
@@ -98,22 +96,17 @@ class TicketController extends Controller
             throw new RuntimeException('A standing booking references an invalid zone.');
         }
 
+        $ticketCodes = app(PublicCodeGenerator::class)->reserve('TKT', $concert, $items->count());
         $tickets = collect();
         foreach ($items->values() as $index => $item) {
-            $lastSequence++;
-
-            if ($lastSequence > 999999) {
-                throw new RuntimeException("Ticket sequence is exhausted for concert {$concertCode}.");
-            }
-
             $seatId = $item['seat']?->s_id;
             $tickets->push(Ticket::create([
-                't_order_id'          => $orderId,
+                't_booking_id'        => $booking->b_id,
                 't_zone_id'           => $booking->b_zone_id,
                 't_seat_id'           => $seatId,
                 'qr_code'             => hash('sha256', $orderId.($seatId ?? $booking->b_zone_id).Str::uuid()),
                 'is_used'             => false,
-                'ticket_code'         => sprintf('TKT-%s-%06d', $concertCode, $lastSequence),
+                'ticket_code'         => $ticketCodes[$index],
                 'seat_label_snapshot' => $item['label'],
                 'status'              => Ticket::STATUS_VALID,
                 'slot_no'             => $index + 1,
@@ -122,29 +115,6 @@ class TicketController extends Controller
         }
 
         return $tickets;
-    }
-
-    /**
-     * findLastTicketSequence(concertCode)
-     * หาเลข ticket sequence ล่าสุดเพื่อเริ่ม counter สำหรับคอนเสิร์ตนี้
-     * param : concertCode
-     * return : int
-     */
-    private function findLastTicketSequence(string $concertCode): int
-    {
-        $pattern = '/^TKT-'.preg_quote($concertCode, '/').'-([0-9]{6})$/i';
-        $ticketCodes = Ticket::query()
-            ->where('ticket_code', 'like', "TKT-{$concertCode}-%")
-            ->pluck('ticket_code');
-        $lastSequence = 0;
-
-        foreach ($ticketCodes as $ticketCode) {
-            if (preg_match($pattern, $ticketCode, $matches)) {
-                $lastSequence = max($lastSequence, (int) $matches[1]);
-            }
-        }
-
-        return $lastSequence;
     }
 
     /**

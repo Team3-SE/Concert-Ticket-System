@@ -53,7 +53,7 @@ The current workflow also runs on pushes to `test-workflow` and can be started m
 
 ## 4. What CI Checks Will Run
 
-When you open or update a Pull Request targeting `development-security`, the pipeline scans the Laravel application at the repository root:
+When you open or update a Pull Request targeting `development-security`, the pipeline scans the Laravel application at the repository root and initializes its database from the v3.6.0 schema:
 
 | Job Name | What It Evaluates | Merge Blocking? |
 |---|---|---|

@@ -297,7 +297,7 @@
                 <thead>
                     <tr class="text-left text-gray-500 border-b text-xs">
                         <th class="pb-2 pr-4">Provider Txn (txn_…)</th>
-                        <th class="pb-2 pr-4">Payment ID</th>
+                        <th class="pb-2 pr-4">Order Code</th>
                         <th class="pb-2 pr-4">ยอดเงิน</th>
                         <th class="pb-2 pr-4">ช่องทาง</th>
                         <th class="pb-2 pr-4">สถานะ</th>
@@ -314,7 +314,7 @@
                                 {{ $p->public_id }} ↗
                             </a>
                         </td>
-                        <td class="py-2.5 pr-4">{{ $p->payment_id ?? $p->order_ref }}</td>
+                        <td class="py-2.5 pr-4">{{ $p->merchantOrderCode() ?: '—' }}</td>
                         <td class="py-2.5 pr-4 font-bold font-sans text-sm text-gray-800">฿{{ number_format($p->amount, 2) }}</td>
                         <td class="py-2.5 pr-4 font-sans">
                             <span class="px-2 py-0.5 rounded text-[11px] font-semibold {{ $p->method === 'promptpay' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700' }}">

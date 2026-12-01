@@ -64,8 +64,8 @@
                             <dd class="font-bold text-gray-800 sm:text-right">บริษัท จำหน่ายตั๋วคอนเสิร์ต จำกัด</dd>
                         </div>
                         <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-4 py-3">
-                            <dt class="text-gray-500">Booking Code</dt>
-                            <dd class="font-mono font-bold text-indigo-700 sm:text-right break-all">{{ $payment->order_ref }}</dd>
+                            <dt class="text-gray-500">Order Code</dt>
+                            <dd class="font-mono font-bold text-indigo-700 sm:text-right break-all">{{ $payment->merchantOrderCode() ?: '—' }}</dd>
                         </div>
                         <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-4 py-3">
                             <dt class="text-gray-500">ช่องทาง</dt>

@@ -51,6 +51,42 @@ class PaymentApiTest extends TestCase
         ]);
     }
 
+    public function test_hosted_checkout_displays_the_merchant_order_code(): void
+    {
+        $payment = Payment::create([
+            'order_ref' => 'gw_internal_reference',
+            'amount' => 1500,
+            'method' => 'card',
+            'status' => 'PENDING',
+            'callback_url' => 'http://concert/webhooks/paymock',
+            'idempotency_key' => 'merchant-order-code',
+            'metadata' => ['order_code' => 'ORD-C000012-000005'],
+        ]);
+
+        $this->get(route('checkout.show', $payment->public_id))
+            ->assertOk()
+            ->assertSeeText('ORD-C000012-000005')
+            ->assertDontSeeText('gw_internal_reference');
+    }
+
+    public function test_hosted_checkout_does_not_show_gateway_reference_as_order_code(): void
+    {
+        $payment = Payment::create([
+            'order_ref' => 'gw_legacy_internal_reference',
+            'amount' => 1500,
+            'method' => 'card',
+            'status' => 'PENDING',
+            'callback_url' => 'http://concert/webhooks/paymock',
+            'idempotency_key' => 'legacy-payment-without-order-code',
+            'metadata' => ['booking_ref' => 'BKG-LEGACY'],
+        ]);
+
+        $this->get(route('checkout.show', $payment->public_id))
+            ->assertOk()
+            ->assertSeeText('Order Code:')
+            ->assertDontSeeText('gw_legacy_internal_reference');
+    }
+
     public function test_promptpay_returns_only_promptpay_urls(): void
     {
         $response = $this->request(['method' => 'promptpay'], 'attempt-002');

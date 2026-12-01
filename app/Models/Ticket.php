@@ -32,7 +32,7 @@ class Ticket extends Model
 
     // active_seat_id, active_slot เป็น generated column ห้ามใส่ใน fillable (MySQL ไม่ให้ insert/update ค่าเอง)
     protected $fillable = [
-        't_order_id',
+        't_booking_id',
         't_zone_id',
         't_seat_id',
         'qr_code',
@@ -125,11 +125,11 @@ class Ticket extends Model
      * order()
      * ความสัมพันธ์กับคำสั่งซื้อ
      * param : -
-     * return : BelongsTo CustomerOrder
+     * return : HasOne CustomerOrder
      */
-    public function order(): BelongsTo
+    public function order(): HasOne
     {
-        return $this->belongsTo(CustomerOrder::class, 't_order_id', 'uo_id');
+        return $this->hasOne(CustomerOrder::class, 'uo_booking_id', 't_booking_id');
     }
 
     /**

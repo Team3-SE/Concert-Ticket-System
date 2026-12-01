@@ -23,16 +23,16 @@ class Seat extends Model
     protected $keyType = 'int';
     public $timestamps = false;
 
-    // Booking Status Enumerations (seat.seat_booking_status ตัวพิมพ์เล็กตาม schema 3.4.2)
-    public const STATUS_AVAILABLE = 'available';
-    public const STATUS_LOCKED    = 'locked';
-    public const STATUS_RESERVED  = 'reserved';
-    public const STATUS_SOLD      = 'sold';
+    // Booking status values follow the v3.6.0 database check constraint.
+    public const STATUS_AVAILABLE = 'AVAILABLE';
+    public const STATUS_LOCKED    = 'LOCKED';
+    public const STATUS_RESERVED  = 'RESERVED';
+    public const STATUS_SOLD      = 'SOLD';
 
-    // Seat Status Enumerations (seat.seat_status สถานะตัวที่นั่งเอง ไม่เกี่ยวกับการจอง)
-    public const SEAT_ACTIVE   = 'active';
-    public const SEAT_DISABLED = 'disabled';
-    public const SEAT_BLOCKED  = 'blocked';
+    // Seat condition values are separate from booking status.
+    public const SEAT_ACTIVE   = 'AVAILABLE';
+    public const SEAT_DISABLED = 'UNAVAILABLE';
+    public const SEAT_BLOCKED  = 'DAMAGED';
 
     protected $fillable = [
         's_zone_id',

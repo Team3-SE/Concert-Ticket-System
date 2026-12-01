@@ -37,7 +37,7 @@ return new class extends Migration
     ];
 
     /**
-     * ตารางของ schema 3.5.0
+     * ตารางของ schema 3.6.0
      */
     private const NEW_TABLES = [
         'ticket_validation_log',
@@ -45,7 +45,6 @@ return new class extends Migration
         'staff_concert',
         'seat_lock_log',
         'user_order',
-        'payment',
         'payment_attempt',
         'payment_intent',
         'payment_webhook_receipt',
@@ -64,7 +63,7 @@ return new class extends Migration
 
     /**
      * up()
-     * ลบตารางเดิมแล้วสร้างตารางตาม 3.5.0
+     * ลบตารางเดิมแล้วสร้างตารางตาม 3.6.0 ในฐานข้อมูลที่ตั้งค่าไว้
      * param : -
      * return : void
      */
@@ -72,11 +71,15 @@ return new class extends Migration
     {
         $this->dropTables(self::OLD_TABLES);
 
-        $sql = file_get_contents(base_path('concert_ticketing_schema_v3_5_0 (1).sql'));
+        $sql = file_get_contents(base_path('concert_ticketing_schema_v3_6_0 (1).sql'));
+        if ($sql === false) {
+            throw new \RuntimeException('Unable to read the v3.6.0 database schema file.');
+        }
 
-        // ตัดคำสั่งสร้าง/เลือก schema ออก ให้สร้างตารางลงฐานข้อมูลที่ตั้งไว้ใน .env
-        $sql = preg_replace('/CREATE SCHEMA IF NOT EXISTS `concert_ticketing`[^;]*;/', '', $sql);
-        $sql = preg_replace('/USE `concert_ticketing`\s*;/', '', $sql);
+        // Keep this migration scoped to the configured database; the source dump is for fresh installs.
+        $sql = preg_replace('/DROP DATABASE IF EXISTS `concert_ticketing`\s*;/i', '', $sql);
+        $sql = preg_replace('/CREATE SCHEMA(?: IF NOT EXISTS)? `concert_ticketing`[^;]*;/i', '', $sql);
+        $sql = preg_replace('/USE `concert_ticketing`\s*;/i', '', $sql);
         $sql = str_replace('`concert_ticketing`.', '', $sql);
 
         DB::unprepared($sql);
@@ -84,7 +87,7 @@ return new class extends Migration
 
     /**
      * down()
-     * ลบตารางของ 3.5.0 แล้วสร้างโครงสร้าง 3.1.0 กลับด้วย migration เดิม (ได้คืนแค่โครงสร้าง ข้อมูลไม่กลับมา)
+     * ลบตารางของ 3.6.0 แล้วสร้างโครงสร้าง 3.1.0 กลับด้วย migration เดิม (ได้คืนแค่โครงสร้าง ข้อมูลไม่กลับมา)
      * param : -
      * return : void
      */

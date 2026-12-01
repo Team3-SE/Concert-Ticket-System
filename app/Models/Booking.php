@@ -287,17 +287,6 @@ class Booking extends Model
         return $this->hasMany(BookingSeat::class, 'bs_booking_id', 'b_id');
     }
 
-    /**
-     * payments()
-     * ความสัมพันธ์กับรายการชำระเงินของการจองนี้
-     * param : -
-     * return : HasMany Payment
-     */
-    public function payments(): HasMany
-    {
-        return $this->hasMany(Payment::class, 'p_booking_id', 'b_id');
-    }
-
     public function paymentIntent(): HasOne
     {
         return $this->hasOne(PaymentIntent::class, 'pi_booking_id', 'b_id');

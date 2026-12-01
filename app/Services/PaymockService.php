@@ -65,6 +65,7 @@ class PaymockService
                 'payment_intent_id' => $intent->pi_id,
                 'payment_attempt_id' => $attempt->pa_id,
                 'booking_ref' => $booking->booking_code,
+                'order_code' => $intent->order_code,
             ],
         ];
 
@@ -223,7 +224,7 @@ class PaymockService
     /**
      * applyResult(payment, data, source)
      * นำสถานะจาก gateway มาปรับ payment/booking (idempotent: ทำเฉพาะ payment ที่ยัง PENDING)
-     * COMPLETED → ยืนยันผ่าน completePayment() (ยอดไม่ตรง/การจองหมดเวลาแล้ว = บันทึก SystemAnomaly ไม่ออกบัตร)
+     * COMPLETED → ยืนยันผ่าน completePaymentIntent() (ยอดไม่ตรง/การจองหมดเวลาแล้ว = บันทึก SystemAnomaly ไม่ออกบัตร)
      * FAILED → ตั้ง payment เป็น FAILED (การจองยังอยู่จนหมดเวลา ผู้ใช้ชำระใหม่ได้)
      * param : payment, data (ข้อมูลจาก gateway), source (webhook|reconcile|poll)
      * return : string completed|failed|anomaly|pending|ignored
@@ -317,17 +318,22 @@ class PaymockService
             return;
         }
 
-        SystemAnomaly::firstOrCreate(
-            ['anomaly_code' => "PAYMOCK-{$type}-{$paymentId}"],
-            [
-                'sa_booking_id'        => $booking->b_id,
-                'sa_caused_by_user_id' => $booking->b_user_id,
-                'type'                 => $type,
-                'message'              => $message,
-                'status'               => 'OPEN',
-                'detected_at'          => now(),
-            ]
-        );
+        if (SystemAnomaly::where('sa_booking_id', $booking->b_id)
+            ->where('type', $type)
+            ->where('message', $message)
+            ->exists()) {
+            return;
+        }
+
+        SystemAnomaly::create([
+            'sa_booking_id'        => $booking->b_id,
+            'sa_caused_by_user_id' => $booking->b_user_id,
+            'type'                 => $type,
+            'message'              => $message,
+            'status'               => 'OPEN',
+            'anomaly_code'          => app(PublicCodeGenerator::class)->next('ERR', $booking->concert),
+            'detected_at'          => now(),
+        ]);
     }
 
     /**

@@ -25,7 +25,7 @@
             </div>
         </div>
         <div class="mt-2 text-sm opacity-70">
-            Booking Code: <span class="font-mono font-semibold">{{ $payment->order_ref }}</span>
+            Order Code: <span class="font-mono font-semibold">{{ $payment->merchantOrderCode() ?: '—' }}</span>
         </div>
     </div>
 

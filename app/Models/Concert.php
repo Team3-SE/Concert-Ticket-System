@@ -81,8 +81,8 @@ class Concert extends Model
     // ==========================================
 
 
-    /* รูปแบบ concert_code ที่แปลงเป็น Public Code ได้: ตัวอักษร 1 ตัว + ตัวเลข 1-6 หลัก (เช่น C0024, C000024) */
-    public const CODE_INPUT_PATTERN = '/^[A-Za-z](?!0+$)[0-9]{1,6}$/';
+    /* Concert public code: ตัวอักษร 1 ตัว + ตัวเลข 6 หลัก */
+    public const CODE_INPUT_PATTERN = '/^[A-Za-z](?!0{6}$)[0-9]{6}$/';
 
     /**
      * publicCode()

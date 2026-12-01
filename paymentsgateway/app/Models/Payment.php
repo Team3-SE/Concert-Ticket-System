@@ -60,4 +60,16 @@ class Payment extends Model
         return (string) ($id !== null && $id !== '' ? $id : ($this->order_ref ?? ''));
     }
 
+    public function merchantOrderCode(): string
+    {
+        $orderCode = $this->metadata['order_code'] ?? null;
+        if (is_string($orderCode) && $orderCode !== '') {
+            return $orderCode;
+        }
+
+        $orderRef = (string) ($this->order_ref ?? '');
+
+        return str_starts_with($orderRef, 'ORD-') ? $orderRef : '';
+    }
+
 }
