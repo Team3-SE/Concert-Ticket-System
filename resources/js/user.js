@@ -14,4 +14,6 @@ import './shared/password-toggle.js'; // ปุ่มรูปตาแสดง
 import './shared/pagination.js';    // ปุ่ม "…" ในตัวแบ่งหน้า
 import './shared/dropdown.js';      // เมนู dropdown (ตัวกรองสถานะหน้าคอนเสิร์ตทั้งหมด)
 import './user/concert-search.js';  // ช่องค้นหาที่มีรายการแนะนำ (หน้า Home / คอนเสิร์ตทั้งหมด)
+import './user/realtime.js';        // เชื่อม Laravel Echo กับ Laravel Reverb
+import './user/zone-availability.js'; // อัปเดตจำนวนบัตรและสถานะที่นั่งจาก Reverb / polling
 import './user/my-ticket.js';       // popup แสดง e-ticket ในหน้าตั๋วของฉัน

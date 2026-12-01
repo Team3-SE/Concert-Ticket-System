@@ -524,12 +524,34 @@
          * เริ่มต้นระบบดักฟัง Event Real-time จาก WebSocket (Laravel Echo)
          */
         init() {
-          if (typeof window.Echo !== 'undefined' && concertId) {
-            window.Echo.channel(`concert.${concertId}`)
-              .listen('.SeatStatusUpdated', (e) => {
-                if (e.occupiedSeats) this.occupiedSeats = e.occupiedSeats;
-                if (e.pendingSeats) this.pendingSeats = e.pendingSeats;
-              });
+          this.availabilityListener = (event) => this.applyRealtimeAvailability(event.detail);
+          window.addEventListener('concert:availability-updated', this.availabilityListener);
+        },
+
+        /**
+         * applyRealtimeAvailability(detail)
+         * ปรับผังและจำนวนที่นั่งจาก snapshot หรือ delta ที่ server ส่งมา
+         * @param {Object} detail
+         */
+        applyRealtimeAvailability(detail) {
+          const zone = this.zones.find(item => Number(item.zone_id) === Number(detail.zone_id));
+          if (!zone) return;
+
+          Object.assign(zone, detail.zone);
+          if (this.selectedZone && Number(this.selectedZone.zone_id) === Number(zone.zone_id)) {
+            this.selectedZone = zone;
+          }
+
+          this.occupiedSeats = this.zones.flatMap(item => item.occupied || []);
+          this.pendingSeats = this.zones.flatMap(item => item.pending || []);
+          this.selectedSeats = this.selectedSeats.filter(seat =>
+            !this.isOccupied(seat) && !this.isPending(seat)
+          );
+        },
+
+        destroy() {
+          if (this.availabilityListener) {
+            window.removeEventListener('concert:availability-updated', this.availabilityListener);
           }
         },
 
@@ -625,27 +647,6 @@
             }
           }
 
-          // ยิง Broadcast บอก Backend ว่าเรากำลังทำรายการที่นั่งนี้
-          this.broadcastSeatSelection();
-        },
-
-        /**
-         * broadcastSeatSelection()
-         * ส่งข้อมูลที่นั่งที่กำลังเลือกไปยัง Backend แบบ Real-time
-         */
-        broadcastSeatSelection() {
-          if (!concertId) return;
-          fetch(`/api/concerts/${concertId}/hold-seats`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
-            },
-            body: JSON.stringify({
-              seats: this.selectedSeats,
-              zone: this.selectedZone?.name
-            })
-          }).catch(() => {});
         },
 
         /**

@@ -7,7 +7,7 @@
  * role ของแต่ละ route ตรวจด้วย middleware role (app/Http/Middleware/EnsureRole.php)
  *   - role:GUEST,USER = ลูกค้าและคนที่ยังไม่ login เท่านั้น (Organizer/Admin/Staff ถูกพากลับหน้าแรกของ role ตัวเอง)
  *   - role:GUEST = เฉพาะคนที่ยังไม่ login (หน้าต่างลืมรหัสผ่าน)
- * Updated : 15/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 use Illuminate\Support\Facades\Route;
@@ -38,6 +38,9 @@ Route::middleware('role:GUEST,USER')->group(function () {
 
     // Route Booking
     Route::get('/booking', [\App\Http\Controllers\User\BookingController::class, 'index']);
+    Route::get('/concerts/{concertId}/availability', [\App\Http\Controllers\User\BookingController::class, 'availability'])
+        ->whereNumber('concertId')
+        ->name('concerts.availability');
 
     // Route Payment
     Route::get('/payment', [\App\Http\Controllers\User\PaymentController::class, 'index']);

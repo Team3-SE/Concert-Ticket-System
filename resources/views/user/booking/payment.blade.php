@@ -105,6 +105,8 @@
         <div class="summary-timer-bar">
           ระยะเวลาที่เหลือในการชำระเงิน <span x-text="formattedTime">10:00</span> นาที
         </div>
+        <p x-show="bookingId && paymentId && realtimeStatus" x-text="realtimeStatus"
+           role="status" aria-live="polite" class="px-5 pb-3 text-xs text-blue-100"></p>
       </div>
 
     </div>
@@ -284,6 +286,18 @@
         gatewayEnabled: checkout?.gatewayEnabled ?? false,   // เชื่อม PayMock อยู่หรือไม่
         gateway: null,             // ข้อมูลจาก gateway หลังสร้างรายการ { qrcode_url, checkout_url, bank_simulator_url }
         pollTimer: null,
+        pollFailures: 0,
+        pollInFlight: false,
+        lastStatusSequence: Number(checkout?.statusSequence) || 0,
+        statusResyncTimer: null,
+        realtimeConnected: false,
+        realtimeStatus: '',
+        bookingStatus: checkout?.bookingStatus ?? 'PENDING_PAYMENT',
+        serverOffset: checkout?.serverTime && Number.isFinite(Date.parse(checkout.serverTime))
+          ? (Date.parse(checkout.serverTime) - Date.now()) : 0,
+        bookingChannel: null,
+        connectionStateHandler: null,
+        visibilityHandler: null,
         currentDate: '',
 
         init() {
@@ -306,7 +320,8 @@
           this.currentDate = `${day}/${month}/${year} ${hours}:${minutes}`;
 
           // เริ่มนับเวลาถอยหลัง (การจองจริงนับจาก expiry_time ของ booking)
-          this.expiresAt = Date.now() + this.timeLeft * 1000;
+          this.expiresAt = this.serverNow() + this.timeLeft * 1000;
+          this.setupRealtime();
           this.startCountdown();
         },
 
@@ -320,12 +335,136 @@
         startCountdown() {
           clearInterval(this.countdownTimer);
           this.countdownTimer = setInterval(() => {
-            this.timeLeft = Math.max(0, Math.ceil((this.expiresAt - Date.now()) / 1000));
+            this.timeLeft = Math.max(0, Math.ceil((this.expiresAt - this.serverNow()) / 1000));
             if (this.timeLeft <= 0) {
               clearInterval(this.countdownTimer);
               this.handleTimeout();
             }
           }, 1000);
+        },
+
+        serverNow() {
+          return Date.now() + this.serverOffset;
+        },
+
+        updateServerClock(serverTime) {
+          const parsed = Date.parse(serverTime || '');
+          if (Number.isFinite(parsed)) this.serverOffset = parsed - Date.now();
+        },
+
+        setupRealtime() {
+          if (!this.bookingId) return;
+
+          this.realtimeStatus = 'กำลังเชื่อมต่อสถานะการจอง...';
+          if (window.Echo) {
+            this.bookingChannel = window.Echo.private(`booking.${this.bookingId}`)
+              .listen('.BookingStatusChanged', (payload) => this.handleBookingStatus(payload, true))
+              .listen('.TicketIssued', (payload) => this.recordStatusSequence(payload, true));
+
+            const connection = window.Echo.connector?.pusher?.connection;
+            if (connection) {
+              this.realtimeConnected = connection.state === 'connected';
+              this.realtimeStatus = this.realtimeConnected
+                ? 'เชื่อมต่อ Reverb แล้ว'
+                : 'Reverb ยังไม่เชื่อมต่อ กำลังเตรียม polling สำรอง';
+              this.connectionStateHandler = ({ current }) => {
+                this.realtimeConnected = current === 'connected';
+                this.pollFailures = 0;
+                this.realtimeStatus = this.realtimeConnected
+                  ? 'เชื่อมต่อ Reverb แล้ว'
+                  : 'Reverb หลุด กำลังใช้ polling สำรอง';
+
+                if (this.paymentId) {
+                  this.startPolling();
+                }
+              };
+              connection.bind('state_change', this.connectionStateHandler);
+            } else {
+              this.realtimeStatus = 'Reverb ยังไม่พร้อม กำลังใช้ polling สำรอง';
+            }
+          } else {
+            this.realtimeStatus = 'Reverb ยังไม่พร้อม กำลังใช้ polling สำรอง';
+          }
+
+          this.visibilityHandler = () => {
+            if (document.hidden) {
+              this.stopPolling();
+              return;
+            }
+            if (this.paymentId) {
+              this.fetchPaymentStatus()
+                .then(() => this.schedulePolling())
+                .catch((error) => {
+                  console.error('Payment status refresh after tab became visible failed.', error);
+                  this.schedulePolling(3000);
+                });
+            }
+          };
+          document.addEventListener('visibilitychange', this.visibilityHandler);
+        },
+
+        recordStatusSequence(payload, fromEvent = false) {
+          this.updateServerClock(payload.server_time);
+          const sequence = Number(payload.sequence);
+          if (!Number.isInteger(sequence) || sequence < 1) return true;
+          if (this.lastStatusSequence > 0 && sequence <= this.lastStatusSequence) return false;
+
+          if (fromEvent && this.lastStatusSequence > 0 && sequence > this.lastStatusSequence + 1) {
+            clearTimeout(this.statusResyncTimer);
+            this.statusResyncTimer = setTimeout(() => {
+              this.fetchPaymentStatus().catch((error) => {
+                console.error('Payment status resync failed after an event gap.', error);
+              });
+            }, 500);
+          }
+
+          this.lastStatusSequence = sequence;
+          return true;
+        },
+
+        handleBookingStatus(payload, fromEvent = false) {
+          if (!this.recordStatusSequence(payload, fromEvent)) return;
+          this.bookingStatus = payload.status || this.bookingStatus;
+
+          if (Number.isFinite(Number(payload.seconds_left))) {
+            this.timeLeft = Math.max(0, Number(payload.seconds_left));
+            this.expiresAt = this.serverNow() + this.timeLeft * 1000;
+          }
+
+          if (payload.status === 'CONFIRMED') {
+            this.stopPolling();
+            clearInterval(this.countdownTimer);
+            this.paidTotal = this.calculateTotal();
+            this.showQrModal = false;
+            this.showConfirmModal = false;
+            this.showFailModal = false;
+            this.showSuccessModal = true;
+            return;
+          }
+
+          if (payload.status === 'EXPIRED' || payload.status === 'CANCELLED') {
+            this.stopPolling();
+            this.returnToSeatSelection();
+            return;
+          }
+
+          if (['FAILED', 'EXPIRED'].includes(payload.payment_status)) {
+            this.stopPolling();
+            this.showFail('error', 'การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+          }
+        },
+
+        async fetchPaymentStatus() {
+          if (!this.bookingId) return null;
+          const response = await fetch(`/bookings/${this.bookingId}/status`, {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          if (!response.ok) throw new Error(`Payment status request failed (${response.status}).`);
+
+          const data = await response.json();
+          this.handleBookingStatus(data);
+          return data;
         },
 
         /**
@@ -338,15 +477,9 @@
             return;
           }
           try {
-            const res = await fetch(`/bookings/${this.bookingId}/status`, { headers: { 'Accept': 'application/json' } });
-            const data = await res.json().catch(() => ({}));
+            const data = await this.fetchPaymentStatus();
 
             if (data.status === 'CONFIRMED') {
-              // จ่ายสำเร็จก่อนหมดเวลา (ผลมาถึงหลังตัวนับ 0) แจ้งว่าสำเร็จ
-              this.paidTotal = this.calculateTotal();
-              this.showQrModal = false;
-              this.showConfirmModal = false;
-              this.showSuccessModal = true;
               return;
             }
             if (data.status === 'EXPIRED') {
@@ -354,13 +487,14 @@
               return;
             }
             if (data.status === 'PENDING_PAYMENT' && data.seconds_left > 2) {
-              // นาฬิกาเครื่องเพี้ยน: server ยังมีเวลาเหลือ นับต่อ
-              this.expiresAt = Date.now() + data.seconds_left * 1000;
+              this.expiresAt = this.serverNow() + data.seconds_left * 1000;
               this.startCountdown();
               return;
             }
-          } catch (e) {
-            // ตรวจกับ server ไม่ได้ ถือว่าหมดเวลา
+          } catch (error) {
+            console.error('Unable to verify booking after countdown reached zero.', error);
+            this.showFail('error', 'ตรวจสอบสถานะการชำระเงินไม่ได้ กรุณารอสักครู่แล้วลองใหม่');
+            return;
           }
           this.showFail('timeout');
         },
@@ -371,6 +505,7 @@
          */
         showFail(reason, message = '') {
           clearInterval(this.countdownTimer);
+          this.stopPolling();
           this.failReason = reason;
           this.failMessage = message;
           this.showQrModal = false;
@@ -445,42 +580,54 @@
 
         /**
          * startPolling()
-         * ระหว่างเปิด QR ถามสถานะการจองกับ server ทุก 3 วินาที (server ถาม PayMock ให้ถ้า webhook ยังไม่มา)
-         * CONFIRMED = ชำระสำเร็จ, payment_status FAILED = ชำระไม่สำเร็จ
+         * เริ่มตรวจสถานะจากฐานข้อมูล โดยใช้รอบปกติ 10 วินาทีและ fallback 3 วินาทีเมื่อ Reverb หลุด
          */
         startPolling() {
           this.stopPolling();
-          if (!this.bookingId || !this.gateway) return;
+          if (!this.bookingId || !this.paymentId || !this.showQrModal || document.hidden) return;
 
-          this.pollTimer = setInterval(async () => {
-            try {
-              const res = await fetch(`/bookings/${this.bookingId}/status`, { headers: { 'Accept': 'application/json' } });
-              const data = await res.json().catch(() => ({}));
+          this.pollFailures = 0;
+          this.realtimeStatus = this.realtimeConnected
+            ? 'รับสถานะผ่าน Reverb และตรวจสอบสำรองทุก 10 วินาที'
+            : 'Reverb หลุด กำลังตรวจสอบสำรองทุก 3 วินาที';
+          this.pollPaymentStatus();
+        },
 
-              if (data.status === 'CONFIRMED') {
-                this.stopPolling();
-                clearInterval(this.countdownTimer);
-                this.paidTotal = this.calculateTotal();
-                this.showQrModal = false;
-                this.showSuccessModal = true;
-              } else if (data.status === 'EXPIRED') {
-                this.stopPolling();
-                this.returnToSeatSelection();
-              } else if (data.payment_status === 'FAILED') {
-                this.stopPolling();
-                this.showFail('error', 'การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-              } else if (data.status && data.status !== 'PENDING_PAYMENT') {
-                this.stopPolling();
-                this.showFail('timeout');
-              }
-            } catch (e) {
-              // ติดต่อ server ไม่ได้ชั่วคราว ลองรอบถัดไป
+        schedulePolling(delay = this.realtimeConnected ? 10000 : 3000) {
+          clearTimeout(this.pollTimer);
+          if (!this.bookingId || !this.paymentId || !this.showQrModal || document.hidden) return;
+
+          this.pollTimer = setTimeout(() => this.pollPaymentStatus(), delay);
+        },
+
+        async pollPaymentStatus() {
+          if (this.pollInFlight || !this.showQrModal) return;
+          this.pollInFlight = true;
+          let nextDelay = this.realtimeConnected ? 10000 : 3000;
+
+          try {
+            await this.fetchPaymentStatus();
+            this.pollFailures = 0;
+          } catch (error) {
+            this.pollFailures += 1;
+            console.error('Payment status polling failed.', error);
+
+            if (this.pollFailures >= 5) {
+              this.realtimeStatus = 'ตรวจสอบสถานะไม่ได้ชั่วคราว ระบบยังรอ webhook อยู่ กรุณาอย่าชำระซ้ำ';
+              return;
             }
-          }, 3000);
+
+            this.realtimeStatus = 'ตรวจสอบสถานะไม่สำเร็จ กำลังลองใหม่...';
+            const backoff = Math.min(30000, 1000 * (2 ** (this.pollFailures - 1)));
+            nextDelay = Math.round(backoff * (0.8 + (Math.random() * 0.4)));
+          } finally {
+            this.pollInFlight = false;
+            if (this.showQrModal && this.pollFailures < 5) this.schedulePolling(nextDelay);
+          }
         },
 
         stopPolling() {
-          clearInterval(this.pollTimer);
+          clearTimeout(this.pollTimer);
           this.pollTimer = null;
         },
 
@@ -543,6 +690,10 @@
             this.paymentId = data.payment_id;
             this.orderCode = data.order_code;
             this.gateway = data.gateway ?? null;
+            if (this.bookingStatus === 'CONFIRMED') {
+              this.handleBookingStatus({ status: 'CONFIRMED' });
+              return;
+            }
 
             // บัตรเครดิต: ไปหน้ากรอกบัตรของ gateway (กรอกเสร็จ gateway พากลับหน้าตั๋วของฉัน)
             if (this.gateway?.checkout_url) {
@@ -585,6 +736,19 @@
           this.stopPolling();
           this.showQrModal = false;
           this.showSuccessModal = true;
+        },
+
+        destroy() {
+          this.stopPolling();
+          clearInterval(this.countdownTimer);
+          clearTimeout(this.statusResyncTimer);
+          if (this.visibilityHandler) {
+            document.removeEventListener('visibilitychange', this.visibilityHandler);
+          }
+          if (this.connectionStateHandler) {
+            window.Echo?.connector?.pusher?.connection?.unbind('state_change', this.connectionStateHandler);
+          }
+          if (this.bookingId) window.Echo?.leave(`booking.${this.bookingId}`);
         }
       }
     }

@@ -5,7 +5,7 @@
  * จัดการการจองบัตรของลูกค้า: หน้าเลือกที่นั่ง ตรวจความปลอดภัย สร้างการจอง และประวัติการจอง
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 11/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\User;
@@ -21,6 +21,7 @@ use App\Models\Zone;
 use App\Models\ZoneInventory;
 use App\Services\PublicCodeGenerator;
 use App\Services\SeatLockService;
+use App\Services\ZoneAvailabilityService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,10 @@ use Throwable;
 
 class BookingController extends Controller
 {
-    public function __construct(private readonly SeatLockService $seatLockService) {}
+    public function __construct(
+        private readonly SeatLockService $seatLockService,
+        private readonly ZoneAvailabilityService $zoneAvailabilityService,
+    ) {}
 
     /**
      * index(request)
@@ -65,62 +69,11 @@ class BookingController extends Controller
             return redirect('/concert-detail?concert_id=' . $concert->c_id);
         }
 
-        // ที่นั่งที่ผู้ใช้คนนี้ล็อกไว้เองและยังไม่ชำระ: ไม่นับเป็น "คนอื่นกำลังชำระเงิน" (สีส้ม) แต่ยังเลือกซ้ำไม่ได้
-        $ownLockedSeatIds = $request->user()
-            ? BookingSeat::whereHas('booking', function ($q) use ($request, $concert) {
-                $q->where('b_user_id', $request->user()->u_id)
-                    ->whereIn('b_zone_id', $concert->zones->pluck('z_id'))
-                    ->where('status', Booking::STATUS_PENDING_PAYMENT);
-            })->pluck('bs_seat_id')->map(fn ($id) => (int) $id)->all()
-            : [];
+        $zones = collect($this->zoneAvailabilityService->snapshot($concert)['zones']);
+        $occupiedSeats = $zones->flatMap(fn (array $zone) => $zone['occupied'])->unique()->values()->all();
+        $pendingSeats = $zones->flatMap(fn (array $zone) => $zone['pending'])->unique()->values()->all();
 
-        $occupiedSeats = [];
-        $zones = $concert->zones->map(function ($zone) use (&$occupiedSeats, $ownLockedSeatIds) {
-            $isStanding = $zone->isStanding();
-            $availableCount = ! $isStanding
-                ? $zone->getAvailableSeats()->count()
-                : $zone->getAvailableCapacity();
-
-            // ผังที่นั่งจริงของโซน: แถว, เลขที่นั่ง และที่นั่งที่ถูกจองแล้ว (แยกตามโซน)
-            $rows = [];
-            $cols = [];
-            $occupied = [];
-            $pending = [];   // ที่นั่งที่คนอื่นล็อกไว้ระหว่างชำระเงิน (LOCKED) แสดงเป็นสีส้ม
-            $capacity = (int) $zone->capacity;   // โซนยืน: ความจุตามที่ตั้งไว้ในโซน (โซนนั่งนับจากจำนวนที่นั่งด้านล่าง)
-            if (! $isStanding) {
-                $seats = $zone->seats()->get(['s_id', 'row', 'number', 'seat_booking_status', 'seat_status']);
-                $rows = $seats->pluck('row')->unique()->sort()->values()->all();
-                $cols = $seats->pluck('number')->unique()->sort()->values()->all();
-                $capacity = $seats->count();   // โซนนั่ง: ความจุ = จำนวนที่นั่งทั้งหมด
-                foreach ($seats as $seat) {
-                    $label = $seat->label();
-                    if ($seat->seat_booking_status === Seat::STATUS_LOCKED && ! in_array((int) $seat->s_id, $ownLockedSeatIds, true)) {
-                        $pending[] = $label;
-                    } elseif (in_array($seat->seat_booking_status, [Seat::STATUS_LOCKED, Seat::STATUS_RESERVED, Seat::STATUS_SOLD], true)
-                        || $seat->seat_status !== Seat::SEAT_ACTIVE) {
-                        // ที่นั่งที่ถูกจอง/ขายแล้ว หรือที่นั่งที่ปิดใช้งาน (disabled / blocked) เลือกไม่ได้
-                        $occupied[] = $label;
-                        $occupiedSeats[] = $label;
-                    }
-                }
-            }
-
-            return [
-                'zone_id' => $zone->z_id,   // ชื่อ key เดิมที่ JS หน้า booking ใช้ส่งกลับมาตอนจอง
-                'name' => $zone->name,
-                'zone_type' => $zone->zone_type,
-                'price'     => (int) $zone->price,
-                'seats'     => $availableCount,
-                'capacity'  => $capacity,      // ใช้คิดสีป้ายที่นั่งว่าง (<= 30% = เหลือง)
-                'color'     => $zone->color,
-                'rows'      => $rows,
-                'cols'      => $cols,
-                'occupied'  => $occupied,
-                'pending'   => $pending,
-            ];
-        });
-
-        return view('user.booking.booking', compact('concert', 'zones', 'occupiedSeats'));
+        return view('user.booking.booking', compact('concert', 'zones', 'occupiedSeats', 'pendingSeats'));
     }
 
     /**
@@ -144,18 +97,26 @@ class BookingController extends Controller
         }
 
         $zones = $concert
-            ? $concert->zones->map(function ($zone) {
-                return [
-                    'name'     => $zone->name,
-                    'price'    => (int) $zone->price,
-                    'color'    => $zone->color,
-                    'seats'    => $zone->getAvailableCapacity(),
-                    'capacity' => $zone->isStanding() ? (int) $zone->capacity : $zone->seats()->count(),
-                ];
-            })
+            ? collect($this->zoneAvailabilityService->snapshot($concert)['zones'])
             : collect();
 
         return view('user.booking.concert-detail', compact('concert', 'zones'));
+    }
+
+    /**
+     * availability(request, concertId)
+     * คืน snapshot ปัจจุบันของโซนเพื่อใช้เริ่มต้นหน้าและ polling fallback
+     *
+     * @param Request $request คำขอ HTTP
+     * @param int $concertId รหัสคอนเสิร์ต
+     * @return JsonResponse snapshot จากฐานข้อมูล
+     */
+    public function availability(int $concertId): JsonResponse
+    {
+        Booking::releaseExpired($concertId);
+        $concert = Concert::with('zones')->findOrFail($concertId);
+
+        return response()->json($this->zoneAvailabilityService->snapshot($concert));
     }
 
     /**
@@ -287,6 +248,7 @@ class BookingController extends Controller
 
                 // ── โซนยืน: กันจำนวนบัตรไว้จนกว่าจะชำระเงินหรือหมดเวลา ──
                 $inventory?->hold($quantity);
+                $this->zoneAvailabilityService->afterBookingTransition((int) $booking->b_id);
 
                 return $booking;
             });

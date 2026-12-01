@@ -7,12 +7,13 @@
  * โซนที่นั่งเก็บที่นั่งใน booking_seat, โซนยืนเก็บจำนวนใน standing_quantity และนับใน zone_inventory
  * Author :
  * Created :
- * Updated : 11/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Models;
 
 use App\Services\SeatLockService;
+use App\Services\ZoneAvailabilityService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -197,6 +198,7 @@ class Booking extends Model
                 ->where('status', '!=', PaymentIntent::STATUS_SUCCEEDED)
                 ->update(['status' => PaymentIntent::STATUS_CANCELLED]);
             $current->update(['status' => $finalStatus]);
+            app(ZoneAvailabilityService::class)->afterBookingTransition((int) $current->b_id);
         });
 
         $this->releaseRedisSeatLocks();

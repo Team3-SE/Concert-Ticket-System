@@ -5,7 +5,7 @@
  * จัดการการชำระเงิน: หน้าชำระเงิน ตรวจ rate limit สร้าง/ยืนยันการชำระเงิน และสร้างคำสั่งซื้อ
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 11/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\User;
@@ -19,6 +19,7 @@ use App\Models\PaymentAttempt;
 use App\Models\PaymentIntent;
 use App\Services\PublicCodeGenerator;
 use App\Services\PaymockService;
+use App\Services\ZoneAvailabilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -79,6 +80,8 @@ class PaymentController extends Controller
             // schema 3.4.2: 1 การจอง = 1 โซน ชื่อโซนและราคาต่อใบเก็บไว้ที่ booking
             $checkout = [
                 'bookingId'     => $booking->b_id,
+                'bookingStatus' => $booking->status,
+                'statusSequence' => app(ZoneAvailabilityService::class)->currentBookingSequence((int) $booking->b_id),
                 'zoneName'      => (string) $booking->zone_name_snapshot,
                 // โซนยืนไม่มีเลขที่นั่ง แสดงเป็น "บัตรยืน"
                 'seatNo'        => $seats->isNotEmpty() ? $seats->pluck('seat_label_snapshot')->filter()->join(', ') : 'บัตรยืน',
@@ -88,6 +91,7 @@ class PaymentController extends Controller
                 'serviceFee'    => self::SERVICE_FEE,
                 'protectionRate' => self::PROTECTION_RATE,
                 'secondsLeft'   => max(0, (int) now()->diffInSeconds($booking->expiry_time, false)),
+                'serverTime'    => now()->toIso8601String(),
                 'orderCode'     => $pendingIntent?->order_code,
                 'paymentId'     => $pendingAttempt?->pa_id,
                 'gatewayEnabled' => app(PaymockService::class)->enabled(),   // true = ชำระผ่าน PayMock (รองรับบัตรเครดิต)
@@ -434,6 +438,11 @@ class PaymentController extends Controller
             ]);
 
             (new TicketController())->generateTickets($order->uo_id);
+            app(ZoneAvailabilityService::class)->afterBookingTransition(
+                (int) $booking->b_id,
+                PaymentAttempt::STATUS_COMPLETED,
+                (int) $order->quantity,
+            );
 
             return $order;
         });
@@ -473,6 +482,8 @@ class PaymentController extends Controller
             'status'         => $booking->status,
             'payment_status' => $attempt?->status,
             'seconds_left'   => $booking->expiry_time ? max(0, (int) now()->diffInSeconds($booking->expiry_time, false)) : 0,
+            'server_time'    => now()->toIso8601String(),
+            'sequence'       => app(ZoneAvailabilityService::class)->currentBookingSequence((int) $booking->b_id),
         ]);
     }
 

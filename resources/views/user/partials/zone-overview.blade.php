@@ -10,8 +10,14 @@
 @php
   $selectable = $selectable ?? false;
 @endphp
-<div class="space-y-4">
+<div class="space-y-4"
+     @if($concert) data-availability-root data-availability-url="{{ url('/concerts/' . $concert->c_id . '/availability') }}" @endif>
   <h3 class="section-label">โซนทั้งหมด</h3>
+  @if($concert)
+    <p data-realtime-status role="status" aria-live="polite" class="text-xs text-gray-500">
+      กำลังเชื่อมต่อข้อมูลที่นั่ง...
+    </p>
+  @endif
 
   <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
 
@@ -48,7 +54,8 @@
                   ? 'bg-[#E6483C]'
                   : (($capacity > 0 && $seatsLeft / $capacity <= 0.3) ? 'bg-[#E79B1F]' : 'bg-[#1FA855]');
             @endphp
-            <tr class="border-b border-dashed border-[#DFE6F2] {{ $selectable ? 'hover:bg-blue-50/50 cursor-pointer transition-colors' : '' }}"
+            <tr data-availability-row data-zone-id="{{ $zone['zone_id'] }}" data-capacity="{{ $capacity }}"
+                class="border-b border-dashed border-[#DFE6F2] {{ $selectable ? 'hover:bg-blue-50/50 cursor-pointer transition-colors' : '' }}"
                 @if($selectable) @click="selectZoneByName(@js($zone['name']))" @endif>
               {{-- Figma: จุดสี + ชื่อโซน ชิดซ้ายที่ระยะ 37% ของคอลัมน์ (120 / 319px) จุดสีจึงเรียงตรงกันทุกแถว --}}
               <td class="py-[17px] text-left">
@@ -59,7 +66,8 @@
               </td>
               <td class="py-[17px] font-medium text-[#152040]">{{ number_format((float) $zone['price']) }} บาท</td>
               <td class="py-[15px]">
-                <span class="px-3 py-1 text-[16px] text-white font-bold rounded-xl inline-block text-center {{ $badgeClass }}">
+                <span data-available-count
+                      class="px-3 py-1 text-[16px] text-white font-bold rounded-xl inline-block text-center {{ $badgeClass }}">
                   {{ $seatsLeft === 0 ? 'Sold out' : number_format($seatsLeft) }}
                 </span>
               </td>

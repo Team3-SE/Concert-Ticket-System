@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * app.php
+ * ลงทะเบียน route, middleware และ exception handling ของแอปพลิเคชัน
+ * Author : 67160292 ธีรเมธ พลสาย
+ * Created : 04/09/2569
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
+ */
+
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
+        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {

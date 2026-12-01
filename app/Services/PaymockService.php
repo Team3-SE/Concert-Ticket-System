@@ -6,7 +6,7 @@
  * และนำผลการชำระเงินมาปรับสถานะ payment/booking (ใช้ร่วมกันทั้ง webhook, scheduler และการ poll จากหน้าชำระเงิน)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
- * Updated : 20/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Services;
@@ -16,6 +16,7 @@ use App\Models\Booking;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentIntent;
 use App\Models\SystemAnomaly;
+use App\Services\ZoneAvailabilityService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -255,6 +256,12 @@ class PaymockService
                     'gateway_snapshot' => $snapshot,
                 ]);
                 $intent?->update(['status' => PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD]);
+                if ($booking) {
+                    app(ZoneAvailabilityService::class)->afterPaymentTransition(
+                        (int) $booking->b_id,
+                        (string) $locked->status,
+                    );
+                }
 
                 return strtolower($status);
             }
@@ -266,6 +273,12 @@ class PaymockService
                     "ยอดที่ gateway รับ ({$paidAmount}) ไม่ตรงกับยอดที่ระบบเรียกเก็บ ({$locked->amount}) attempt #{$locked->pa_id}");
                 $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'amount_mismatch', 'gateway_snapshot' => $snapshot]);
                 $intent?->update(['status' => PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD]);
+                if ($booking) {
+                    app(ZoneAvailabilityService::class)->afterPaymentTransition(
+                        (int) $booking->b_id,
+                        PaymentAttempt::STATUS_FAILED,
+                    );
+                }
 
                 return 'anomaly';
             }
@@ -275,6 +288,12 @@ class PaymockService
                     "ได้รับเงินจาก gateway หลังการจองหมดเวลา/ถูกยกเลิก (ที่นั่งถูกปล่อยแล้ว) attempt #{$locked->pa_id} ต้องคืนเงินหรือจัดการด้วยมือ");
                 $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'late_payment', 'gateway_snapshot' => $snapshot]);
                 $intent?->update(['status' => PaymentIntent::STATUS_CANCELLED]);
+                if ($booking) {
+                    app(ZoneAvailabilityService::class)->afterPaymentTransition(
+                        (int) $booking->b_id,
+                        PaymentAttempt::STATUS_FAILED,
+                    );
+                }
 
                 return 'anomaly';
             }
