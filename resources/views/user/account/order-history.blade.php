@@ -3,7 +3,7 @@
  * หน้าประวัติการสั่งซื้อของผู้ใช้
  * @Author
  * @Create Date
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.user-account')
 
@@ -16,12 +16,12 @@
   <div class="table-card">
 
     @if($orders->isEmpty())
-      {{-- Empty state --}}
-      <div class="empty-state">
-        <div class="icon">🎫</div>
-        <p>คุณยังไม่มีประวัติการสั่งซื้อ<br>ลองดูคอนเสิร์ตที่น่าสนใจแล้วจองตั๋วได้เลย!</p>
-        <a href="{{ url('/') }}">ดูคอนเสิร์ตทั้งหมด</a>
-      </div>
+      @include('user.account.partials.empty-state', [
+        'variant' => 'order',
+        'title' => 'คำสั่งซื้อแรกของคุณจะอยู่ตรงนี้',
+        'text' => 'ทุกการจองที่ชำระเงินแล้วจะเรียงเป็นรายการ พร้อมโซน ที่นั่ง และยอดรวม',
+        'cta' => 'ดูคอนเสิร์ตทั้งหมด',
+      ])
 
     @else
       <table class="orders">

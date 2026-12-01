@@ -3,7 +3,7 @@
  * แสดงตั๋วคอนเสิร์ตของผู้ใช้ที่เข้าสู่ระบบ
  * @Author 67160279 กนกพล แซ่ตั๊น
  * @Create Date 19-10-2026
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 
 @extends('layouts.user-account')
@@ -14,11 +14,12 @@
   <h1 class="heading-text">ตั๋วของฉัน</h1>
 
   @if($tickets->isEmpty())
-    <div class="ticket-empty-state">
-      <div class="icon" aria-hidden="true">🎫</div>
-      <p>คุณยังไม่มีตั๋วคอนเสิร์ต</p>
-      <a href="{{ url('/') }}">เลือกชมคอนเสิร์ต</a>
-    </div>
+    @include('user.account.partials.empty-state', [
+      'variant' => 'ticket',
+      'title' => 'ตั๋วใบแรกของคุณจะอยู่ตรงนี้',
+      'text' => 'จองและชำระเงินแล้ว ตั๋วจะขึ้นเป็นการ์ดแบบด้านบน',
+      'cta' => 'ดูคอนเสิร์ตที่เปิดขายอยู่',
+    ])
   @else
     <div class="my-ticket-grid">
       @foreach($tickets as $ticket)
@@ -50,9 +51,12 @@
       @endforeach
     </div>
 
-    <div class="table-footer my-ticket-footer">
-      @include('partials.pagination', ['paginator' => $tickets, 'unit' => 'ตั๋ว'])
-    </div>
+    {{-- แสดงตัวแบ่งหน้าเมื่อตั๋วเกิน 1 หน้า (เกิน 10 ใบ) เท่านั้น --}}
+    @if($tickets->hasPages())
+      <div class="table-footer my-ticket-footer">
+        @include('partials.pagination', ['paginator' => $tickets, 'unit' => 'ตั๋ว'])
+      </div>
+    @endif
 
     <div class="ticket-modal-overlay" data-ticket-modal hidden>
       <section class="ticket-modal" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-title">
