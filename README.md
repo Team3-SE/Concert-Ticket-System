@@ -88,6 +88,21 @@ http://localhost:8080
 
 ---
 
+### Real-time (ที่นั่งว่าง / สีส้ม "กำลังทำรายการ" / ตัวเลขหน้าผู้จัด)
+
+ใช้ Laravel Reverb (WebSocket) ผ่านพอร์ตเดียวกับเว็บ (nginx ส่ง `/app/` ไปที่ container `reverb`) ถ้าไม่เปิดใช้ หน้าเว็บจะดึงข้อมูลซ้ำทุก 5 วินาทีแทน ระบบจองและชำระเงินทำงานปกติทั้งสองแบบ
+
+เปิดใช้ (ทำครั้งเดียว):
+
+1. `docker exec concert_app composer require laravel/reverb` แล้ว commit `composer.json` และ `composer.lock`
+2. `docker-compose run --rm node npm install` แล้ว commit `package-lock.json` จากนั้น `docker-compose run --rm node npm run build`
+3. ใน `.env` ตั้ง `BROADCAST_CONNECTION=reverb` และค่า `REVERB_*` (ดู `.env.example`)
+4. `docker-compose up -d --build` (จะมี container `concert_reverb` เพิ่ม) แล้ว `docker exec concert_app php artisan config:clear`
+
+ที่นั่งที่ล็อกไว้ครบ 10 นาทีจะถูกปล่อยโดย scheduler ทุก 10 วินาที ต้องมี process `php artisan schedule:work` รันอยู่ (บนเซิร์ฟเวอร์คือ container `concert_scheduler`)
+
+---
+
 ### Port ที่ใช้งาน
 
 | Service | Port (host) |

@@ -6,6 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 10/11/2569
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งจำนวนบัตรคงเหลือแบบ Real-time เมื่อเปลี่ยน)
  */
 
 /*
@@ -14,6 +15,7 @@
 
 namespace App\Models;
 
+use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -79,6 +81,7 @@ class ZoneInventory extends Model
     {
         $this->held = (int) $this->held + $quantity;
         $this->save();
+        SeatRealtime::zoneChanged((int) $this->zi_zone_id);
     }
 
     /**
@@ -92,6 +95,7 @@ class ZoneInventory extends Model
     {
         $this->held = max(0, (int) $this->held - $quantity);
         $this->save();
+        SeatRealtime::zoneChanged((int) $this->zi_zone_id);
     }
 
     /**
@@ -106,6 +110,7 @@ class ZoneInventory extends Model
         $this->held = max(0, (int) $this->held - $quantity);
         $this->sold = (int) $this->sold + $quantity;
         $this->save();
+        SeatRealtime::zoneChanged((int) $this->zi_zone_id);
     }
 
     /**

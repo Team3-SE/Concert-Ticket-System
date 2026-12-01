@@ -3,7 +3,7 @@
  * หน้าเลือกโซนและที่นั่งของคอนเสิร์ต
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 13/10/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย (ผังที่นั่งอัปเดตแบบ Real-time)
 --}}
 @extends('layouts.user')
 
@@ -182,6 +182,7 @@
                 </div>
               </div>
 
+              <p x-show="seatNotice" x-cloak x-text="seatNotice" role="status" class="mt-6 text-center text-[15px] font-medium text-[#B45309] bg-[#FFF4E5] border border-[#F47B1F]/40 rounded-lg px-4 py-2"></p>
               {{-- Legend --}}
               <div class="flex justify-center gap-6 mt-8 text-[16px] text-gray-500">
                 <div class="flex items-center gap-2">
@@ -409,6 +410,7 @@
                 </div>
               </div>
 
+              <p x-show="seatNotice" x-cloak x-text="seatNotice" role="status" class="mt-6 text-center text-[15px] font-medium text-[#B45309] bg-[#FFF4E5] border border-[#F47B1F]/40 rounded-lg px-4 py-2"></p>
               {{-- Seat Legend --}}
               <div class="flex justify-center gap-6 pt-2 text-[16px] text-gray-500">
                 <div class="flex items-center gap-2">
@@ -487,7 +489,7 @@
     /**
      * bookingApp()
      * Alpine.js App Component สำหรับหน้าเลือกโซนและที่นั่งของคอนเสิร์ต
-     * รองรับการอัปเดตสถานะที่นั่งกำลังทำรายการแบบ Real-time
+     * รองรับการอัปเดตสถานะที่นั่งกำลังทำรายการแบบ Real-time (สีส้ม = มีผู้อื่นล็อกที่นั่งไว้ระหว่างชำระเงิน)
      * @Author 67160434 จิตฏิยากร โสภา
      * @Create Date 2026-10-13
      */
@@ -512,6 +514,8 @@
         selectedSeats: [],
         selectedZone: null,
         isSubmitting: false,
+        seatNotice: '',
+        seatNoticeTimer: null,
         standingQty: 1,
         rows: dbZones.length > 0 ? (dbZones[0].rows || ['A','B','C','D','E']) : ['A','B','C','D','E'],
         zones: dbZones,
@@ -521,15 +525,42 @@
 
         /**
          * init()
-         * เริ่มต้นระบบดักฟัง Event Real-time จาก WebSocket (Laravel Echo)
+         * ฟังข้อมูลสถานะที่นั่งล่าสุดที่ concert-realtime.js ดึงมา (event "concert:snapshot") แล้วอัปเดตผังที่นั่ง
          */
         init() {
-          if (typeof window.Echo !== 'undefined' && concertId) {
-            window.Echo.channel(`concert.${concertId}`)
-              .listen('.SeatStatusUpdated', (e) => {
-                if (e.occupiedSeats) this.occupiedSeats = e.occupiedSeats;
-                if (e.pendingSeats) this.pendingSeats = e.pendingSeats;
-              });
+          window.addEventListener('concert:snapshot', (event) => this.applySnapshot(event.detail));
+        },
+
+        /**
+         * applySnapshot()
+         * อัปเดตจำนวนที่ว่างและสถานะที่นั่งของทุกโซน ถ้าที่นั่งที่เลือกไว้ถูกคนอื่นจองไปก่อนจะเอาออกพร้อมแจ้งเตือน
+         * @param {Object} payload { zones: [{ zone_id, seats, capacity, occupied, pending }] }
+         */
+        applySnapshot(payload) {
+          if (!payload || !Array.isArray(payload.zones)) return;
+
+          payload.zones.forEach((fresh) => {
+            const zone = this.zones.find((z) => Number(z.zone_id) === Number(fresh.zone_id));
+            if (!zone) return;
+            zone.seats = fresh.seats;
+            zone.capacity = fresh.capacity;
+            zone.occupied = fresh.occupied;
+            zone.pending = fresh.pending;
+          });
+
+          if (!this.selectedZone) return;
+
+          if (this.isStanding()) {
+            this.standingQty = Math.min(this.standingQty, this.standingMax());
+            return;
+          }
+
+          const taken = this.selectedSeats.filter((seat) => this.isOccupied(seat) || this.isPending(seat));
+          if (taken.length) {
+            this.selectedSeats = this.selectedSeats.filter((seat) => !taken.includes(seat));
+            this.seatNotice = `ที่นั่ง ${taken.join(', ')} มีผู้อื่นจองไปแล้ว กรุณาเลือกที่นั่งใหม่`;
+            clearTimeout(this.seatNoticeTimer);
+            this.seatNoticeTimer = setTimeout(() => { this.seatNotice = ''; }, 6000);
           }
         },
 
@@ -624,28 +655,6 @@
               }
             }
           }
-
-          // ยิง Broadcast บอก Backend ว่าเรากำลังทำรายการที่นั่งนี้
-          this.broadcastSeatSelection();
-        },
-
-        /**
-         * broadcastSeatSelection()
-         * ส่งข้อมูลที่นั่งที่กำลังเลือกไปยัง Backend แบบ Real-time
-         */
-        broadcastSeatSelection() {
-          if (!concertId) return;
-          fetch(`/api/concerts/${concertId}/hold-seats`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
-            },
-            body: JSON.stringify({
-              seats: this.selectedSeats,
-              zone: this.selectedZone?.name
-            })
-          }).catch(() => {});
         },
 
         /**

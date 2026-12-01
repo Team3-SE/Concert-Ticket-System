@@ -3,7 +3,7 @@
  * ส่วน "โซนทั้งหมด": รูปผังที่นั่ง (กรอบ 1:1) + ตารางโซน ราคา และที่นั่งว่าง ใช้ร่วมกันในหน้า booking และ concert-detail
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 21/10/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย (อัปเดตที่นั่งว่างแบบ Real-time)
 --}}
 {{--
  * @include('user.partials.zone-overview', ['concert' => $concert, 'zones' => $zones, 'selectable' => true])
@@ -13,7 +13,8 @@
 @php
   $selectable = $selectable ?? false;
 @endphp
-<div class="space-y-4">
+<div class="space-y-4"
+     @if($concert?->c_id) data-realtime-concert="{{ $concert->c_id }}" data-seat-status-url="{{ route('concerts.seat-status', ['concertId' => $concert->c_id]) }}" @endif>
   <h3 class="section-label">โซนทั้งหมด</h3>
 
   <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
@@ -51,7 +52,8 @@
                   ? 'bg-[#E6483C]'
                   : (($capacity > 0 && $seatsLeft / $capacity <= 0.3) ? 'bg-[#E79B1F]' : 'bg-[#1FA855]');
             @endphp
-            <tr class="border-b border-dashed border-[#DFE6F2] {{ $selectable ? 'hover:bg-blue-50/50 cursor-pointer transition-colors' : '' }}"
+            <tr data-zone-id="{{ $zone['zone_id'] ?? '' }}" data-capacity="{{ $capacity }}"
+                class="border-b border-dashed border-[#DFE6F2] {{ $selectable ? 'hover:bg-blue-50/50 cursor-pointer transition-colors' : '' }}"
                 @if($selectable) @click="selectZoneByName(@js($zone['name']))" @endif>
               {{-- Figma: จุดสี + ชื่อโซน ชิดซ้ายที่ระยะ 37% ของคอลัมน์ (120 / 319px) จุดสีจึงเรียงตรงกันทุกแถว --}}
               <td class="py-[17px] text-left">
@@ -62,7 +64,7 @@
               </td>
               <td class="py-[17px] font-medium text-[#152040]">{{ number_format((float) $zone['price']) }} บาท</td>
               <td class="py-[15px]">
-                <span class="px-3 py-1 text-[16px] text-white font-bold rounded-xl inline-block text-center {{ $badgeClass }}">
+                <span data-zone-badge class="px-3 py-1 text-[16px] text-white font-bold rounded-xl inline-block text-center {{ $badgeClass }}">
                   {{ $seatsLeft === 0 ? 'Sold out' : number_format($seatsLeft) }}
                 </span>
               </td>

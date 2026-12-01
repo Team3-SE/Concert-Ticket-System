@@ -6,10 +6,12 @@
  * Author :
  * Created :
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งสถานะที่นั่งแบบ Real-time เมื่อเปลี่ยน)
  */
 
 namespace App\Models;
 
+use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -102,6 +104,7 @@ class Seat extends Model
     public function lockSeat(): void
     {
         $this->update(['seat_booking_status' => self::STATUS_LOCKED]);
+        SeatRealtime::seatChanged($this);
     }
 
     /**
@@ -113,6 +116,7 @@ class Seat extends Model
     public function unlockSeat(): void
     {
         $this->update(['seat_booking_status' => self::STATUS_AVAILABLE]);
+        SeatRealtime::seatChanged($this);
     }
 
     /**
@@ -124,6 +128,7 @@ class Seat extends Model
     public function confirmSeat(): void
     {
         $this->update(['seat_booking_status' => self::STATUS_SOLD]);
+        SeatRealtime::seatChanged($this);
     }
 
     // ==========================================

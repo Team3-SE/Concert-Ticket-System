@@ -14,6 +14,7 @@
  *   - role:GUEST,USER = ลูกค้าและคนที่ยังไม่ login เท่านั้น (Organizer/Admin/Staff ถูกพากลับหน้าแรกของ role ตัวเอง)
  *   - role:GUEST = เฉพาะคนที่ยังไม่ login (หน้าต่างลืมรหัสผ่าน)
  * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (เพิ่ม route สถานะที่นั่งสำหรับ Real-time)
  */
 
 use App\Http\Controllers\AuthController;
@@ -54,6 +55,12 @@ Route::middleware('role:GUEST,USER')->group(function () {
 
     // Route Booking
     Route::get('/booking', [BookingController::class, 'index']);
+
+    // สถานะที่นั่งล่าสุดของทุกโซน (JSON) ให้หน้า booking/concert-detail ดึงซ้ำตอน Real-time หลุดหรือเพิ่งเชื่อมต่อ
+    Route::get('/concerts/{concertId}/seat-status', [BookingController::class, 'seatStatus'])
+        ->whereNumber('concertId')
+        ->middleware('throttle:120,1')
+        ->name('concerts.seat-status');
 
     // Route Payment
     Route::get('/payment', [PaymentController::class, 'index']);

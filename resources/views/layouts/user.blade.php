@@ -23,6 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
   {{-- CSS/JS ของทั้งเว็บ: เขียนใน resources/css, resources/js แล้ว Vite build เป็นไฟล์เดียว (ดู resources/css/README.md) --}}
+  @include('partials.realtime-meta')
   @vite(['resources/css/user.css', 'resources/js/user.js'])
 
   {{-- Page-specific styles --}}

@@ -6,6 +6,7 @@
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -16,6 +17,7 @@ use App\Models\Seat;
 use App\Models\Ticket;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
+use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -118,6 +120,7 @@ class ConcertController extends Controller
         }
 
         $concert->update($concertAttributes);
+        SeatRealtime::statsChanged((int) $concert->c_id, 'status');
 
         return redirect()
             ->route('organizer.concerts.check', ['concertId' => $concert->c_id])

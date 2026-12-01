@@ -41,6 +41,25 @@
     depends_on:
       - app
 
+  # --- Reverb (WebSocket สำหรับ Real-time: ที่นั่งว่าง/กำลังทำรายการ/ตัวเลขหน้าผู้จัด) ---
+  # nginx ส่ง /app/ มาที่ container นี้ (พอร์ต 8085 ใช้ภายใน network เท่านั้น ไม่เปิดออกนอกเครื่อง)
+  # ต้องติดตั้ง laravel/reverb ก่อน (composer require laravel/reverb) และตั้งค่า REVERB_* ใน .env (ดู .env.example)
+  reverb:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: concert_reverb
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: php artisan reverb:start --host=0.0.0.0 --port=8085
+    volumes:
+      - .:/var/www/html
+      - concert_vendor:/var/www/html/vendor
+    networks:
+      - concert_network
+    depends_on:
+      - app
+
   # --- Node (build CSS/JS ด้วย Vite) --------------------------------------------
   # ตอน docker-compose up จะรัน npm install + npm run build แล้วหยุดเอง
   # ผลลัพธ์อยู่ที่ public/build/ (ต้องมีไฟล์นี้ ไม่งั้นหน้าเว็บขึ้น "Vite manifest not found")

@@ -3,7 +3,7 @@
  * หน้าจอตรวจสอบรายละเอียดคอนเสิร์ต ผังที่นั่งจำลองสถานะปัจจุบัน และรายงานจำนวนตั๋วแยกตามโซน
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 25/11/2569
- * @Update Date 28/11/2569 67160434 จิตฏิยากร โสภา
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย (Real-time ผ่าน Reverb)
 --}}
 
 @extends('layouts.backoffice')
@@ -18,6 +18,7 @@
 @section('content')
 <div
     class="check-concert-container"
+    data-concert-id="{{ $concert->c_id }}"
     data-realtime-url="{{ route('organizer.concerts.check.realtime', ['concertId' => $concert->c_id]) }}"
 >
     {{-- ส่วนหัวหน้าจอ: ชื่อคอนเสิร์ต วันที่/สถานที่ และปุ่มจัดการมุมขวาบน --}}
@@ -333,8 +334,7 @@
 
 @push('scripts')
 <script>
-    // กำหนดค่าคงที่สำหรับช่วงเวลาการอัปเดตสถานะที่นั่งและไอคอน SVG
-    const POLLING_INTERVAL_MS = 5000;
+    // กำหนดค่าคงที่สำหรับไอคอน SVG และเกณฑ์ผังกว้าง
     const WIDE_LAYOUT_SEAT_THRESHOLD = @json($wideLayoutSeatThreshold);
     const ICON_PERSON_SVG = '<svg viewBox="0 0 24 24" class="seat-box__icon" aria-hidden="true"><path fill="currentColor" d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>';
     const ICON_CROSS_SVG = '<svg viewBox="0 0 24 24" class="seat-box__icon" aria-hidden="true"><path fill="currentColor" d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/></svg>';
@@ -435,46 +435,58 @@
 
     /**
      * initRealtimePolling()
-     * ดึงข้อมูลสถานะคอนเสิร์ต ผังที่นั่ง และรายงานยอดขายแบบ Real-time เมื่อหน้าจอเปิดใช้งานอยู่
+     * ฟังการเปลี่ยนแปลงของคอนเสิร์ตแบบ Real-time (ขาย/ล็อกที่นั่ง/ชำระเงิน/เปลี่ยนสถานะ/เช็กอิน) แล้วดึงข้อมูลล่าสุดมาแสดง
+     * ถ้า WebSocket ใช้ไม่ได้ ตัวเชื่อมจะดึงข้อมูลซ้ำเป็นช่วง ๆ แทนเอง
      *
      * @return void
      */
     function initRealtimePolling() {
         const container = document.querySelector('.check-concert-container');
         const realtimeUrl = container ? container.getAttribute('data-realtime-url') : null;
+        const concertId = container ? container.getAttribute('data-concert-id') : null;
 
-        if (!realtimeUrl) {
+        if (!realtimeUrl || !concertId || !window.ConcertRealtime) {
             return;
         }
 
-        setInterval(async () => {
-            if (document.hidden) {
+        window.ConcertRealtime.connect({
+            channel: `organizer.concert.${concertId}`,
+            isPrivate: true,
+            events: ['SeatStatusChanged', 'ConcertStatsChanged'],
+            onSignal: () => refreshConcertStatus(realtimeUrl),
+        });
+    }
+
+    /**
+     * refreshConcertStatus(realtimeUrl)
+     * ดึงสถานะคอนเสิร์ต ผังที่นั่ง และรายงานยอดขายล่าสุดมาแสดง
+     *
+     * @param String realtimeUrl ที่อยู่ API ข้อมูลล่าสุด
+     * @return Promise<void>
+     */
+    async function refreshConcertStatus(realtimeUrl) {
+        try {
+            const response = await fetch(realtimeUrl, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            if (!response.ok) {
+                console.error(`Concert status refresh failed: ${response.status}`);
                 return;
             }
 
-            try {
-                const response = await fetch(realtimeUrl, {
-                    headers: {
-                        'Accept': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                });
-
-                if (!response.ok) {
-                    console.error(`Concert status polling failed: ${response.status}`);
-                    return;
-                }
-
-                const payload = await response.json();
-                updateSummaryCards(payload);
-                updateStatusAction(payload);
-                updateSeatMatrix(payload.seatMapsByZone, payload.isCheckInMode);
-                updateSeatLegend(payload.isCheckInMode);
-                updateZoneReportTable(payload.zoneReports);
-            } catch (error) {
-                console.error('Concert status polling failed.', error);
-            }
-        }, POLLING_INTERVAL_MS);
+            const payload = await response.json();
+            updateSummaryCards(payload);
+            updateStatusAction(payload);
+            updateSeatMatrix(payload.seatMapsByZone, payload.isCheckInMode);
+            updateSeatLegend(payload.isCheckInMode);
+            updateZoneReportTable(payload.zoneReports);
+        } catch (error) {
+            console.error('Concert status refresh failed.', error);
+        }
     }
 
     /**

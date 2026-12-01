@@ -6,6 +6,7 @@
  * Author :
  * Created :
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (แจ้งผู้จัดแบบ Real-time เมื่อบัตรถูกใช้เข้างาน)
  */
 
 /*
@@ -16,6 +17,7 @@
 
 namespace App\Models;
 
+use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -96,6 +98,13 @@ class Ticket extends Model
     public function markAsUsed(): void
     {
         $this->update(['is_used' => true]);
+
+        if ($this->t_zone_id) {
+            $concertId = Zone::query()->whereKey($this->t_zone_id)->value('z_concert_id');
+            if ($concertId) {
+                SeatRealtime::statsChanged((int) $concertId, 'checkin');
+            }
+        }
     }
 
     /**

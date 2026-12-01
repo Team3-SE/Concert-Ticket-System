@@ -6,6 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
  */
 
 namespace App\Http\Controllers\User;
@@ -17,6 +18,7 @@ use App\Models\Concert;
 use App\Models\CustomerOrder;
 use App\Models\Payment;
 use App\Services\PaymockService;
+use App\Services\SeatRealtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -532,6 +534,9 @@ class PaymentController extends Controller
 
             // สร้าง Ticket ผ่าน TicketController (1 ใบต่อ 1 ที่นั่ง/บัตรยืน)
             (new TicketController())->generateTickets($order->uo_id);
+
+            // รายได้/ตั๋วขายแล้วเพิ่มหลังสร้างคำสั่งซื้อ: แจ้งหน้าตรวจสอบของผู้จัดให้ดึงตัวเลขใหม่
+            SeatRealtime::statsChanged((int) $concert->c_id, 'payment');
 
             return $order;
         });

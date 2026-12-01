@@ -29,6 +29,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
   {{-- CSS/JS หลังบ้าน (Organizer / Admin / Staff): resources/css/backoffice.css, resources/js/backoffice.js --}}
+  @include('partials.realtime-meta')
   @vite(['resources/css/backoffice.css', 'resources/js/backoffice.js'])
 
   @stack('head')
