@@ -31,7 +31,7 @@ class PaymentAttempt extends Model
     public const STATUS_FAILED    = 'FAILED';
     public const STATUS_EXPIRED   = 'EXPIRED';
 
-    // Provider ที่ใช้ในระบบนี้ (default ของ schema 3.6.0 คือ stripe จึงต้องระบุเสมอ)
+    // Provider ที่ใช้ในระบบนี้ (ตรงกับ default ของ schema 3.6.0)
     public const PROVIDER_PAYMOCK = 'paymock';
 
     protected $fillable = [

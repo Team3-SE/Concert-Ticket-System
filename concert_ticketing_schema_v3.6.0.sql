@@ -1,13 +1,12 @@
 -- =====================================================================
 -- concert_ticketing  schema v3.6.0  (FRESH INSTALL)
--- CHANGELOG v3.5.0 -> v3.6.0 (รองรับ Stripe PaymentIntent + webhook เป็น source of truth)
+-- CHANGELOG v3.5.0 -> v3.6.0 (payment_intent / payment_attempt + webhook เป็น source of truth ใช้ PayMock เป็น gateway)
 --   1) user_order.uo_payment_id -> uo_payment_attempt_id, FK -> payment_attempt.pa_id
 --   2) payment_webhook_receipt: + pwr_attempt_id (FK -> payment_attempt), + event_type, + processed_at
---   3) payment_intent: + provider_payment_intent_id (UNIQUE, เก็บ Stripe pi_...)
+--   3) payment_intent: + provider_payment_intent_id (UNIQUE, เก็บ id ของ payment ฝั่ง gateway)
 --   4) payment_intent.succeeded_attempt_id: เพิ่ม FK -> payment_attempt.pa_id (ผ่าน ALTER ท้ายส่วน CREATE)
 --   5) payment_attempt.idempotency_key เป็น NULL ได้ (attempt ที่สร้างจาก webhook ไม่มี key ฝั่งเรา)
---   6) payment_attempt.provider default 'paymock' -> 'stripe'
---   7) ลบตาราง `payment` (legacy) และ CHECK constraints ของมันออก
+--   6) ลบตาราง `payment` (legacy) และ CHECK constraints ของมันออก
 -- ใช้ schema จาก 3.5.0 เป็นหลัก + CHECK constraints (ไม่มี stored procedure: logic ออกตั๋วใหม่อยู่ที่ app layer)
 -- !! สคริปต์นี้ DROP DATABASE concert_ticketing ก่อนสร้างใหม่ ข้อมูลเดิมหายทั้งหมด !!
 -- =====================================================================
@@ -319,7 +318,7 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_intent` (
   `currency` CHAR(3) NOT NULL DEFAULT 'THB',
   `status` VARCHAR(50) NOT NULL,
   `order_code` VARCHAR(100) NOT NULL,
-  `provider_payment_intent_id` VARCHAR(255) NULL DEFAULT NULL COMMENT 'Stripe PaymentIntent id (pi_...) NULL จนกว่าจะสร้างที่ Stripe สำเร็จ',
+  `provider_payment_intent_id` VARCHAR(255) NULL DEFAULT NULL COMMENT 'id ของ payment ฝั่ง gateway NULL จนกว่าจะสร้างที่ gateway สำเร็จ',
   `metadata` JSON NULL DEFAULT NULL,
   `succeeded_attempt_id` INT NULL DEFAULT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -350,8 +349,8 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_attempt` (
   `amount` DECIMAL(12,2) NOT NULL,
   `currency` CHAR(3) NOT NULL DEFAULT 'THB',
   `status` VARCHAR(50) NOT NULL,
-  `provider` VARCHAR(50) NOT NULL DEFAULT 'stripe',
-  `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL COMMENT 'Stripe charge id (ch_...) 1 charge = 1 attempt',
+  `provider` VARCHAR(50) NOT NULL DEFAULT 'paymock',
+  `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL COMMENT 'รหัสธุรกรรมฝั่ง gateway (txn_...) 1 รายการ = 1 attempt',
   `idempotency_key` VARCHAR(255) NULL DEFAULT NULL COMMENT 'NULL ได้: attempt ที่สร้างจาก webhook ไม่มี key ฝั่งเรา (UNIQUE ยอมให้ NULL ซ้ำ)',
   `failure_code` VARCHAR(100) NULL DEFAULT NULL,
   `gateway_snapshot` JSON NULL DEFAULT NULL,
@@ -378,8 +377,8 @@ COLLATE = utf8mb4_0900_ai_ci;
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_webhook_receipt` (
   `pwr_id` BIGINT NOT NULL AUTO_INCREMENT,
-  `event_id` VARCHAR(255) NOT NULL COMMENT 'Stripe event id (evt_...) ใช้กัน webhook ซ้ำ',
-  `event_type` VARCHAR(100) NOT NULL COMMENT 'เช่น payment_intent.succeeded | payment_intent.payment_failed | payment_intent.canceled',
+  `event_id` VARCHAR(255) NOT NULL COMMENT 'รหัส event จาก gateway (X-Event-Id) ใช้กัน webhook ซ้ำ',
+  `event_type` VARCHAR(100) NOT NULL COMMENT 'เช่น payment.completed | payment.failed | payment.expired',
   `pwr_attempt_id` INT NULL DEFAULT NULL,
   `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL,
   `received_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
