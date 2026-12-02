@@ -7,6 +7,7 @@
  * Created : 20/11/2569
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt, Idempotency-Key ต่อ attempt, webhook receipt)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (path ของ PayMock ตั้งได้ด้วย PAYMOCK_API_PREFIX)
  */
 
 /*
@@ -89,7 +90,7 @@ class PaymockService
 
         $response = $this->client()
             ->withHeaders(['Idempotency-Key' => $attempt->idempotency_key])
-            ->post('/v1/payments', $body);
+            ->post($this->path(), $body);
 
         $responseData = $response->json();
         $expectedMethod = self::METHOD_MAP[$attempt->method] ?? null;
@@ -144,7 +145,7 @@ class PaymockService
     public function fetchQrImage(string $providerId): ?string
     {
         try {
-            $response = $this->client()->get('/v1/payments/' . urlencode($providerId) . '/qr.svg');
+            $response = $this->client()->get($this->path(urlencode($providerId) . '/qr.svg'));
             $body = ltrim($response->body());
 
             if (! $response->successful() || ! str_contains(substr($body, 0, 300), '<svg')) {
@@ -169,7 +170,7 @@ class PaymockService
     public function cancelPayment(string $providerId): void
     {
         try {
-            $this->client()->post('/v1/payments/' . urlencode($providerId) . '/cancel');
+            $this->client()->post($this->path(urlencode($providerId) . '/cancel'));
         } catch (\Throwable $e) {
             Log::info('PayMock cancel skipped', ['id' => $providerId, 'error' => $e->getMessage()]);
         }
@@ -185,7 +186,7 @@ class PaymockService
     public function fetchPayment(string $providerId): ?array
     {
         try {
-            $response = $this->client()->get('/v1/payments/' . urlencode($providerId));
+            $response = $this->client()->get($this->path(urlencode($providerId)));
 
             return $response->successful() ? $response->json() : null;
         } catch (\Throwable $e) {
@@ -333,6 +334,9 @@ class PaymockService
             if ($status === 'EXPIRED') {
                 $locked->update(['status' => PaymentAttempt::STATUS_EXPIRED, 'gateway_snapshot' => $snapshot]);
                 $this->reopenIntent($intent);
+                if ($booking !== null) {
+                    SeatRealtime::bookingChanged($booking);
+                }
 
                 return 'expired';
             }
@@ -344,6 +348,9 @@ class PaymockService
                     'gateway_snapshot' => $snapshot,
                 ]);
                 $this->reopenIntent($intent);
+                if ($booking !== null) {
+                    SeatRealtime::bookingChanged($booking);
+                }
 
                 return 'failed';
             }
@@ -354,6 +361,9 @@ class PaymockService
                 $this->recordAnomaly($booking, 'PAYMENT_AMOUNT_MISMATCH', $locked->pa_id,
                     "ยอดที่ gateway รับ ({$paidAmount}) ไม่ตรงกับยอดที่ระบบเรียกเก็บ ({$locked->amount}) attempt #{$locked->pa_id}");
                 $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'AMOUNT_MISMATCH', 'gateway_snapshot' => $snapshot + ['anomaly' => 'amount_mismatch']]);
+                if ($booking !== null) {
+                    SeatRealtime::bookingChanged($booking);
+                }
 
                 return 'anomaly';
             }
@@ -436,6 +446,21 @@ class PaymockService
                 'detected_at'          => now(),
             ]
         );
+    }
+
+    /**
+     * path($suffix)
+     * path ของ endpoint รายการชำระเงินที่ PayMock ตามค่า PAYMOCK_API_PREFIX (ค่าปกติ /v1) เช่น /v1/payments/txn_xxx/cancel
+     *
+     * @param string $suffix ส่วนต่อท้ายหลัง /payments (ว่าง = /payments เฉยๆ)
+     * @return string path ที่ใช้เรียก
+     */
+    private function path(string $suffix = ''): string
+    {
+        $prefix = '/' . trim((string) config('services.paymock.api_prefix', '/v1'), '/');
+        $prefix = $prefix === '/' ? '' : $prefix;
+
+        return $prefix . '/payments' . ($suffix !== '' ? '/' . $suffix : '');
     }
 
     /**

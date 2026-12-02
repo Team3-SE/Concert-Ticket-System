@@ -38,6 +38,7 @@ return [
     // PayMock (mock payment gateway ใน paymentsgateway/) — ว่าง PAYMOCK_URL = ไม่ใช้ gateway (ใช้ปุ่มจำลองเดิม)
     'paymock' => [
         'url'            => env('PAYMOCK_URL'),
+        'api_prefix'     => env('PAYMOCK_API_PREFIX', '/v1'),   // path นำหน้า endpoint ของ PayMock (เช่น /v1/payments) ตั้งว่างถ้า gateway ใช้ /payments
         'api_key'        => env('PAYMOCK_API_KEY'),
         'webhook_secret' => env('PAYMOCK_WEBHOOK_SECRET'),
         'callback_url'   => env('PAYMOCK_CALLBACK_URL'),
