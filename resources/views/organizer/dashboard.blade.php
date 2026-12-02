@@ -3,7 +3,7 @@
  * แผงควบคุม: รายงานภาพรวมการขาย – หน้าแรกของ Organizer หลัง login
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 27/10/2569
- * @Update Date 02/12/2569 67160434 จิตฏิยากร โสภา
+ * @Update Date 02/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.backoffice')
 
@@ -13,7 +13,7 @@
 @section('content')
 <div class="organizer-dashboard" data-organizer-dashboard>
   <div class="dashboard-heading-row">
-    <h1 class="dashboard-title">รายงานภาพรวมการขาย</h1>
+    <h1 class="bo-title">รายงานภาพรวมการขาย</h1>
 
     <form class="dashboard-filter" method="GET" action="{{ route('organizer.dashboard') }}">
       <label for="dashboard-view">มุมมอง:</label>
@@ -104,7 +104,7 @@
     <div class="dashboard-chart" role="img" aria-label="กราฟแสดงยอดรายได้">
       <div class="dashboard-chart-axis" aria-hidden="true">
         @foreach(array_reverse($chartAxisLevels) as $axisLevel)
-          <span>{{ $axisLevel === 0 ? '0' : rtrim(rtrim(number_format($axisLevel / 1000, 1, '.', ''), '0'), '.') . 'k' }}</span>
+          <span style="bottom: {{ number_format($chartAxisMaximum > 0 ? ($axisLevel / $chartAxisMaximum) * 100 : 0, 2) }}%">{{ $axisLevel === 0 ? '0' : rtrim(rtrim(number_format($axisLevel / 1000, 1, '.', ''), '0'), '.') . 'k' }}</span>
         @endforeach
       </div>
 
