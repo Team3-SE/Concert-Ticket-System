@@ -6,6 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 01/12/2569
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (จำกัด ConcertStatsChanged ไม่เกิน 1 ครั้ง/วินาที/คอนเสิร์ต)
  */
 
 /*
@@ -13,7 +14,9 @@
  * - model/controller แค่บอกว่า "ที่นั่งนี้/โซนนี้/คอนเสิร์ตนี้เปลี่ยน" แล้วคลาสนี้รวมเป็นชุดเดียว
  *   ส่งหลัง commit (DB::afterCommit) และอ่านสถานะล่าสุดจากฐานข้อมูลตอนส่ง
  *   จึงไม่ส่งสถานะของธุรกรรมที่ rollback และที่นั่งหลายที่ในการจองเดียวกันถูกรวมเป็น 1 ข้อความต่อสถานะ
- * - การส่งล้มเหลว (เช่น Reverb ไม่ได้รัน) ต้องไม่ทำให้การจองหรือการชำระเงินล้ม จึงจับ error แล้ว report เท่านั้น
+ * - ConcertStatsChanged ส่งได้ไม่เกิน 1 ครั้งต่อวินาทีต่อคอนเสิร์ต (กันหน้าตรวจสอบของผู้จัดถูกสั่งดึงข้อมูลถี่เกินตอนขายบัตรหนัก)
+  รอบที่ถูกกันไว้จะถูกเก็บเป็น "ค้างส่ง" แล้ว scheduler (flushPendingStats ทุก 10 วินาที) ส่งให้ภายหลัง จึงไม่ตกหล่น
+- การส่งล้มเหลว (เช่น Reverb ไม่ได้รัน) ต้องไม่ทำให้การจองหรือการชำระเงินล้ม จึงจับ error แล้ว report เท่านั้น
  */
 
 namespace App\Services;
@@ -22,11 +25,18 @@ use App\Events\ConcertStatsChanged;
 use App\Events\SeatStatusChanged;
 use App\Models\Seat;
 use App\Models\Zone;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class SeatRealtime
 {
+    /** ระยะห่างขั้นต่ำระหว่างการส่ง ConcertStatsChanged ของคอนเสิร์ตเดียวกัน (วินาที) */
+    private const STATS_THROTTLE_SECONDS = 1;
+
+    /** key ใน cache ของรายการสถิติที่ค้างส่ง (concertId => reason) */
+    private const PENDING_STATS_KEY = 'realtime:stats:pending';
+
     /** @var array<int, true> รหัสที่นั่งที่รอส่ง */
     private static array $seatIds = [];
 
@@ -154,10 +164,61 @@ class SeatRealtime
             }
 
             foreach ($stats as $concertId => $reason) {
-                event(new ConcertStatsChanged((int) $concertId, $reason));
+                self::sendStatsThrottled((int) $concertId, $reason);
             }
         } catch (Throwable $e) {
             report($e);
+        }
+    }
+
+    /**
+     * sendStatsThrottled($concertId, $reason)
+     * ส่ง ConcertStatsChanged ถ้าเกินช่วงกันถี่แล้ว ไม่งั้นเก็บเป็นค้างส่งให้ flushPendingStats() ส่งทีหลัง
+     *
+     * @param int $concertId รหัสคอนเสิร์ต
+     * @param string $reason เหตุผล
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private static function sendStatsThrottled(int $concertId, string $reason): void
+    {
+        if (Cache::add("realtime:stats:throttle:{$concertId}", 1, self::STATS_THROTTLE_SECONDS)) {
+            event(new ConcertStatsChanged($concertId, $reason));
+
+            return;
+        }
+
+        Cache::lock('realtime:stats:pending-lock', 2)->block(1, function () use ($concertId, $reason) {
+            $pending = Cache::get(self::PENDING_STATS_KEY, []);
+            $pending[$concertId] ??= $reason;
+            Cache::put(self::PENDING_STATS_KEY, $pending, now()->addMinutes(5));
+        });
+    }
+
+    /**
+     * flushPendingStats()
+     * ส่งสถิติที่ถูกกันไว้ค้าง (เรียกจาก scheduler ทุก 10 วินาที) ยังถูกกันถี่อยู่ก็เก็บกลับไว้รอบหน้า
+     *
+     * @return int จำนวนคอนเสิร์ตที่ส่งแล้ว
+     */
+    public static function flushPendingStats(): int
+    {
+        try {
+            $pending = Cache::lock('realtime:stats:pending-lock', 2)->block(1, function () {
+                $pending = Cache::get(self::PENDING_STATS_KEY, []);
+                Cache::forget(self::PENDING_STATS_KEY);
+
+                return $pending;
+            });
+
+            foreach ($pending as $concertId => $reason) {
+                self::sendStatsThrottled((int) $concertId, (string) $reason);
+            }
+
+            return count($pending);
+        } catch (Throwable $e) {
+            report($e);
+
+            return 0;
         }
     }
 }

@@ -474,8 +474,7 @@
             });
 
             if (!response.ok) {
-                console.error(`Concert status refresh failed: ${response.status}`);
-                return;
+                throw new Error(`Concert status refresh failed: ${response.status}`);
             }
 
             const payload = await response.json();
@@ -486,6 +485,7 @@
             updateZoneReportTable(payload.zoneReports);
         } catch (error) {
             console.error('Concert status refresh failed.', error);
+            throw error;   // ให้ตัวเชื่อม Real-time ลองใหม่แบบ backoff
         }
     }
 

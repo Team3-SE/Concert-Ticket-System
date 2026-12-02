@@ -5,6 +5,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 01/12/2569
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (โยน error เมื่อดึงไม่สำเร็จ ให้ตัวเชื่อมลองใหม่แบบ backoff)
  */
 
 import { connect } from '../shared/realtime.js';
@@ -54,7 +55,7 @@ function initConcertRealtime() {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!response.ok) {
-                return;
+                throw new Error(`Seat status refresh failed: ${response.status}`);
             }
 
             const payload = await response.json();
@@ -68,6 +69,7 @@ function initConcertRealtime() {
             window.dispatchEvent(new CustomEvent('concert:snapshot', { detail: payload }));
         } catch (error) {
             console.error('Seat status refresh failed.', error);
+            throw error;
         }
     };
 
