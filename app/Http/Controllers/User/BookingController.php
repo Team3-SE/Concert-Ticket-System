@@ -5,8 +5,7 @@
  * จัดการการจองบัตรของลูกค้า: หน้าเลือกที่นั่ง ตรวจความปลอดภัย สร้างการจอง และประวัติการจอง
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (แยกสถานะที่นั่งของโซนเป็น method และเพิ่ม seatStatus สำหรับ Real-time)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\User;
@@ -21,15 +20,42 @@ use App\Models\SeatLockLog;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
 use App\Services\SeatLockService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class BookingController extends Controller
 {
+    // จำนวนบัตรสูงสุดต่อครั้ง เมื่อคอนเสิร์ตไม่ได้ตั้งค่าไว้
+    private const DEFAULT_MAX_TICKETS_PER_ORDER = 4;
+
+    // จำนวนบัตรยืนเริ่มต้นของรายการที่ไม่ระบุจำนวน
+    private const DEFAULT_STANDING_QUANTITY = 1;
+
+    // ข้อความนำหน้ารหัสการจอง และความยาวส่วนสุ่มต่อท้าย
+    private const BOOKING_CODE_PREFIX = 'BKG-';
+    private const BOOKING_CODE_RANDOM_LENGTH = 10;
+
+    // ความยาวสูงสุดของป้ายที่นั่ง เช่น A1
+    private const SEAT_LABEL_MAX_LENGTH = 20;
+
+    // หน้าชำระเงินที่ส่งผู้ใช้ไปต่อหลังจองสำเร็จ
+    private const PAYMENT_PATH = '/payment?booking_id=';
+
+    // ไม่ให้เบราว์เซอร์เก็บสถานะที่นั่งไว้ใน cache
+    private const NO_STORE_CACHE_CONTROL = 'no-store';
+
     /**
      * __construct($seatLockService)
      * รับบริการล็อกที่นั่งมาใช้ในคลาสนี้
@@ -39,147 +65,88 @@ class BookingController extends Controller
     public function __construct(private readonly SeatLockService $seatLockService) {}
 
     /**
-     * index($request)
-     * แสดงหน้าเลือกโซน/ที่นั่งของคอนเสิร์ต พร้อมจำนวนที่ว่างและที่นั่งที่ถูกจองแล้ว
+     * showBooking($request)
+     * แสดงหน้าเลือกโซน/ที่นั่งของคอนเสิร์ต พร้อมจำนวนที่ว่างและที่นั่งที่ถูกจองแล้ว (view user.booking.booking)
      *
      * @param Request $request คำขอ HTTP ที่ส่งมา
-     * @return View booking.booking
+     * @return View|RedirectResponse หน้าเลือกที่นั่ง หรือกลับไปหน้ารายละเอียดเมื่อจองไม่ได้
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException เมื่อเกิดข้อผิดพลาดที่ไม่คาดคิด (500)
      */
-    public function index(Request $request)
+    public function showBooking(Request $request): View|RedirectResponse
     {
-        $concertController = new ConcertController;
-        $concertId = (int) $request->query('concert_id');
+        try {
+            $concert = $this->findConcertForPage($request);
 
-        $concert = $concertId
-            ? $concertController->getConcertDetail($concertId)
-            : Concert::with(['organization', 'zones'])
-                ->whereDisplayStatus(Concert::STATUS_ON_SALE)   // คอนเสิร์ตที่จองได้จริงตอนนี้
-                ->orderBy('event_datetime', 'asc')
-                ->first();
-
-        if (! $concert) {
-            return view('user.booking.booking', [
-                'concert' => null,
-                'zones' => collect(),
-                'occupiedSeats' => [],
-            ]);
-        }
-
-        // ครบ 10 นาทีแล้วไม่ชำระ: ปล่อยที่นั่งกลับเป็นว่างก่อน (ก่อนตรวจว่าบัตรหมดหรือยัง และก่อนแสดงผังที่นั่ง)
-        Booking::releaseExpired($concert->c_id);
-
-        // จองไม่ได้ (ยังไม่เปิดขาย / เลยวันปิดขาย / การแสดงจบแล้ว / บัตรหมด / ยกเลิก) → กลับไปหน้ารายละเอียด
-        if (! $concert->canBook()) {
-            return redirect('/concert-detail?concert_id=' . $concert->c_id);
-        }
-
-        $ownLockedSeatIds = $this->ownLockedSeatIds($request, $concert);
-
-        $zones = $concert->zones->map(function ($zone) use ($ownLockedSeatIds) {
-            $snapshot = $this->zoneSeatSnapshot($zone, $ownLockedSeatIds);
-
-            return [
-                'zone_id' => $zone->z_id,   // ชื่อ key เดิมที่ JS หน้า booking ใช้ส่งกลับมาตอนจอง
-                'name' => $zone->name,
-                'zone_type' => $zone->zone_type,
-                'price'     => (int) $zone->price,
-                'seats'     => $snapshot['seats'],
-                'capacity'  => $snapshot['capacity'],   // ใช้คิดสีป้ายที่นั่งว่าง (<= 30% = เหลือง)
-                'color'     => $zone->color,
-                'rows'      => $snapshot['rows'],
-                'cols'      => $snapshot['cols'],
-                'occupied'  => $snapshot['occupied'],
-                'pending'   => $snapshot['pending'],
-            ];
-        });
-        $occupiedSeats = $zones->pluck('occupied')->flatten()->all();
-
-        return view('user.booking.booking', compact('concert', 'zones', 'occupiedSeats'));
-    }
-
-    /**
-     * ownLockedSeatIds($request, $concert)
-     * ที่นั่งที่ผู้ใช้คนนี้ล็อกไว้เองและยังไม่ชำระ: ไม่นับเป็น "คนอื่นกำลังชำระเงิน" (สีส้ม) แต่ยังเลือกซ้ำไม่ได้
-     *
-     * @param Request $request คำขอ HTTP ที่ส่งมา
-     * @param Concert $concert คอนเสิร์ตที่เปิดหน้าอยู่
-     * @return array รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง (ว่างถ้ายังไม่ login)
-     */
-    private function ownLockedSeatIds(Request $request, Concert $concert): array
-    {
-        return $request->user()
-            ? BookingSeat::whereHas('booking', function ($q) use ($request, $concert) {
-                $q->where('b_user_id', $request->user()->u_id)
-                    ->whereIn('b_zone_id', $concert->zones->pluck('z_id'))
-                    ->where('status', Booking::STATUS_PENDING_PAYMENT);
-            })->pluck('bs_seat_id')->map(fn ($id) => (int) $id)->all()
-            : [];
-    }
-
-    /**
-     * zoneSeatSnapshot($zone, $ownLockedSeatIds)
-     * สถานะที่นั่งปัจจุบันของโซน: จำนวนที่ว่าง ความจุ แถว เลขที่นั่ง ที่นั่งที่ขายแล้ว และที่นั่งที่คนอื่นกำลังทำรายการ (สีส้ม)
-     * ใช้ทั้งตอนเปิดหน้าจองและตอนหน้าเว็บขอข้อมูลล่าสุด (seatStatus)
-     *
-     * @param Zone $zone โซนที่ต้องการ
-     * @param array $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
-     * @return array seats, capacity, rows, cols, occupied, pending
-     */
-    private function zoneSeatSnapshot(Zone $zone, array $ownLockedSeatIds): array
-    {
-        $isStanding = $zone->isStanding();
-        $availableCount = ! $isStanding
-            ? $zone->getAvailableSeats()->count()
-            : $zone->getAvailableCapacity();
-
-        // ผังที่นั่งจริงของโซน: แถว, เลขที่นั่ง และที่นั่งที่ถูกจองแล้ว (แยกตามโซน)
-        $rows = [];
-        $cols = [];
-        $occupied = [];
-        $pending = [];   // ที่นั่งที่คนอื่นล็อกไว้ระหว่างชำระเงิน (LOCKED) แสดงเป็นสีส้ม
-        $capacity = (int) $zone->capacity;   // โซนยืน: ความจุตามที่ตั้งไว้ในโซน (โซนนั่งนับจากจำนวนที่นั่งด้านล่าง)
-        if (! $isStanding) {
-            $seats = $zone->seats()->get(['s_id', 'row', 'number', 'seat_booking_status', 'seat_status']);
-            $rows = $seats->pluck('row')->unique()->sort()->values()->all();
-            $cols = $seats->pluck('number')->unique()->sort()->values()->all();
-            $capacity = $seats->count();   // โซนนั่ง: ความจุ = จำนวนที่นั่งทั้งหมด
-            foreach ($seats as $seat) {
-                $label = $seat->label();
-                if ($seat->seat_booking_status === Seat::STATUS_LOCKED && ! in_array((int) $seat->s_id, $ownLockedSeatIds, true)) {
-                    $pending[] = $label;
-                } elseif (in_array($seat->seat_booking_status, [Seat::STATUS_LOCKED, Seat::STATUS_SOLD], true)
-                    || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
-                    // ที่นั่งที่ถูกจอง/ขายแล้ว หรือที่นั่งที่ปิดใช้งาน (disabled / blocked) เลือกไม่ได้
-                    $occupied[] = $label;
-                }
+            if (! $concert) {
+                return view('user.booking.booking', [
+                    'concert' => null,
+                    'zones' => collect(),
+                    'occupiedSeats' => [],
+                ]);
             }
-        }
 
-        return [
-            'seats' => $availableCount,
-            'capacity' => $capacity,
-            'rows' => $rows,
-            'cols' => $cols,
-            'occupied' => $occupied,
-            'pending' => $pending,
-        ];
+            // ครบ 10 นาทีแล้วไม่ชำระ: ปล่อยที่นั่งกลับเป็นว่างก่อน (ก่อนตรวจว่าบัตรหมดหรือยัง และก่อนแสดงผังที่นั่ง)
+            Booking::releaseExpired($concert->c_id);
+
+            // จองไม่ได้ (ยังไม่เปิดขาย / เลยวันปิดขาย / การแสดงจบแล้ว / บัตรหมด / ยกเลิก) → กลับไปหน้ารายละเอียด
+            if (! $concert->canBook()) {
+                return redirect('/concert-detail?concert_id='.$concert->c_id);
+            }
+
+            $ownLockedSeatIds = $this->getOwnLockedSeatIds($request, $concert);
+            $zones = $concert->zones->map(fn (Zone $zone) => $this->buildBookingZone($zone, $ownLockedSeatIds));
+            $occupiedSeats = $zones->pluck('occupied')->flatten()->all();
+
+            return view('user.booking.booking', compact('concert', 'zones', 'occupiedSeats'));
+        } catch (Throwable $exception) {
+            $this->handleUnexpectedError($exception, 'ไม่สามารถแสดงหน้าเลือกที่นั่งได้ กรุณาลองใหม่อีกครั้ง');
+        }
     }
 
     /**
-     * seatStatus($request, $concertId)
+     * showConcertDetail($request)
+     * แสดงรายละเอียดคอนเสิร์ต ราคา และจำนวนบัตรที่ยังว่าง (view user.booking.concert-detail)
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @return View หน้ารายละเอียดคอนเสิร์ต
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException เมื่อเกิดข้อผิดพลาดที่ไม่คาดคิด (500)
+     */
+    public function showConcertDetail(Request $request): View
+    {
+        try {
+            $concert = $this->findConcertForPage($request);
+
+            // ปล่อยการจองที่หมดเวลาแล้วก่อนนับบัตรคงเหลือ (ไม่มี scheduler รันอยู่ก็ยังได้ตัวเลขที่ถูก)
+            if ($concert) {
+                Booking::releaseExpired($concert->c_id);
+            }
+
+            $zones = $concert
+                ? $concert->zones->map(fn (Zone $zone) => $this->buildDetailZone($zone))
+                : collect();
+
+            return view('user.booking.concert-detail', compact('concert', 'zones'));
+        } catch (Throwable $exception) {
+            $this->handleUnexpectedError($exception, 'ไม่สามารถแสดงรายละเอียดคอนเสิร์ตได้ กรุณาลองใหม่อีกครั้ง');
+        }
+    }
+
+    /**
+     * getSeatStatus($request, $concertId)
      * สถานะที่นั่งและจำนวนที่ว่างล่าสุดของทุกโซน (JSON) หน้าเว็บเรียกตอนเชื่อมต่อ Real-time ได้/หลุด หรือเมื่อไม่มี Real-time
      *
      * @param Request $request คำขอ HTTP ที่ส่งมา
      * @param int $concertId รหัสคอนเสิร์ต
      * @return JsonResponse { zones: [{ zone_id, seats, capacity, occupied, pending }] }
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException เมื่อเกิดข้อผิดพลาดที่ไม่คาดคิด (500)
      */
-    public function seatStatus(Request $request, int $concertId): JsonResponse
+    public function getSeatStatus(Request $request, int $concertId): JsonResponse
     {
-        $concert = Concert::with('zones')->findOrFail($concertId);
-        $ownLockedSeatIds = $this->ownLockedSeatIds($request, $concert);
+        try {
+            $concert = Concert::with('zones')->findOrFail($concertId);
+            $ownLockedSeatIds = $this->getOwnLockedSeatIds($request, $concert);
 
-        return response()->json([
-            'zones' => $concert->zones->map(function (Zone $zone) use ($ownLockedSeatIds) {
+            $zones = $concert->zones->map(function (Zone $zone) use ($ownLockedSeatIds) {
                 $snapshot = $this->zoneSeatSnapshot($zone, $ownLockedSeatIds);
 
                 return [
@@ -189,48 +156,14 @@ class BookingController extends Controller
                     'occupied' => $snapshot['occupied'],
                     'pending' => $snapshot['pending'],
                 ];
-            })->values(),
-        ])->header('Cache-Control', 'no-store');
-    }
+            });
 
-    /**
-     * detail($request)
-     * แสดงรายละเอียดคอนเสิร์ต ราคา และจำนวนบัตรที่ยังว่าง
-     *
-     * @param Request $request คำขอ HTTP ที่ส่งมา
-     * @return View หน้ารายละเอียดคอนเสิร์ต
-     */
-    public function detail(Request $request)
-    {
-        $concertController = new ConcertController;
-        $concertId = (int) $request->query('concert_id');
-
-        $concert = $concertId
-            ? $concertController->getConcertDetail($concertId)
-            : Concert::with(['organization', 'zones'])
-                ->whereDisplayStatus(Concert::STATUS_ON_SALE)   // คอนเสิร์ตที่จองได้จริงตอนนี้
-                ->orderBy('event_datetime', 'asc')
-                ->first();
-
-        // ปล่อยการจองที่หมดเวลาแล้วก่อนนับบัตรคงเหลือ (ไม่มี scheduler รันอยู่ก็ยังได้ตัวเลขที่ถูก)
-        if ($concert) {
-            Booking::releaseExpired($concert->c_id);
+            return response()
+                ->json(['zones' => $zones->values()])
+                ->header('Cache-Control', self::NO_STORE_CACHE_CONTROL);
+        } catch (Throwable $exception) {
+            $this->handleUnexpectedError($exception, 'ไม่สามารถดึงสถานะที่นั่งได้ กรุณาลองใหม่อีกครั้ง');
         }
-
-        $zones = $concert
-            ? $concert->zones->map(function ($zone) {
-                return [
-                    'zone_id'  => $zone->z_id,
-                    'name'     => $zone->name,
-                    'price'    => (int) $zone->price,
-                    'color'    => $zone->color,
-                    'seats'    => $zone->getAvailableCapacity(),
-                    'capacity' => $zone->isStanding() ? (int) $zone->capacity : $zone->seats()->count(),
-                ];
-            })
-            : collect();
-
-        return view('user.booking.concert-detail', compact('concert', 'zones'));
     }
 
     /**
@@ -266,205 +199,80 @@ class BookingController extends Controller
      * @param array $seatIds โซนเดียวกันทั้งหมด
      * @param array $standingItems [['zone_id' => ..., 'quantity' => ...]] ได้ 1 โซน
      * @return Booking ที่สร้างขึ้น
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 403 บัญชีถูกระงับ, 409 ที่นั่งไม่ว่าง, 422 รายการจองไม่ถูกต้อง, 500 ข้อผิดพลาดที่ไม่คาดคิด
      */
     public function createBooking(int $customerId, int $concertId, array $seatIds = [], array $standingItems = []): Booking
     {
         if (! $this->validateBookingSecurity($customerId, null, null)) {
-            abort(403, 'บัญชีถูกระงับหรือพฤติกรรมไม่ได้รับอนุญาต');
+            abort(Response::HTTP_FORBIDDEN, 'บัญชีถูกระงับหรือพฤติกรรมไม่ได้รับอนุญาต');
         }
 
-        // รวมจำนวนบัตรยืนตามโซน
-        $standingQuantities = [];
-        foreach ($standingItems as $item) {
-            $zoneId = is_array($item) ? (int) ($item['zone_id'] ?? 0) : 0;
-            $quantity = is_array($item) ? (int) ($item['quantity'] ?? 1) : 0;
-            if ($zoneId < 1 || $quantity < 1) {
-                abort(422, 'รายการบัตรยืนไม่ถูกต้อง');
-            }
-            $standingQuantities[$zoneId] = ($standingQuantities[$zoneId] ?? 0) + $quantity;
-        }
-
+        $standingQuantities = $this->sumStandingQuantities($standingItems);
         $seatIds = array_values(array_unique(array_map('intval', $seatIds)));
-        if (($seatIds && $standingQuantities) || count($standingQuantities) > 1) {
-            abort(422, 'จองได้ครั้งละ 1 โซนเท่านั้น');
-        }
-        if (! $seatIds && ! $standingQuantities) {
-            abort(422, 'ไม่มีรายการที่ต้องการจอง');
-        }
+        $this->assertSingleZoneRequest($seatIds, $standingQuantities);
 
         try {
-            return DB::transaction(function () use ($customerId, $concertId, $seatIds, $standingQuantities) {
-                $inventory = null;
-                $seats = collect();
-
-                if ($seatIds) {
-                    // lockForUpdate: กันผู้ใช้ 2 คนจองที่นั่งเดียวกันพร้อมกัน (เรียงตามรหัสเพื่อไม่ให้เกิด deadlock)
-                    $seats = Seat::query()->whereIn('s_id', $seatIds)->orderBy('s_id')->lockForUpdate()->get();
-                    if ($seats->count() !== count($seatIds)) {
-                        abort(422, 'ไม่พบที่นั่งบางรายการ');
-                    }
-                    if ($seats->pluck('s_zone_id')->unique()->count() !== 1) {
-                        abort(422, 'จองได้ครั้งละ 1 โซนเท่านั้น');
-                    }
-
-                    $zone = Zone::query()->whereKey($seats->first()->s_zone_id)->where('z_concert_id', $concertId)->firstOrFail();
-                    foreach ($seats as $seat) {
-                        if ($seat->seat_booking_status !== Seat::STATUS_AVAILABLE || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
-                            abort(409, "ที่นั่ง {$seat->label()} ไม่ว่างแล้ว กรุณาเลือกที่นั่งใหม่");
-                        }
-                    }
-                    $quantity = $seats->count();
-                    $standingQuantity = null;
-                } else {
-                    $zoneId = (int) array_key_first($standingQuantities);
-                    $quantity = $standingQuantities[$zoneId];
-                    $zone = Zone::query()->whereKey($zoneId)->where('z_concert_id', $concertId)->firstOrFail();
-                    if (! $zone->isStanding()) {
-                        abort(422, 'รายการบัตรยืนไม่ถูกต้อง');
-                    }
-
-                    $inventory = ZoneInventory::lockForZone((int) $zone->z_id);
-                    if ($inventory->available((int) $zone->capacity) < $quantity) {
-                        abort(409, "โซน {$zone->name} เหลือบัตรไม่พอ");
-                    }
-                    $standingQuantity = $quantity;
-                }
-
-                $unitPrice = (float) $zone->price;
-
-                // schema 3.5.1: จองเลขคำสั่งซื้อไว้ที่ booking.order_code_reserved ตั้งแต่สร้างการจอง (ล็อกแถวคอนเสิร์ตกันเลขซ้ำ)
-                $concert = Concert::query()->whereKey($concertId)->lockForUpdate()->firstOrFail();
-                $orderCodeReserved = Booking::generateOrderCode($concert);
-
-                // ── สร้าง Booking (1 การจอง = 1 โซน) ──
-                $booking = Booking::create([
-                    'booking_code'        => 'BKG-'.strtoupper(Str::random(10)),
-                    'order_code_reserved' => $orderCodeReserved,
-                    'b_user_id'           => $customerId,
-                    'b_zone_id'           => $zone->z_id,
-                    'booking_date'        => now(),
-                    'total_amount'        => $unitPrice * $quantity,
-                    'status'              => Booking::STATUS_PENDING_PAYMENT,
-                    'expiry_time'         => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
-                    'zone_price_snapshot' => $unitPrice,
-                    'zone_name_snapshot'  => $zone->name,
-                    'standing_quantity'   => $standingQuantity,
-                ]);
-
-                // ── โซนที่นั่ง: ล็อก Seat + บันทึก BookingSeat + SeatLockLog ──
-                foreach ($seats as $seat) {
-                    $seat->lockSeat();
-
-                    BookingSeat::create([
-                        'bs_booking_id'       => $booking->b_id,
-                        'bs_seat_id'          => $seat->s_id,
-                        'seat_label_snapshot' => $seat->label(),
-                    ]);
-
-                    SeatLockLog::create([
-                        'sll_booking_id' => $booking->b_id,
-                        'sll_seat_id'    => $seat->s_id,
-                        'locked_at'      => now(),
-                        'expires_at'     => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
-                    ]);
-                }
-
-                // ── โซนยืน: กันจำนวนบัตรไว้จนกว่าจะชำระเงินหรือหมดเวลา ──
-                $inventory?->hold($quantity);
-
-                return $booking;
-            });
-        } catch (UniqueConstraintViolationException $e) {
+            return DB::transaction(
+                fn () => $this->createBookingRecords($customerId, $concertId, $seatIds, $standingQuantities)
+            );
+        } catch (UniqueConstraintViolationException) {
             // ที่นั่งมีล็อกที่ยังมีผลอยู่แล้ว (seat_lock_log.active_seat_id ซ้ำ) = มีคนจองที่นั่งนี้ไปพร้อมกัน
-            abort(409, 'ที่นั่งบางที่ถูกจองไปแล้ว กรุณาเลือกที่นั่งใหม่');
+            abort(Response::HTTP_CONFLICT, 'ที่นั่งบางที่ถูกจองไปแล้ว กรุณาเลือกที่นั่งใหม่');
+        } catch (Throwable $exception) {
+            $this->handleUnexpectedError($exception, 'สร้างการจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 
     /**
-     * store($request)
+     * reserveBooking($request)
      * สร้างการจองจากหน้า booking: โซนนั่งรับป้ายที่นั่ง (เช่น A1, A2) แปลงเป็นรหัสที่นั่ง (s_id) แล้วล็อกที่นั่ง
      * โซนยืนรับจำนวนบัตร (quantity) แล้วกันจำนวนไว้จนกว่าจะชำระเงินหรือหมดเวลา
      *
      * @param Request $request concert_id, zone_id, seats[] หรือ quantity
      * @return JsonResponse { booking_id, redirect } หรือข้อความผิดพลาด
+     * @throws ValidationException เมื่อข้อมูลที่ส่งมาไม่ถูกต้อง
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException เมื่อสร้างการจองไม่ได้
      */
-    public function store(Request $request): JsonResponse
+    public function reserveBooking(Request $request): JsonResponse
     {
         $data = $request->validate([
             'concert_id' => ['required', 'integer'],
-            'zone_id'    => ['required', 'integer'],
-            'seats'      => ['nullable', 'array'],
-            'seats.*'    => ['required', 'string', 'max:20'],
-            'quantity'   => ['nullable', 'integer', 'min:1'],
+            'zone_id' => ['required', 'integer'],
+            'seats' => ['nullable', 'array'],
+            'seats.*' => ['required', 'string', 'max:'.self::SEAT_LABEL_MAX_LENGTH],
+            'quantity' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        // Concert ใช้ SoftDeletes: คอนเสิร์ตที่ถูกลบจะหาไม่เจอเอง
-        $concert = Concert::find($data['concert_id']);
-        $zone = $concert
-            ? Zone::query()->whereKey($data['zone_id'])->where('z_concert_id', $concert->c_id)->first()
-            : null;
+        try {
+            /* --- Start: ตรวจคอนเสิร์ตและโซนที่เลือก --- */
+            // Concert ใช้ SoftDeletes: คอนเสิร์ตที่ถูกลบจะหาไม่เจอเอง
+            $concert = Concert::find($data['concert_id']);
+            $zone = $concert
+                ? Zone::query()->whereKey($data['zone_id'])->where('z_concert_id', $concert->c_id)->first()
+                : null;
 
-        if (! $concert || ! $zone) {
-            return response()->json(['message' => 'ไม่พบคอนเสิร์ตหรือโซนที่เลือก'], 404);
-        }
-
-        // ปล่อยที่นั่งที่หมดเวลาก่อน เพื่อให้จองที่นั่งเดิมได้ทันทีที่ครบเวลา
-        Booking::releaseExpired($concert->c_id);
-
-        // จองได้เฉพาะคอนเสิร์ตที่เปิดขายอยู่ ยังอยู่ในช่วงขายบัตร ยังไม่ถึงเวลาแสดง และบัตรยังไม่หมด
-        if (! $concert->canBook()) {
-            return response()->json(['message' => $concert->bookingBlockedMessage()], 422);
-        }
-
-        $maxTickets = (int) ($concert->max_ticket_per_order ?: 4);
-        $customerId = (int) $request->user()->u_id;
-
-        // ── โซนยืน: จองตามจำนวนบัตร ──
-        if ($zone->isStanding()) {
-            $quantity = (int) ($data['quantity'] ?? 0);
-            if ($quantity < 1) {
-                return response()->json(['message' => 'กรุณาเลือกจำนวนบัตร'], 422);
-            }
-            if ($quantity > $maxTickets) {
-                return response()->json(['message' => "จองได้สูงสุด {$maxTickets} ใบต่อครั้ง"], 422);
+            if (! $concert || ! $zone) {
+                return response()->json(['message' => 'ไม่พบคอนเสิร์ตหรือโซนที่เลือก'], Response::HTTP_NOT_FOUND);
             }
 
-            $booking = $this->createBooking($customerId, (int) $concert->c_id, [], [
-                ['zone_id' => $zone->z_id, 'quantity' => $quantity],
-            ]);
+            // ปล่อยที่นั่งที่หมดเวลาก่อน เพื่อให้จองที่นั่งเดิมได้ทันทีที่ครบเวลา
+            Booking::releaseExpired($concert->c_id);
 
-            return response()->json([
-                'booking_id' => $booking->b_id,
-                'redirect'   => url('/payment?booking_id=' . $booking->b_id),
-            ], 201);
+            // จองได้เฉพาะคอนเสิร์ตที่เปิดขายอยู่ ยังอยู่ในช่วงขายบัตร ยังไม่ถึงเวลาแสดง และบัตรยังไม่หมด
+            if (! $concert->canBook()) {
+                return response()->json(['message' => $concert->bookingBlockedMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            /* --- End: ตรวจคอนเสิร์ตและโซนที่เลือก --- */
+
+            $maxTickets = (int) ($concert->max_ticket_per_order ?: self::DEFAULT_MAX_TICKETS_PER_ORDER);
+            $customerId = (int) $request->user()->u_id;
+
+            return $zone->isStanding()
+                ? $this->reserveStandingZone($customerId, $concert, $zone, (int) ($data['quantity'] ?? 0), $maxTickets)
+                : $this->reserveSeatedZone($customerId, $concert, $zone, $data['seats'] ?? [], $maxTickets);
+        } catch (Throwable $exception) {
+            $this->handleUnexpectedError($exception, 'จองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
-
-        // ── โซนนั่ง: จองตามที่นั่งที่เลือก ──
-        $labels = array_values(array_unique($data['seats'] ?? []));
-        if (count($labels) === 0) {
-            return response()->json(['message' => 'กรุณาเลือกที่นั่ง'], 422);
-        }
-        if (count($labels) > $maxTickets) {
-            return response()->json(['message' => "จองได้สูงสุด {$maxTickets} ที่นั่งต่อครั้ง"], 422);
-        }
-
-        // แปลงป้ายที่นั่ง (แถว + เลข) เป็นรหัสที่นั่งของโซนนี้
-        $placeholders = implode(',', array_fill(0, count($labels), '?'));
-        $seatIds = Seat::where('s_zone_id', $zone->z_id)
-            ->whereRaw("CONCAT(`row`, `number`) IN ({$placeholders})", $labels)
-            ->pluck('s_id')
-            ->all();
-
-        if (count($seatIds) !== count($labels)) {
-            return response()->json(['message' => 'ไม่พบที่นั่งบางรายการในโซนนี้'], 422);
-        }
-
-        $booking = $this->createBooking($customerId, (int) $concert->c_id, $seatIds);
-
-        return response()->json([
-            'booking_id' => $booking->b_id,
-            'redirect'   => url('/payment?booking_id=' . $booking->b_id),
-        ], 201);
     }
 
     /**
@@ -474,11 +282,495 @@ class BookingController extends Controller
      * @param int $customerId รหัสลูกค้า
      * @return Collection ของ Booking
      */
-    public function getBookingHistory(int $customerId)
+    public function getBookingHistory(int $customerId): Collection
     {
         return Booking::with(['concert', 'bookingSeats', 'customerOrder'])
             ->where('b_user_id', $customerId)
             ->orderBy('booking_date', 'desc')
             ->get();
+    }
+
+    /**
+     * findConcertForPage($request)
+     * หาคอนเสิร์ตของหน้านี้: ตาม concert_id ที่ส่งมา ถ้าไม่ส่งมาใช้คอนเสิร์ตที่เปิดขายและใกล้ถึงวันแสดงที่สุด
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @return Concert|null คอนเสิร์ตที่พบ (null ถ้าไม่มี)
+     */
+    private function findConcertForPage(Request $request): ?Concert
+    {
+        $concertId = (int) $request->query('concert_id');
+
+        if ($concertId) {
+            return (new ConcertController)->getConcertDetail($concertId);
+        }
+
+        return Concert::with(['organization', 'zones'])
+            ->whereDisplayStatus(Concert::STATUS_ON_SALE)   // คอนเสิร์ตที่จองได้จริงตอนนี้
+            ->orderBy('event_datetime', 'asc')
+            ->first();
+    }
+
+    /**
+     * buildBookingZone($zone, $ownLockedSeatIds)
+     * ข้อมูลโซนสำหรับหน้าเลือกที่นั่ง (ผังที่นั่ง ราคา ที่ว่าง)
+     *
+     * @param Zone $zone โซนที่ต้องการ
+     * @param array $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
+     * @return array ข้อมูลโซนที่ JS หน้า booking ใช้
+     */
+    private function buildBookingZone(Zone $zone, array $ownLockedSeatIds): array
+    {
+        $snapshot = $this->zoneSeatSnapshot($zone, $ownLockedSeatIds);
+
+        return [
+            'zone_id' => $zone->z_id,   // ชื่อ key เดิมที่ JS หน้า booking ใช้ส่งกลับมาตอนจอง
+            'name' => $zone->name,
+            'zone_type' => $zone->zone_type,
+            'price' => (int) $zone->price,
+            'seats' => $snapshot['seats'],
+            'capacity' => $snapshot['capacity'],   // ใช้คิดสีป้ายที่นั่งว่าง (<= 30% = เหลือง)
+            'color' => $zone->color,
+            'rows' => $snapshot['rows'],
+            'columns' => $snapshot['columns'],
+            'occupied' => $snapshot['occupied'],
+            'pending' => $snapshot['pending'],
+        ];
+    }
+
+    /**
+     * buildDetailZone($zone)
+     * ข้อมูลโซนสำหรับหน้ารายละเอียดคอนเสิร์ต (ราคา และจำนวนที่ว่าง)
+     *
+     * @param Zone $zone โซนที่ต้องการ
+     * @return array ข้อมูลโซนสำหรับตารางโซน
+     */
+    private function buildDetailZone(Zone $zone): array
+    {
+        return [
+            'zone_id' => $zone->z_id,
+            'name' => $zone->name,
+            'price' => (int) $zone->price,
+            'color' => $zone->color,
+            'seats' => $zone->getAvailableCapacity(),
+            'capacity' => $zone->isStanding() ? (int) $zone->capacity : $zone->seats()->count(),
+        ];
+    }
+
+    /**
+     * getOwnLockedSeatIds($request, $concert)
+     * ที่นั่งที่ผู้ใช้คนนี้ล็อกไว้เองและยังไม่ชำระ: ไม่นับเป็น "คนอื่นกำลังชำระเงิน" (สีส้ม) แต่ยังเลือกซ้ำไม่ได้
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param Concert $concert คอนเสิร์ตที่เปิดหน้าอยู่
+     * @return array รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง (ว่างถ้ายังไม่ login)
+     */
+    private function getOwnLockedSeatIds(Request $request, Concert $concert): array
+    {
+        $user = $request->user();
+        if (! $user) {
+            return [];
+        }
+
+        return BookingSeat::whereHas('booking', function ($query) use ($user, $concert) {
+            $query->where('b_user_id', $user->u_id)
+                ->whereIn('b_zone_id', $concert->zones->pluck('z_id'))
+                ->where('status', Booking::STATUS_PENDING_PAYMENT);
+        })->pluck('bs_seat_id')->map(fn ($seatId) => (int) $seatId)->all();
+    }
+
+    /**
+     * zoneSeatSnapshot($zone, $ownLockedSeatIds)
+     * สถานะที่นั่งปัจจุบันของโซน: จำนวนที่ว่าง ความจุ แถว เลขที่นั่ง ที่นั่งที่ขายแล้ว และที่นั่งที่คนอื่นกำลังทำรายการ (สีส้ม)
+     * ใช้ทั้งตอนเปิดหน้าจองและตอนหน้าเว็บขอข้อมูลล่าสุด (getSeatStatus)
+     *
+     * @param Zone $zone โซนที่ต้องการ
+     * @param array $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
+     * @return array seats, capacity, rows, columns, occupied, pending
+     */
+    private function zoneSeatSnapshot(Zone $zone, array $ownLockedSeatIds): array
+    {
+        // โซนยืน: ไม่มีผังที่นั่ง ใช้ความจุตามที่ตั้งไว้ในโซน
+        if ($zone->isStanding()) {
+            return [
+                'seats' => $zone->getAvailableCapacity(),
+                'capacity' => (int) $zone->capacity,
+                'rows' => [],
+                'columns' => [],
+                'occupied' => [],
+                'pending' => [],
+            ];
+        }
+
+        // โซนนั่ง: ผังที่นั่งจริงของโซน (แยกตามโซน) ความจุ = จำนวนที่นั่งทั้งหมด
+        $seats = $zone->seats()->get(['s_id', 'row', 'number', 'seat_booking_status', 'seat_status']);
+        $labels = $this->classifySeatLabels($seats, $ownLockedSeatIds);
+
+        return [
+            'seats' => $zone->getAvailableSeats()->count(),
+            'capacity' => $seats->count(),
+            'rows' => $seats->pluck('row')->unique()->sort()->values()->all(),
+            'columns' => $seats->pluck('number')->unique()->sort()->values()->all(),
+            'occupied' => $labels['occupied'],
+            'pending' => $labels['pending'],
+        ];
+    }
+
+    /**
+     * classifySeatLabels($seats, $ownLockedSeatIds)
+     * แยกป้ายที่นั่งเป็น "เลือกไม่ได้" (ขายแล้ว/ปิดใช้งาน) และ "คนอื่นกำลังทำรายการ" (ล็อกอยู่ แสดงสีส้ม)
+     *
+     * @param Collection $seats ที่นั่งของโซน
+     * @param array $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
+     * @return array occupied, pending (รายการป้ายที่นั่ง เช่น A1)
+     */
+    private function classifySeatLabels(Collection $seats, array $ownLockedSeatIds): array
+    {
+        $occupied = [];
+        $pending = [];
+
+        foreach ($seats as $seat) {
+            $label = $seat->label();
+            $isLocked = $seat->seat_booking_status === Seat::STATUS_LOCKED;
+            $isOwnLock = in_array((int) $seat->s_id, $ownLockedSeatIds, true);
+
+            if ($isLocked && ! $isOwnLock) {
+                $pending[] = $label;
+            } elseif ($isLocked || $seat->seat_booking_status === Seat::STATUS_SOLD || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
+                // ที่นั่งที่ถูกจอง/ขายแล้ว หรือที่นั่งที่ปิดใช้งาน (disabled / blocked) เลือกไม่ได้
+                $occupied[] = $label;
+            }
+        }
+
+        return ['occupied' => $occupied, 'pending' => $pending];
+    }
+
+    /**
+     * sumStandingQuantities($standingItems)
+     * รวมจำนวนบัตรยืนตามโซน
+     *
+     * @param array $standingItems [['zone_id' => ..., 'quantity' => ...]]
+     * @return array [รหัสโซน => จำนวนบัตรรวม]
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 เมื่อรายการไม่ถูกต้อง
+     */
+    private function sumStandingQuantities(array $standingItems): array
+    {
+        $standingQuantities = [];
+
+        foreach ($standingItems as $item) {
+            $zoneId = is_array($item) ? (int) ($item['zone_id'] ?? 0) : 0;
+            $quantity = is_array($item) ? (int) ($item['quantity'] ?? self::DEFAULT_STANDING_QUANTITY) : 0;
+
+            if ($zoneId < 1 || $quantity < 1) {
+                abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'รายการบัตรยืนไม่ถูกต้อง');
+            }
+
+            $standingQuantities[$zoneId] = ($standingQuantities[$zoneId] ?? 0) + $quantity;
+        }
+
+        return $standingQuantities;
+    }
+
+    /**
+     * assertSingleZoneRequest($seatIds, $standingQuantities)
+     * ตรวจว่าจองเพียง 1 โซน และมีรายการที่ต้องการจองจริง
+     *
+     * @param array $seatIds รหัสที่นั่งที่จอง
+     * @param array $standingQuantities [รหัสโซน => จำนวนบัตรยืน]
+     * @return void
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 เมื่อจองหลายโซนหรือไม่มีรายการ
+     */
+    private function assertSingleZoneRequest(array $seatIds, array $standingQuantities): void
+    {
+        if (($seatIds && $standingQuantities) || count($standingQuantities) > 1) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'จองได้ครั้งละ 1 โซนเท่านั้น');
+        }
+
+        if (! $seatIds && ! $standingQuantities) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'ไม่มีรายการที่ต้องการจอง');
+        }
+    }
+
+    /**
+     * createBookingRecords($customerId, $concertId, $seatIds, $standingQuantities)
+     * สร้างข้อมูลการจองทั้งหมดในธุรกรรมเดียว: ล็อกที่นั่งหรือจำนวนบัตรยืน สร้าง booking ล็อกที่นั่ง และกันจำนวนบัตรยืน
+     *
+     * @param int $customerId รหัสลูกค้า
+     * @param int $concertId รหัสคอนเสิร์ต
+     * @param array $seatIds รหัสที่นั่งที่จอง (โซนนั่ง)
+     * @param array $standingQuantities [รหัสโซน => จำนวนบัตรยืน] (โซนยืน)
+     * @return Booking ที่สร้างขึ้น
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 ที่นั่ง/บัตรไม่พอ, 422 รายการไม่ถูกต้อง
+     */
+    private function createBookingRecords(int $customerId, int $concertId, array $seatIds, array $standingQuantities): Booking
+    {
+        /* --- Start: ล็อกที่นั่งหรือจำนวนบัตรที่ต้องการจอง --- */
+        $reservation = $seatIds
+            ? $this->lockSeatedReservation($concertId, $seatIds)
+            : $this->lockStandingReservation($concertId, $standingQuantities);
+        /* --- End: ล็อกที่นั่งหรือจำนวนบัตรที่ต้องการจอง --- */
+
+        $booking = $this->persistBooking(
+            $customerId,
+            $concertId,
+            $reservation['zone'],
+            $reservation['quantity'],
+            $reservation['standingQuantity']
+        );
+
+        // โซนที่นั่ง: ล็อก Seat + บันทึก BookingSeat + SeatLockLog
+        $this->lockSeatsForBooking($booking, $reservation['seats']);
+
+        // โซนยืน: กันจำนวนบัตรไว้จนกว่าจะชำระเงินหรือหมดเวลา
+        $reservation['inventory']?->hold($reservation['quantity']);
+
+        return $booking;
+    }
+
+    /**
+     * lockSeatedReservation($concertId, $seatIds)
+     * ล็อกแถวที่นั่งที่เลือก (กันผู้ใช้ 2 คนจองที่นั่งเดียวกันพร้อมกัน) และตรวจว่าที่นั่งทั้งหมดอยู่โซนเดียวกันและว่างอยู่
+     *
+     * @param int $concertId รหัสคอนเสิร์ต
+     * @param array $seatIds รหัสที่นั่งที่จอง
+     * @return array zone, quantity, seats, inventory, standingQuantity
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 ที่นั่งไม่ว่าง, 422 ไม่พบที่นั่งหรือจองหลายโซน
+     */
+    private function lockSeatedReservation(int $concertId, array $seatIds): array
+    {
+        // lockForUpdate: เรียงตามรหัสเพื่อไม่ให้เกิด deadlock
+        $seats = Seat::query()->whereIn('s_id', $seatIds)->orderBy('s_id')->lockForUpdate()->get();
+
+        if ($seats->count() !== count($seatIds)) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'ไม่พบที่นั่งบางรายการ');
+        }
+        if ($seats->pluck('s_zone_id')->unique()->count() !== 1) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'จองได้ครั้งละ 1 โซนเท่านั้น');
+        }
+
+        $zone = Zone::query()->whereKey($seats->first()->s_zone_id)->where('z_concert_id', $concertId)->firstOrFail();
+
+        foreach ($seats as $seat) {
+            if ($seat->seat_booking_status !== Seat::STATUS_AVAILABLE || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
+                abort(Response::HTTP_CONFLICT, "ที่นั่ง {$seat->label()} ไม่ว่างแล้ว กรุณาเลือกที่นั่งใหม่");
+            }
+        }
+
+        return [
+            'zone' => $zone,
+            'quantity' => $seats->count(),
+            'seats' => $seats,
+            'inventory' => null,
+            'standingQuantity' => null,
+        ];
+    }
+
+    /**
+     * lockStandingReservation($concertId, $standingQuantities)
+     * ล็อกแถว zone_inventory ของโซนยืนและตรวจว่าจำนวนบัตรคงเหลือพอ
+     *
+     * @param int $concertId รหัสคอนเสิร์ต
+     * @param array $standingQuantities [รหัสโซน => จำนวนบัตรยืน] (มี 1 โซน)
+     * @return array zone, quantity, seats, inventory, standingQuantity
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 บัตรไม่พอ, 422 ไม่ใช่โซนยืน
+     */
+    private function lockStandingReservation(int $concertId, array $standingQuantities): array
+    {
+        $zoneId = (int) array_key_first($standingQuantities);
+        $quantity = $standingQuantities[$zoneId];
+        $zone = Zone::query()->whereKey($zoneId)->where('z_concert_id', $concertId)->firstOrFail();
+
+        if (! $zone->isStanding()) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'รายการบัตรยืนไม่ถูกต้อง');
+        }
+
+        $inventory = ZoneInventory::lockForZone((int) $zone->z_id);
+        if ($inventory->available((int) $zone->capacity) < $quantity) {
+            abort(Response::HTTP_CONFLICT, "โซน {$zone->name} เหลือบัตรไม่พอ");
+        }
+
+        return [
+            'zone' => $zone,
+            'quantity' => $quantity,
+            'seats' => collect(),
+            'inventory' => $inventory,
+            'standingQuantity' => $quantity,
+        ];
+    }
+
+    /**
+     * persistBooking($customerId, $concertId, $zone, $quantity, $standingQuantity)
+     * บันทึก Booking (1 การจอง = 1 โซน) พร้อม snapshot ชื่อโซนและราคา และจองเลขคำสั่งซื้อไว้
+     *
+     * @param int $customerId รหัสลูกค้า
+     * @param int $concertId รหัสคอนเสิร์ต
+     * @param Zone $zone โซนที่จอง
+     * @param int $quantity จำนวนบัตรที่จอง
+     * @param int|null $standingQuantity จำนวนบัตรยืน (null ถ้าเป็นโซนนั่ง)
+     * @return Booking การจองที่สร้างขึ้น
+     */
+    private function persistBooking(int $customerId, int $concertId, Zone $zone, int $quantity, ?int $standingQuantity): Booking
+    {
+        $unitPrice = (float) $zone->price;
+
+        // schema 3.5.1: จองเลขคำสั่งซื้อไว้ที่ booking.order_code_reserved ตั้งแต่สร้างการจอง (ล็อกแถวคอนเสิร์ตกันเลขซ้ำ)
+        $concert = Concert::query()->whereKey($concertId)->lockForUpdate()->firstOrFail();
+
+        return Booking::create([
+            'booking_code' => self::BOOKING_CODE_PREFIX.strtoupper(Str::random(self::BOOKING_CODE_RANDOM_LENGTH)),
+            'order_code_reserved' => Booking::generateOrderCode($concert),
+            'b_user_id' => $customerId,
+            'b_zone_id' => $zone->z_id,
+            'booking_date' => now(),
+            'total_amount' => $unitPrice * $quantity,
+            'status' => Booking::STATUS_PENDING_PAYMENT,
+            'expiry_time' => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
+            'zone_price_snapshot' => $unitPrice,
+            'zone_name_snapshot' => $zone->name,
+            'standing_quantity' => $standingQuantity,
+        ]);
+    }
+
+    /**
+     * lockSeatsForBooking($booking, $seats)
+     * ล็อกที่นั่ง บันทึก BookingSeat และ SeatLockLog ของการจองนี้
+     *
+     * @param Booking $booking การจองที่สร้างแล้ว
+     * @param Collection $seats ที่นั่งที่จอง (ว่างสำหรับโซนยืน)
+     * @return void
+     */
+    private function lockSeatsForBooking(Booking $booking, Collection $seats): void
+    {
+        foreach ($seats as $seat) {
+            $seat->lockSeat();
+
+            BookingSeat::create([
+                'bs_booking_id' => $booking->b_id,
+                'bs_seat_id' => $seat->s_id,
+                'seat_label_snapshot' => $seat->label(),
+            ]);
+
+            SeatLockLog::create([
+                'sll_booking_id' => $booking->b_id,
+                'sll_seat_id' => $seat->s_id,
+                'locked_at' => now(),
+                'expires_at' => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
+            ]);
+        }
+    }
+
+    /**
+     * reserveStandingZone($customerId, $concert, $zone, $quantity, $maxTickets)
+     * จองโซนยืนตามจำนวนบัตร
+     *
+     * @param int $customerId รหัสลูกค้า
+     * @param Concert $concert คอนเสิร์ตที่จอง
+     * @param Zone $zone โซนยืนที่เลือก
+     * @param int $quantity จำนวนบัตรที่ต้องการ
+     * @param int $maxTickets จำนวนบัตรสูงสุดต่อครั้ง
+     * @return JsonResponse ลิงก์ไปหน้าชำระเงิน หรือข้อความผิดพลาด
+     */
+    private function reserveStandingZone(int $customerId, Concert $concert, Zone $zone, int $quantity, int $maxTickets): JsonResponse
+    {
+        if ($quantity < 1) {
+            return response()->json(['message' => 'กรุณาเลือกจำนวนบัตร'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if ($quantity > $maxTickets) {
+            return response()->json(['message' => "จองได้สูงสุด {$maxTickets} ใบต่อครั้ง"], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $booking = $this->createBooking($customerId, (int) $concert->c_id, [], [
+            ['zone_id' => $zone->z_id, 'quantity' => $quantity],
+        ]);
+
+        return $this->buildBookingCreatedResponse($booking);
+    }
+
+    /**
+     * reserveSeatedZone($customerId, $concert, $zone, $seatLabels, $maxTickets)
+     * จองโซนนั่งตามป้ายที่นั่งที่เลือก (เช่น A1, A2)
+     *
+     * @param int $customerId รหัสลูกค้า
+     * @param Concert $concert คอนเสิร์ตที่จอง
+     * @param Zone $zone โซนนั่งที่เลือก
+     * @param array $seatLabels ป้ายที่นั่งที่เลือก
+     * @param int $maxTickets จำนวนที่นั่งสูงสุดต่อครั้ง
+     * @return JsonResponse ลิงก์ไปหน้าชำระเงิน หรือข้อความผิดพลาด
+     */
+    private function reserveSeatedZone(int $customerId, Concert $concert, Zone $zone, array $seatLabels, int $maxTickets): JsonResponse
+    {
+        $labels = array_values(array_unique($seatLabels));
+
+        if (count($labels) === 0) {
+            return response()->json(['message' => 'กรุณาเลือกที่นั่ง'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if (count($labels) > $maxTickets) {
+            return response()->json(['message' => "จองได้สูงสุด {$maxTickets} ที่นั่งต่อครั้ง"], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $seatIds = $this->findSeatIdsByLabels($zone, $labels);
+        if (count($seatIds) !== count($labels)) {
+            return response()->json(['message' => 'ไม่พบที่นั่งบางรายการในโซนนี้'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $booking = $this->createBooking($customerId, (int) $concert->c_id, $seatIds);
+
+        return $this->buildBookingCreatedResponse($booking);
+    }
+
+    /**
+     * findSeatIdsByLabels($zone, $labels)
+     * แปลงป้ายที่นั่ง (แถว + เลข) เป็นรหัสที่นั่งของโซนนี้
+     *
+     * @param Zone $zone โซนที่เลือก
+     * @param array $labels ป้ายที่นั่ง เช่น ['A1', 'A2']
+     * @return array รหัสที่นั่งที่พบ
+     */
+    private function findSeatIdsByLabels(Zone $zone, array $labels): array
+    {
+        $placeholders = implode(',', array_fill(0, count($labels), '?'));
+
+        return Seat::where('s_zone_id', $zone->z_id)
+            ->whereRaw("CONCAT(`row`, `number`) IN ({$placeholders})", $labels)
+            ->pluck('s_id')
+            ->all();
+    }
+
+    /**
+     * buildBookingCreatedResponse($booking)
+     * คำตอบเมื่อจองสำเร็จ: รหัสการจองและลิงก์ไปหน้าชำระเงิน
+     *
+     * @param Booking $booking การจองที่สร้างแล้ว
+     * @return JsonResponse { booking_id, redirect }
+     */
+    private function buildBookingCreatedResponse(Booking $booking): JsonResponse
+    {
+        return response()->json([
+            'booking_id' => $booking->b_id,
+            'redirect' => url(self::PAYMENT_PATH.$booking->b_id),
+        ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * handleUnexpectedError($exception, $message)
+     * จัดการข้อผิดพลาดที่ไม่คาดคิด: บันทึก log แล้วตอบ 500 พร้อมข้อความที่เข้าใจได้
+     * ข้อผิดพลาดที่ Laravel จัดการเองอยู่แล้ว (abort, ไม่พบข้อมูล, ตรวจข้อมูลไม่ผ่าน) ถูกส่งต่อโดยไม่แปลง
+     *
+     * @param Throwable $exception ข้อผิดพลาดที่เกิดขึ้น
+     * @param string $message ข้อความแจ้งผู้ใช้
+     * @return never
+     * @throws Throwable เมื่อเป็นข้อผิดพลาดที่ Laravel จัดการเอง
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 500 สำหรับข้อผิดพลาดอื่น
+     */
+    private function handleUnexpectedError(Throwable $exception, string $message): never
+    {
+        if ($exception instanceof HttpExceptionInterface
+            || $exception instanceof ModelNotFoundException
+            || $exception instanceof ValidationException) {
+            throw $exception;
+        }
+
+        report($exception);
+        abort(Response::HTTP_INTERNAL_SERVER_ERROR, $message);
     }
 }

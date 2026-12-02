@@ -501,16 +501,16 @@
       const concertId = @json($concert ? $concert->c_id : null);
       const maxTickets = @json($concert ? $concert->max_ticket_per_order : 4);
 
-      const defaultCols = Array.from({ length: 20 }, (_, i) => i + 1);
+      const defaultColumns = Array.from({ length: 20 }, (_, i) => i + 1);
 
       // จำนวนคอลัมน์ของโซน = เลขที่นั่งสูงสุดที่มีจริง (ถ้าไม่มีข้อมูลใช้ 20)
-      const colCount = (zone) => {
-        const nums = (zone && zone.cols ? zone.cols : []).map(Number).filter(n => !isNaN(n));
+      const columnCount = (zone) => {
+        const nums = (zone && zone.columns ? zone.columns : []).map(Number).filter(n => !isNaN(n));
         return nums.length ? Math.max(...nums) : 20;
       };
 
       return {
-        totalSeats: dbZones.length > 0 ? colCount(dbZones[0]) : 20,
+        totalSeats: dbZones.length > 0 ? columnCount(dbZones[0]) : 20,
         selectedSeats: [],
         selectedZone: null,
         isSubmitting: false,
@@ -571,8 +571,8 @@
          */
         selectZone(zone) {
           this.selectedZone = zone;
-          this.cols = (zone.cols && zone.cols.length) ? zone.cols : defaultCols;
-          this.totalSeats = colCount(zone);
+          this.columns = (zone.columns && zone.columns.length) ? zone.columns : defaultColumns;
+          this.totalSeats = columnCount(zone);
           this.rows = (zone.rows && zone.rows.length) ? zone.rows : ['A','B','C','D','E'];
           this.selectedSeats = [];
           this.standingQty = this.standingMax() > 0 ? 1 : 0;

@@ -51,13 +51,13 @@ Route::middleware('role:GUEST,USER')->group(function () {
     Route::get('/concerts/suggest', [ConcertController::class, 'suggest'])->name('concerts.suggest');
 
     // Route Concert-detail
-    Route::get('/concert-detail', [BookingController::class, 'detail']);
+    Route::get('/concert-detail', [BookingController::class, 'showConcertDetail']);
 
     // Route Booking
-    Route::get('/booking', [BookingController::class, 'index']);
+    Route::get('/booking', [BookingController::class, 'showBooking']);
 
     // สถานะที่นั่งล่าสุดของทุกโซน (JSON) ให้หน้า booking/concert-detail ดึงซ้ำตอน Real-time หลุดหรือเพิ่งเชื่อมต่อ
-    Route::get('/concerts/{concertId}/seat-status', [BookingController::class, 'seatStatus'])
+    Route::get('/concerts/{concertId}/seat-status', [BookingController::class, 'getSeatStatus'])
         ->whereNumber('concertId')
         ->middleware('throttle:120,1')
         ->name('concerts.seat-status');
@@ -106,7 +106,7 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
     // ===== BOOKING & PAYMENT =====
 
     // สร้างการจองจากที่นั่งที่เลือก (ล็อกที่นั่ง) แล้วไปหน้าชำระเงิน
-    Route::post('/bookings', [BookingController::class, 'store'])->name('bookings.store');
+    Route::post('/bookings', [BookingController::class, 'reserveBooking'])->name('bookings.store');
 
     // สร้างรายการชำระเงิน + ออกหมายเลขคำสั่งซื้อ (แสดงในหน้าต่าง QR)
     Route::post('/payments', [PaymentController::class, 'store'])->name('payments.store');
