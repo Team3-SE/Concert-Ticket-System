@@ -5,7 +5,7 @@
  * รวมและคำนวณข้อมูลรายงานการขายสำหรับแผงควบคุมผู้จัด
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 30/11/2569
- * Updated : 30/11/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 02/12/2569 67160434 จิตฏิยากร โสภา
  */
 
 namespace App\Services;
@@ -48,13 +48,14 @@ class OrganizerDashboardService
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
             ->where('ticket.status', 'valid')
-            ->whereBetween('ticket.created_at', [$range['start'], $range['end']])
+            ->whereBetween('concert.event_datetime', [$range['start'], $range['end']])
             ->count();
 
         $ticketCapacity = (int) DB::table('zone')
             ->join('concert', 'zone.z_concert_id', '=', 'concert.c_id')
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
+            ->whereBetween('concert.event_datetime', [$range['start'], $range['end']])
             ->sum('zone.capacity');
 
         $bookingQuery = DB::table('booking')
@@ -62,7 +63,7 @@ class OrganizerDashboardService
             ->join('concert', 'zone.z_concert_id', '=', 'concert.c_id')
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
-            ->whereBetween('booking.booking_date', [$range['start'], $range['end']]);
+            ->whereBetween('concert.event_datetime', [$range['start'], $range['end']]);
 
         $totalBookingCount = (clone $bookingQuery)->count();
         $expiredBookingCount = (clone $bookingQuery)
@@ -89,8 +90,15 @@ class OrganizerDashboardService
             'salesPercent' => $ticketCapacity > 0 ? ($ticketSoldCount / $ticketCapacity) * 100 : 0,
             'expiredBookingCount' => $expiredBookingCount,
             'expiredPercent' => $totalBookingCount > 0 ? ($expiredBookingCount / $totalBookingCount) * 100 : 0,
-            'concertCount' => Concert::where('c_organization_id', $organizationId)->whereNull('deleted_at')->count(),
-            'activeConcertCount' => Concert::where('c_organization_id', $organizationId)->whereNull('deleted_at')->where('status', 'ON_SALE')->count(),
+            'concertCount' => Concert::query()
+                ->where('c_organization_id', $organizationId)
+                ->whereBetween('event_datetime', [$range['start'], $range['end']])
+                ->count(),
+            'activeConcertCount' => Concert::query()
+                ->where('c_organization_id', $organizationId)
+                ->whereBetween('event_datetime', [$range['start'], $range['end']])
+                ->whereDisplayStatus(Concert::STATUS_ON_SALE)
+                ->count(),
             'chartData' => $chartData,
             'chartAxisMaximum' => $axisData['maximum'],
             'chartAxisLevels' => $axisData['levels'],
@@ -170,7 +178,7 @@ class OrganizerDashboardService
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
             ->where('payment.status', 'COMPLETED')
-            ->whereBetween('payment.created_at', [$start, $end])
+            ->whereBetween('concert.event_datetime', [$start, $end])
             ->sum('payment.amount');
     }
 
@@ -187,8 +195,8 @@ class OrganizerDashboardService
     {
         $range = $this->getMonthRange($year, $month);
         $rows = $this->getRevenueRows($organizationId, $range['start'], $range['end'])
-            ->selectRaw('DAY(payment.created_at) AS day_number, SUM(payment.amount) AS revenue')
-            ->groupBy(DB::raw('DAY(payment.created_at)'))
+            ->selectRaw('DAY(payment.updated_at) AS day_number, SUM(payment.amount) AS revenue')
+            ->groupBy(DB::raw('DAY(payment.updated_at)'))
             ->pluck('revenue', 'day_number');
 
         $dailyRevenue = [];
@@ -211,8 +219,8 @@ class OrganizerDashboardService
     {
         $range = $this->getYearRange($year);
         $rows = $this->getRevenueRows($organizationId, $range['start'], $range['end'])
-            ->selectRaw('MONTH(payment.created_at) AS month_number, SUM(payment.amount) AS revenue')
-            ->groupBy(DB::raw('MONTH(payment.created_at)'))
+            ->selectRaw('MONTH(payment.updated_at) AS month_number, SUM(payment.amount) AS revenue')
+            ->groupBy(DB::raw('MONTH(payment.updated_at)'))
             ->pluck('revenue', 'month_number');
 
         $monthlyRevenue = [];
@@ -240,7 +248,8 @@ class OrganizerDashboardService
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
             ->where('payment.status', 'COMPLETED')
-            ->whereBetween('payment.created_at', [$start, $end]);
+            // The schema updates updated_at when completion changes the payment status.
+            ->whereBetween('payment.updated_at', [$start, $end]);
     }
 
     /**
@@ -284,7 +293,7 @@ class OrganizerDashboardService
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
             ->where('payment.status', 'COMPLETED')
-            ->whereBetween('payment.created_at', [$start, $end])
+            ->whereBetween('concert.event_datetime', [$start, $end])
             ->selectRaw('payment.method, COUNT(*) AS payment_count')
             ->groupBy('payment.method')
             ->pluck('payment_count', 'method');

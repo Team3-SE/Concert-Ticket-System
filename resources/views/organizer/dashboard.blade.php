@@ -3,7 +3,7 @@
  * แผงควบคุม: รายงานภาพรวมการขาย – หน้าแรกของ Organizer หลัง login
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 27/10/2569
- * @Update Date 01/12/2569 67160434 จิตฏิยากร โสภา
+ * @Update Date 02/12/2569 67160434 จิตฏิยากร โสภา
 --}}
 @extends('layouts.backoffice')
 
@@ -17,43 +17,43 @@
 
     <form class="dashboard-filter" method="GET" action="{{ route('organizer.dashboard') }}">
       <label for="dashboard-view">มุมมอง:</label>
-      <div class="dashboard-custom-dropdown" data-dashboard-dropdown data-input-name="view" data-selected-value="{{ $viewMode }}">
+      <div class="cm-status-filter" data-dropdown data-input-name="view">
         <input type="hidden" name="view" value="{{ $viewMode }}">
-        <button class="dashboard-dropdown-button" type="button" aria-haspopup="listbox" aria-expanded="false" data-dashboard-dropdown-button>
+        <button id="dashboard-view" class="cm-status-toggle" type="button" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
           <span>{{ $viewMode === 'month' ? 'รายเดือน (Month)' : 'รายปี (Year)' }}</span>
-          <span class="dashboard-dropdown-arrow" aria-hidden="true"></span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
         </button>
-        <div class="dashboard-dropdown-menu" role="listbox" hidden data-dashboard-dropdown-menu>
-          <button type="button" role="option" data-dashboard-option data-value="month" @if($viewMode === 'month') aria-selected="true" @endif>รายเดือน (Month)</button>
-          <button type="button" role="option" data-dashboard-option data-value="year" @if($viewMode === 'year') aria-selected="true" @endif>รายปี (Year)</button>
+        <div class="cm-status-menu" data-dropdown-menu hidden>
+          <button type="button" data-dashboard-option data-value="month" @class(['is-selected' => $viewMode === 'month'])>รายเดือน (Month)</button>
+          <button type="button" data-dashboard-option data-value="year" @class(['is-selected' => $viewMode === 'year'])>รายปี (Year)</button>
         </div>
       </div>
 
       <span class="dashboard-period-label">ช่วงเวลา:</span>
       @if($viewMode === 'month')
-        <div class="dashboard-custom-dropdown" data-dashboard-dropdown data-input-name="month" data-selected-value="{{ $selectedMonth }}">
+        <div class="cm-status-filter" data-dropdown data-input-name="month">
           <input type="hidden" name="month" value="{{ $selectedMonth }}">
-          <button class="dashboard-dropdown-button" type="button" aria-haspopup="listbox" aria-expanded="false" data-dashboard-dropdown-button>
+          <button class="cm-status-toggle" type="button" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
             <span>{{ $monthNames[$selectedMonth] }}</span>
-            <span class="dashboard-dropdown-arrow" aria-hidden="true"></span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
           </button>
-          <div class="dashboard-dropdown-menu dashboard-dropdown-menu--month" role="listbox" hidden data-dashboard-dropdown-menu>
+          <div class="cm-status-menu" data-dropdown-menu hidden>
           @foreach($monthNames as $monthNumber => $monthName)
-            <button type="button" role="option" data-dashboard-option data-value="{{ $monthNumber }}" @if((int) $monthNumber === (int) $selectedMonth) aria-selected="true" @endif>{{ $monthName }}</button>
+            <button type="button" data-dashboard-option data-value="{{ $monthNumber }}" @class(['is-selected' => (int) $monthNumber === (int) $selectedMonth])>{{ $monthName }}</button>
           @endforeach
           </div>
         </div>
       @endif
 
-      <div class="dashboard-custom-dropdown" data-dashboard-dropdown data-input-name="year" data-selected-value="{{ $selectedYear }}">
+      <div class="cm-status-filter" data-dropdown data-input-name="year">
         <input type="hidden" name="year" value="{{ $selectedYear }}">
-        <button class="dashboard-dropdown-button" type="button" aria-haspopup="listbox" aria-expanded="false" data-dashboard-dropdown-button>
+        <button class="cm-status-toggle" type="button" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
           <span>ปี {{ $selectedYear }}</span>
-          <span class="dashboard-dropdown-arrow" aria-hidden="true"></span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
         </button>
-        <div class="dashboard-dropdown-menu dashboard-dropdown-menu--year" role="listbox" hidden data-dashboard-dropdown-menu>
+        <div class="cm-status-menu" data-dropdown-menu hidden>
         @foreach($availableYears as $buddhistYear)
-          <button type="button" role="option" data-dashboard-option data-value="{{ $buddhistYear }}" @if((int) $buddhistYear === (int) $selectedYear) aria-selected="true" @endif>ปี {{ $buddhistYear }}</button>
+          <button type="button" data-dashboard-option data-value="{{ $buddhistYear }}" @class(['is-selected' => (int) $buddhistYear === (int) $selectedYear])>ปี {{ $buddhistYear }}</button>
         @endforeach
         </div>
       </div>
@@ -147,8 +147,8 @@
 
     <div class="dashboard-payment-row">
       <div class="dashboard-payment-label">
-        <span>QR PromptPay</span>
-        <strong class="is-promptpay">{{ number_format($paymentData['promptpay'], 0) }}%</strong>
+        <span class="dashboard-payment-name">QR PromptPay</span>
+        <strong class="dashboard-payment-percentage is-promptpay">{{ number_format($paymentData['promptpay'], 0) }}%</strong>
       </div>
       <div class="dashboard-payment-track">
         <div class="dashboard-payment-bar is-promptpay" style="width: {{ number_format($paymentData['promptpay'], 1) }}%"></div>
@@ -157,8 +157,8 @@
 
     <div class="dashboard-payment-row">
       <div class="dashboard-payment-label">
-        <span>บัตรเครดิต / เดบิต (Credit/Debit)</span>
-        <strong class="is-credit">{{ number_format($paymentData['creditCard'], 0) }}%</strong>
+        <span class="dashboard-payment-name">บัตรเครดิต / เดบิต (Credit/Debit)</span>
+        <strong class="dashboard-payment-percentage is-credit">{{ number_format($paymentData['creditCard'], 0) }}%</strong>
       </div>
       <div class="dashboard-payment-track">
         <div class="dashboard-payment-bar is-credit" style="width: {{ number_format($paymentData['creditCard'], 1) }}%"></div>

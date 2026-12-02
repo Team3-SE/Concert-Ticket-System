@@ -5,7 +5,7 @@
  * แผงควบคุมของ Organizer: รายงานภาพรวมการขาย (หน้าแรกหลัง login)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 30/11/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 02/12/2569 67160434 จิตฏิยากร โสภา
  */
 
 namespace App\Http\Controllers\Organizer;
