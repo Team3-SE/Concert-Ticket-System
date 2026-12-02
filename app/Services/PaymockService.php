@@ -358,7 +358,7 @@ class PaymockService
             // COMPLETED
             $paidAmount = (float) ($data['amount'] ?? 0);
             if (abs($paidAmount - (float) $locked->amount) > 0.009) {
-                $this->recordAnomaly($booking, 'PAYMENT_AMOUNT_MISMATCH', $locked->pa_id,
+                $this->recordAnomaly($booking, SystemAnomaly::TYPE_PAYMENT_AMOUNT_MISMATCH, $locked->pa_id,
                     "ยอดที่ gateway รับ ({$paidAmount}) ไม่ตรงกับยอดที่ระบบเรียกเก็บ ({$locked->amount}) attempt #{$locked->pa_id}");
                 $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'AMOUNT_MISMATCH', 'gateway_snapshot' => $snapshot + ['anomaly' => 'amount_mismatch']]);
                 if ($booking !== null) {
@@ -369,7 +369,7 @@ class PaymockService
             }
 
             if ($booking === null || $booking->status !== Booking::STATUS_PENDING_PAYMENT) {
-                $this->recordAnomaly($booking, 'LATE_PAYMENT', $locked->pa_id,
+                $this->recordAnomaly($booking, SystemAnomaly::TYPE_PAYMENT_LATE, $locked->pa_id,
                     "ได้รับเงินจาก gateway หลังการจองหมดเวลา/ถูกยกเลิก (ที่นั่งถูกปล่อยแล้ว) attempt #{$locked->pa_id} ต้องคืนเงินหรือจัดการด้วยมือ");
                 $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'LATE_PAYMENT', 'gateway_snapshot' => $snapshot + ['anomaly' => 'late_payment']]);
 
@@ -422,7 +422,7 @@ class PaymockService
      * บันทึกความผิดปกติของการชำระเงินให้ผู้ดูแลระบบตรวจ (anomaly_code ซ้ำไม่ได้ จึงบันทึกครั้งเดียวต่อ attempt)
      *
      * @param Booking|null $booking null ได้ = ข้าม
-     * @param string $type สาเหตุภายใน ใช้ประกอบ anomaly_code (ค่า type ที่เก็บเป็น PAYMENT_FRAUD_CARD_TESTING เสมอ)
+     * @param string $type ค่า SystemAnomaly::TYPE_PAYMENT_* ใช้เก็บใน system_anomaly.type และประกอบ anomaly_code
      * @param int $attemptId รหัส payment_attempt
      * @param string $message ข้อความ
      * @return void ไม่มีค่าส่งกลับ
@@ -440,8 +440,8 @@ class PaymockService
             [
                 'sa_booking_id'        => $booking->b_id,
                 'sa_caused_by_user_id' => $booking->b_user_id,
-                'type'                 => SystemAnomaly::TYPE_PAYMENT_FRAUD_CARD_TESTING,   // schema มีแค่ PAYMENT_FRAUD_CARD_TESTING / SEAT_HOARDING_ABUSE
-                'message'              => "[{$type}] {$message}",
+                'type'                 => $type,
+                'message'              => $message,
                 'status'               => SystemAnomaly::STATUS_UNRESOLVED,
                 'detected_at'          => now(),
             ]

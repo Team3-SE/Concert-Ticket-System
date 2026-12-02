@@ -16,8 +16,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SystemAnomaly extends Model
 {
-    // system_anomaly.type (schema 3.5.1)
+    // system_anomaly.type (schema 3.6.0)
     public const TYPE_PAYMENT_FRAUD_CARD_TESTING = 'PAYMENT_FRAUD_CARD_TESTING';
+    public const TYPE_PAYMENT_AMOUNT_MISMATCH    = 'PAYMENT_AMOUNT_MISMATCH';   // ยอดที่ gateway แจ้งไม่ตรงกับ attempt
+    public const TYPE_PAYMENT_LATE               = 'PAYMENT_LATE';              // เงินเข้าหลัง booking/attempt หมดอายุ
     public const TYPE_SEAT_HOARDING_ABUSE        = 'SEAT_HOARDING_ABUSE';
 
     // system_anomaly.status (schema 3.5.1)
