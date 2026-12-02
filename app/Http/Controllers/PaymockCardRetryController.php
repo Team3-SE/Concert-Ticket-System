@@ -7,7 +7,11 @@ use App\Services\PaymockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Trusted server-to-server bridge used only by PayMock's hosted card retry. */
+/**
+ * Trusted server-to-server bridge used only by PayMock's hosted card retry.
+ * p_id = รหัส payment_attempt ที่ล้มเหลว (metadata.p_id ที่ส่งตอนสร้างรายการ), b_id = รหัสการจอง
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
+ */
 class PaymockCardRetryController extends Controller
 {
     public function handle(Request $request, PaymockService $paymock): JsonResponse

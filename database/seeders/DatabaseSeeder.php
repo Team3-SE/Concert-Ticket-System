@@ -2,11 +2,12 @@
 
 /**
  * DatabaseSeeder
- * ข้อมูลตัวอย่างสำหรับ schema 3.5.1 (องค์กร ผู้ใช้ทุกบทบาท คอนเสิร์ต โซน ที่นั่ง และการจองที่ชำระเงินแล้ว 1 รายการ)
+ * ข้อมูลตัวอย่างสำหรับ schema 3.6.0 (องค์กร ผู้ใช้ทุกบทบาท คอนเสิร์ต โซน ที่นั่ง และการจองที่ชำระเงินแล้ว 1 รายการ)
  * ทุกบัญชีใช้รหัสผ่าน Password123!
  * Author :
  * Created :
  * Updated : 10/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt)
  */
 
 namespace Database\Seeders;
@@ -207,12 +208,12 @@ class DatabaseSeeder extends Seeder
 
         $this->seedPaymentOrderAndTickets($seatBookingId, $vipSeats->pluck('s_id')->all(), 6000, 'C024');
 
-        $this->command->info('Seeded the v3.5.1 schema successfully.');
+        $this->command->info('Seeded the v3.6.0 schema successfully.');
     }
 
     /**
      * truncateSchema()
-     * ล้างข้อมูลทุกตารางของ schema 3.5.1 (ปิดการตรวจ foreign key ระหว่างล้าง)
+     * ล้างข้อมูลทุกตารางของ schema 3.6.0 (ปิดการตรวจ foreign key ระหว่างล้าง)
      * param : -
      * return : void
      */
@@ -225,7 +226,9 @@ class DatabaseSeeder extends Seeder
             'staff_concert',
             'seat_lock_log',
             'user_order',
-            'payment',
+            'payment_webhook_receipt',
+            'payment_attempt',
+            'payment_intent',
             'booking_seat',
             'seat',
             'zone_inventory',
@@ -325,18 +328,34 @@ class DatabaseSeeder extends Seeder
         $org = DB::table('organization')->where('org_id', $concert->c_organization_id)->first();
         $user = DB::table('app_user')->where('u_id', $booking->b_user_id)->first();
 
-        $paymentId = DB::table('payment')->insertGetId([
-            'p_booking_id' => $bookingId,
+        // 1 การจอง = 1 payment_intent, การชำระเงินที่สำเร็จ = payment_attempt ครั้งที่ 1
+        $intentId = DB::table('payment_intent')->insertGetId([
+            'pi_booking_id' => $bookingId,
             'amount' => $amount,
-            'method' => 'CREDIT_CARD',
-            'status' => 'COMPLETED',
-            'provider_transaction_id' => 'ch_' . strtolower(Str::random(24)),
+            'currency' => 'THB',
+            'status' => 'SUCCEEDED',
+            'order_code' => $booking->order_code_reserved,
         ]);
+
+        $attemptId = DB::table('payment_attempt')->insertGetId([
+            'pa_payment_intent_id' => $intentId,
+            'attempt_number' => 1,
+            'method' => 'CREDIT_CARD',
+            'amount' => $amount,
+            'currency' => 'THB',
+            'status' => 'COMPLETED',
+            'provider' => 'paymock',
+            'provider_transaction_id' => 'ch_' . strtolower(Str::random(24)),
+            'idempotency_key' => 'seed-pa-' . $bookingId . '-' . Str::lower(Str::random(8)),
+            'paid_at' => now(),
+        ]);
+
+        DB::table('payment_intent')->where('pi_id', $intentId)->update(['succeeded_attempt_id' => $attemptId]);
 
         $orderId = DB::table('user_order')->insertGetId([
             'order_code' => $booking->order_code_reserved,
             'uo_booking_id' => $bookingId,
-            'uo_payment_id' => $paymentId,
+            'uo_payment_attempt_id' => $attemptId,
             'concert_name_snapshot' => $concert->name,
             'artist_snapshot' => $concert->artist,
             'venue_snapshot' => $concert->venue,

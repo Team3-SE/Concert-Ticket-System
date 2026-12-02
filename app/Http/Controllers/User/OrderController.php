@@ -35,7 +35,7 @@ class OrderController extends Controller
             'booking.concert',
             'booking.bookingSeats',
             'validTickets',
-            'payment',
+            'paymentAttempt',
         ])
             ->whereHas('booking', fn ($q) => $q->where('b_user_id', $userId))
             ->orderBy('order_date', 'desc')
@@ -64,7 +64,7 @@ class OrderController extends Controller
                     'zones' => $zones,
                     'ticket_count' => $order->validTickets?->count() ?: (int) $order->quantity,
                     'order_date' => $this->formatThaiDateTime($order->order_date),
-                    'total_amount' => number_format((float) ($order->payment?->amount ?? $booking?->total_amount ?? 0), 0),
+                    'total_amount' => number_format((float) ($order->paymentAttempt?->amount ?? $booking?->total_amount ?? 0), 0),
                 ];
             });
 

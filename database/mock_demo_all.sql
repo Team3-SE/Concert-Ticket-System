@@ -15,6 +15,7 @@
 --   - จำนวนบัตรยืนที่ขายแล้วเก็บใน zone_inventory.sold, สถานะที่นั่ง/ตั๋วเป็นตัวพิมพ์เล็ก (available, sold, valid)
 -- Author : 67160292 ธีรเมธ พลสาย
 -- Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
+-- Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt ตาม schema v3.6.0)
 -- =====================================================================
 USE concert_db;
 SET SQL_SAFE_UPDATES = 0;
@@ -24,7 +25,9 @@ TRUNCATE TABLE `ticket`;
 TRUNCATE TABLE `staff_concert`;
 TRUNCATE TABLE `seat_lock_log`;
 TRUNCATE TABLE `user_order`;
-TRUNCATE TABLE `payment`;
+TRUNCATE TABLE `payment_webhook_receipt`;
+TRUNCATE TABLE `payment_attempt`;
+TRUNCATE TABLE `payment_intent`;
 TRUNCATE TABLE `booking_seat`;
 TRUNCATE TABLE `seat`;
 TRUNCATE TABLE `zone_inventory`;
@@ -2751,33 +2754,61 @@ INSERT INTO `booking_seat` (`bs_booking_id`, `bs_seat_id`, `seat_label_snapshot`
 (9, 523, 'A5'),
 (9, 524, 'A6');
 
-INSERT INTO `payment` (`p_id`, `p_booking_id`, `amount`, `method`, `status`, `provider_transaction_id`, `payment_metadata`, `created_at`) VALUES
-(1, 1, 9030, 'PROMPTPAY', 'COMPLETED', 'pp_demo000001', '{"orderCode": "ORD-C000001-000001", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 7197 MINUTE)),
-(2, 2, 9030, 'CREDIT_CARD', 'COMPLETED', 'ch_demo000002', '{"orderCode": "ORD-C000005-000001", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 4317 MINUTE)),
-(3, 3, 3630, 'PROMPTPAY', 'COMPLETED', 'pp_demo000003', '{"orderCode": "ORD-C000004-000001", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 2877 MINUTE)),
-(4, 4, 5630, 'PROMPTPAY', 'COMPLETED', 'pp_demo000004', '{"orderCode": "ORD-C000009-000001", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 357 MINUTE)),
-(5, 5, 5030, 'CREDIT_CARD', 'FAILED', NULL, NULL, DATE_SUB(NOW(), INTERVAL 5756 MINUTE)),
-(6, 6, 16030, 'CREDIT_CARD', 'COMPLETED', 'ch_demo000006', '{"orderCode": "ORD-C000002-000001", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 8637 MINUTE)),
-(7, 7, 7030, 'PROMPTPAY', 'COMPLETED', 'pp_demo000007', '{"orderCode": "ORD-C000003-000001", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 1437 MINUTE)),
-(8, 8, 3630, 'PROMPTPAY', 'COMPLETED', 'pp_demo000008', '{"orderCode": "ORD-C000009-000002", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 717 MINUTE)),
-(9, 9, 11030, 'CREDIT_CARD', 'COMPLETED', 'ch_demo000009', '{"orderCode": "ORD-C000006-000001", "serviceFee": 30}', DATE_SUB(NOW(), INTERVAL 28797 MINUTE)),
-(10, 10, 225000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000010', '{"orderCode": "ORD-C000001-000002"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(11, 11, 240000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000011', '{"orderCode": "ORD-C000002-000002"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(12, 12, 450000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000012', '{"orderCode": "ORD-C000004-000002"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(13, 13, 875600, 'PROMPTPAY', 'COMPLETED', 'pp_demo000013', '{"orderCode": "ORD-C000006-000002"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(14, 14, 354000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000014', '{"orderCode": "ORD-C000009-000003"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(15, 15, 495000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000015', '{"orderCode": "ORD-C000011-000001"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(16, 16, 472500, 'PROMPTPAY', 'COMPLETED', 'pp_demo000016', '{"orderCode": "ORD-C000012-000001"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(17, 17, 1050000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000017', '{"orderCode": "ORD-C000016-000001"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(18, 18, 2400, 'PROMPTPAY', 'COMPLETED', 'pp_demo000018', '{"orderCode": "ORD-C000009-000004"}', DATE_SUB(NOW(), INTERVAL 357 MINUTE)),
-(19, 19, 4400, 'CREDIT_CARD', 'COMPLETED', 'ch_demo000019', '{"orderCode": "ORD-C000006-000003"}', DATE_SUB(NOW(), INTERVAL 28797 MINUTE)),
-(20, 20, 216000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000020', '{"orderCode": "ORD-C000002-000003"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(21, 21, 1346400, 'PROMPTPAY', 'COMPLETED', 'pp_demo000021', '{"orderCode": "ORD-C000004-000003"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(22, 22, 1000000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000022', '{"orderCode": "ORD-C000004-000004"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(23, 23, 1500000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000023', '{"orderCode": "ORD-C000016-000002"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
-(24, 24, 1440000, 'PROMPTPAY', 'COMPLETED', 'pp_demo000024', '{"orderCode": "ORD-C000016-000003"}', DATE_SUB(NOW(), INTERVAL 10080 MINUTE));
+INSERT INTO `payment_intent` (`pi_id`, `pi_booking_id`, `amount`, `currency`, `status`, `order_code`, `created_at`) VALUES
+(1, 1, 9030, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 1), DATE_SUB(NOW(), INTERVAL 7197 MINUTE)),
+(2, 2, 9030, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 2), DATE_SUB(NOW(), INTERVAL 4317 MINUTE)),
+(3, 3, 3630, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 3), DATE_SUB(NOW(), INTERVAL 2877 MINUTE)),
+(4, 4, 5630, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 4), DATE_SUB(NOW(), INTERVAL 357 MINUTE)),
+(5, 5, 5030, 'THB', 'REQUIRES_PAYMENT_METHOD', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 5), DATE_SUB(NOW(), INTERVAL 5756 MINUTE)),
+(6, 6, 16030, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 6), DATE_SUB(NOW(), INTERVAL 8637 MINUTE)),
+(7, 7, 7030, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 7), DATE_SUB(NOW(), INTERVAL 1437 MINUTE)),
+(8, 8, 3630, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 8), DATE_SUB(NOW(), INTERVAL 717 MINUTE)),
+(9, 9, 11030, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 9), DATE_SUB(NOW(), INTERVAL 28797 MINUTE)),
+(10, 10, 225000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 10), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(11, 11, 240000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 11), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(12, 12, 450000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 12), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(13, 13, 875600, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 13), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(14, 14, 354000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 14), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(15, 15, 495000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 15), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(16, 16, 472500, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 16), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(17, 17, 1050000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 17), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(18, 18, 2400, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 18), DATE_SUB(NOW(), INTERVAL 357 MINUTE)),
+(19, 19, 4400, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 19), DATE_SUB(NOW(), INTERVAL 28797 MINUTE)),
+(20, 20, 216000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 20), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(21, 21, 1346400, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 21), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(22, 22, 1000000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 22), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(23, 23, 1500000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 23), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(24, 24, 1440000, 'THB', 'SUCCEEDED', (SELECT `order_code_reserved` FROM `booking` WHERE `b_id` = 24), DATE_SUB(NOW(), INTERVAL 10080 MINUTE));
 
-INSERT INTO `user_order` (`uo_id`, `uo_booking_id`, `uo_payment_id`, `order_date`, `order_code`, `concert_name_snapshot`, `artist_snapshot`, `venue_snapshot`, `event_datetime_snapshot`, `organization_name_snapshot`, `user_firstname_snapshot`, `user_lastname_snapshot`, `user_phone_snapshot`, `user_email_snapshot`, `zone_name_snapshot`, `unit_price_snapshot`, `total_amount_snapshot`, `quantity`) VALUES
+INSERT INTO `payment_attempt` (`pa_id`, `pa_payment_intent_id`, `attempt_number`, `method`, `amount`, `currency`, `status`, `provider`, `provider_transaction_id`, `idempotency_key`, `failure_code`, `paid_at`, `created_at`) VALUES
+(1, 1, 1, 'PROMPTPAY', 9030, 'THB', 'COMPLETED', 'paymock', 'pp_demo000001', 'demo-pa-1', NULL, DATE_SUB(NOW(), INTERVAL 7197 MINUTE), DATE_SUB(NOW(), INTERVAL 7197 MINUTE)),
+(2, 2, 1, 'CREDIT_CARD', 9030, 'THB', 'COMPLETED', 'paymock', 'ch_demo000002', 'demo-pa-2', NULL, DATE_SUB(NOW(), INTERVAL 4317 MINUTE), DATE_SUB(NOW(), INTERVAL 4317 MINUTE)),
+(3, 3, 1, 'PROMPTPAY', 3630, 'THB', 'COMPLETED', 'paymock', 'pp_demo000003', 'demo-pa-3', NULL, DATE_SUB(NOW(), INTERVAL 2877 MINUTE), DATE_SUB(NOW(), INTERVAL 2877 MINUTE)),
+(4, 4, 1, 'PROMPTPAY', 5630, 'THB', 'COMPLETED', 'paymock', 'pp_demo000004', 'demo-pa-4', NULL, DATE_SUB(NOW(), INTERVAL 357 MINUTE), DATE_SUB(NOW(), INTERVAL 357 MINUTE)),
+(5, 5, 1, 'CREDIT_CARD', 5030, 'THB', 'FAILED', 'paymock', NULL, 'demo-pa-5', 'CARD_DECLINED', NULL, DATE_SUB(NOW(), INTERVAL 5756 MINUTE)),
+(6, 6, 1, 'CREDIT_CARD', 16030, 'THB', 'COMPLETED', 'paymock', 'ch_demo000006', 'demo-pa-6', NULL, DATE_SUB(NOW(), INTERVAL 8637 MINUTE), DATE_SUB(NOW(), INTERVAL 8637 MINUTE)),
+(7, 7, 1, 'PROMPTPAY', 7030, 'THB', 'COMPLETED', 'paymock', 'pp_demo000007', 'demo-pa-7', NULL, DATE_SUB(NOW(), INTERVAL 1437 MINUTE), DATE_SUB(NOW(), INTERVAL 1437 MINUTE)),
+(8, 8, 1, 'PROMPTPAY', 3630, 'THB', 'COMPLETED', 'paymock', 'pp_demo000008', 'demo-pa-8', NULL, DATE_SUB(NOW(), INTERVAL 717 MINUTE), DATE_SUB(NOW(), INTERVAL 717 MINUTE)),
+(9, 9, 1, 'CREDIT_CARD', 11030, 'THB', 'COMPLETED', 'paymock', 'ch_demo000009', 'demo-pa-9', NULL, DATE_SUB(NOW(), INTERVAL 28797 MINUTE), DATE_SUB(NOW(), INTERVAL 28797 MINUTE)),
+(10, 10, 1, 'PROMPTPAY', 225000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000010', 'demo-pa-10', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(11, 11, 1, 'PROMPTPAY', 240000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000011', 'demo-pa-11', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(12, 12, 1, 'PROMPTPAY', 450000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000012', 'demo-pa-12', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(13, 13, 1, 'PROMPTPAY', 875600, 'THB', 'COMPLETED', 'paymock', 'pp_demo000013', 'demo-pa-13', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(14, 14, 1, 'PROMPTPAY', 354000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000014', 'demo-pa-14', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(15, 15, 1, 'PROMPTPAY', 495000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000015', 'demo-pa-15', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(16, 16, 1, 'PROMPTPAY', 472500, 'THB', 'COMPLETED', 'paymock', 'pp_demo000016', 'demo-pa-16', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(17, 17, 1, 'PROMPTPAY', 1050000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000017', 'demo-pa-17', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(18, 18, 1, 'PROMPTPAY', 2400, 'THB', 'COMPLETED', 'paymock', 'pp_demo000018', 'demo-pa-18', NULL, DATE_SUB(NOW(), INTERVAL 357 MINUTE), DATE_SUB(NOW(), INTERVAL 357 MINUTE)),
+(19, 19, 1, 'CREDIT_CARD', 4400, 'THB', 'COMPLETED', 'paymock', 'ch_demo000019', 'demo-pa-19', NULL, DATE_SUB(NOW(), INTERVAL 28797 MINUTE), DATE_SUB(NOW(), INTERVAL 28797 MINUTE)),
+(20, 20, 1, 'PROMPTPAY', 216000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000020', 'demo-pa-20', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(21, 21, 1, 'PROMPTPAY', 1346400, 'THB', 'COMPLETED', 'paymock', 'pp_demo000021', 'demo-pa-21', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(22, 22, 1, 'PROMPTPAY', 1000000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000022', 'demo-pa-22', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(23, 23, 1, 'PROMPTPAY', 1500000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000023', 'demo-pa-23', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE)),
+(24, 24, 1, 'PROMPTPAY', 1440000, 'THB', 'COMPLETED', 'paymock', 'pp_demo000024', 'demo-pa-24', NULL, DATE_SUB(NOW(), INTERVAL 10080 MINUTE), DATE_SUB(NOW(), INTERVAL 10080 MINUTE));
+
+UPDATE `payment_intent` SET `succeeded_attempt_id` = `pi_id` WHERE `status` = 'SUCCEEDED';
+
+INSERT INTO `user_order` (`uo_id`, `uo_booking_id`, `uo_payment_attempt_id`, `order_date`, `order_code`, `concert_name_snapshot`, `artist_snapshot`, `venue_snapshot`, `event_datetime_snapshot`, `organization_name_snapshot`, `user_firstname_snapshot`, `user_lastname_snapshot`, `user_phone_snapshot`, `user_email_snapshot`, `zone_name_snapshot`, `unit_price_snapshot`, `total_amount_snapshot`, `quantity`) VALUES
 (1, 1, 1, DATE_SUB(NOW(), INTERVAL 7197 MINUTE), 'ORD-C000001-000001', 'Rock Night 2026', 'Bodyslam', 'BCC Hall, Bangkok', '2026-11-14 18:00:00', 'GMM Grammy', 'สุดา', 'แสงดาว', '0812345001', 'user1@example.com', 'VIP', 4500, 9000, 2),
 (2, 2, 2, DATE_SUB(NOW(), INTERVAL 4317 MINUTE), 'ORD-C000005-000001', 'Jazz Under the Stars', 'Blue Note Quartet', 'Lumpini Park Amphitheatre', '2026-11-28 19:00:00', 'Move Live Thailand', 'สุดา', 'แสงดาว', '0812345001', 'user1@example.com', 'Premium', 3000, 9000, 3),
 (3, 3, 3, DATE_SUB(NOW(), INTERVAL 2877 MINUTE), 'ORD-C000004-000001', 'EDM Countdown 2027', 'Skyline DJs', 'Siam Paragon Open Air', '2026-12-31 20:00:00', 'Move Live Thailand', 'สุดา', 'แสงดาว', '0812345001', 'user1@example.com', 'Standing', 1800, 3600, 2),

@@ -288,7 +288,7 @@ class TicketController extends Controller
             'booking.concert',
             'booking.bookingSeats',
             'tickets',
-            'payment',
+            'paymentAttempt',
         ])
             ->whereHas('booking', fn ($q) => $q->where('b_user_id', $userId))
             ->orderBy('order_date', 'desc')

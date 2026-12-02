@@ -7,6 +7,7 @@
  * Created : 04/09/2569
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt แทน payment)
  */
 
 namespace App\Http\Controllers\User;
@@ -16,12 +17,13 @@ use App\Models\AppUser;
 use App\Models\Booking;
 use App\Models\Concert;
 use App\Models\CustomerOrder;
-use App\Models\Payment;
+use App\Models\PaymentAttempt;
+use App\Models\PaymentIntent;
 use App\Services\PaymockService;
 use App\Services\SeatRealtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
@@ -40,7 +42,7 @@ class PaymentController extends Controller
     /* ตัวเลือกประกันที่รับได้ (ไม่เลือกเลยก็ได้) */
     private const PROTECTION_OPTIONS = ['show', 'travel'];
 
-    /* แปลงช่องทางชำระเงินจากหน้าเว็บเป็นค่าที่เก็บในตาราง payment */
+    /* แปลงช่องทางชำระเงินจากหน้าเว็บเป็นค่าที่เก็บในตาราง payment_attempt */
     private const METHOD_MAP = ['promptpay' => 'PROMPTPAY', 'credit' => 'CREDIT_CARD'];
 
     /**
@@ -74,7 +76,7 @@ class PaymentController extends Controller
             $concert = $booking->concert;
             $user = $request->user();
             $seats = $booking->bookingSeats;
-            $pendingPayment = $booking->payments()->where('status', Payment::STATUS_PENDING)->latest('p_id')->first();
+            $pendingPayment = $this->latestAttempt($booking, PaymentAttempt::STATUS_PENDING);
 
             // schema 3.4.2: 1 การจอง = 1 โซน ชื่อโซนและราคาต่อใบเก็บไว้ที่ booking
             $checkout = [
@@ -88,8 +90,8 @@ class PaymentController extends Controller
                 'serviceFee'    => self::SERVICE_FEE,
                 'protectionRate' => self::PROTECTION_RATE,
                 'secondsLeft'   => max(0, (int) now()->diffInSeconds($booking->expiry_time, false)),
-                'orderCode'     => $pendingPayment?->payment_metadata['orderCode'] ?? null,
-                'paymentId'     => $pendingPayment?->p_id,
+                'orderCode'     => $booking->order_code_reserved,
+                'paymentId'     => $pendingPayment?->pa_id,
                 'gatewayEnabled' => app(PaymockService::class)->enabled(),   // true = ชำระผ่าน PayMock (รองรับบัตรเครดิต)
                 'buyer'         => [
                     'name'  => trim($user->first_name . ' ' . $user->last_name),
@@ -121,11 +123,11 @@ class PaymentController extends Controller
 
     /**
      * store($request)
-     * สร้างรายการชำระเงินของการจอง และออกหมายเลขคำสั่งซื้อไว้แสดงในหน้าต่าง QR
-     * (ถ้ามีรายการชำระเงินที่รออยู่แล้ว จะใช้รายการเดิม หมายเลขคำสั่งซื้อจึงไม่เปลี่ยน)
+     * เตรียมการชำระเงินของการจอง: ใช้ payment_intent เดิมของการจอง (หมายเลขคำสั่งซื้อไม่เปลี่ยน) และใช้ attempt ที่รออยู่ถ้าช่องทาง/ยอดยังตรง
+     * ไม่ตรง = ยกเลิก attempt เดิมที่ gateway (เก็บไว้เป็นหลักฐาน) แล้วสร้าง attempt ใหม่ที่มี Idempotency-Key ใหม่
      *
      * @param Request $request booking_id, method, protection = array ของ show/travel จะว่างก็ได้
-     * @return JsonResponse { payment_id, order_code, amount }
+     * @return JsonResponse { payment_id (= รหัส attempt), order_code, amount, gateway }
      */
     public function store(Request $request): JsonResponse
     {
@@ -147,34 +149,34 @@ class PaymentController extends Controller
             return response()->json(['message' => 'หมดเวลาชำระเงิน กรุณาเลือกที่นั่งใหม่'], 410);
         }
 
-        $payment = $booking->payments()->where('status', Payment::STATUS_PENDING)->latest('p_id')->first();
         $method = self::METHOD_MAP[$data['method']];
         $amount = $this->calculateAmount($booking, $protection);
+        $paymock = app(PaymockService::class);
 
-        if ($payment) {
-            // เปลี่ยนช่องทาง/ประกันได้ แต่หมายเลขคำสั่งซื้อเดิมยังคงอยู่
-            $metadata = array_merge($payment->payment_metadata ?? [], [
-                'protection'    => $protection,
-                'serviceFee'    => self::SERVICE_FEE,
-                'protectionFee' => $this->calculateProtectionFee($booking, $protection),
-            ]);
+        $attempt = $this->latestAttempt($booking, PaymentAttempt::STATUS_PENDING);
 
-            $payment->update([
-                'method'           => $method,
-                'amount'           => $amount,
-                'payment_metadata' => $metadata,
-            ]);
-        } else {
+        if ($attempt && ($attempt->method !== $method || abs((float) $attempt->amount - $amount) >= 0.01)) {
+            // เปลี่ยนช่องทาง/ยอด/ประกัน: attempt เดิมแก้ไม่ได้ ปิดเป็น EXPIRED (superseded) แล้วสร้างใหม่
+            if ($attempt->provider_transaction_id && $paymock->enabled()) {
+                $paymock->cancelPayment($attempt->provider_transaction_id);
+            }
+            $attempt->update(['status' => PaymentAttempt::STATUS_EXPIRED, 'failure_code' => 'SUPERSEDED']);
+            $attempt = null;
+        }
+
+        if ($attempt === null) {
             $request->merge(['method' => $method]);
-            $payment = $this->processPayment($request, $booking->b_id, $protection);
+            $attempt = $this->processPayment($request, $booking->b_id, $protection);
+        } else {
+            // ช่องทาง/ยอดเดิม: อัปเดตเฉพาะข้อมูลประกันในเจตนาชำระเงิน
+            $this->syncIntentMetadata($attempt->intent, $booking, $protection);
         }
 
         // เชื่อม PayMock: สร้างรายการที่ gateway (ได้ QR / ลิงก์กรอกบัตร) ถ้าไม่ได้ตั้งค่า PAYMOCK_URL จะใช้การจำลองแบบเดิม
         $gateway = null;
-        $paymock = app(PaymockService::class);
         if ($paymock->enabled()) {
             try {
-                $gateway = $this->ensureGatewayPayment($paymock, $payment, $booking);
+                $gateway = $this->ensureGatewayAttempt($paymock, $attempt, $booking);
             } catch (\Throwable $e) {
                 report($e);
                 return response()->json(['message' => 'ระบบชำระเงินไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่อีกครั้ง'], 502);
@@ -182,50 +184,43 @@ class PaymentController extends Controller
         }
 
         return response()->json([
-            'payment_id' => $payment->p_id,   // ชื่อ key เดิมที่ JS หน้า payment ใช้
-            'order_code' => $payment->payment_metadata['orderCode'] ?? null,
-            'amount'     => (float) $payment->amount,
-            'gateway'    => $gateway,         // null = ไม่ใช้ gateway | { method, qrcode_url, checkout_url }
+            'payment_id' => $attempt->pa_id,   // ชื่อ key เดิมที่ JS หน้า payment ใช้ (ค่าคือรหัส payment_attempt)
+            'order_code' => $attempt->intent->order_code,
+            'amount'     => (float) $attempt->amount,
+            'gateway'    => $gateway,          // null = ไม่ใช้ gateway | { method, qr_image, qrcode_url, checkout_url }
         ]);
     }
 
     /**
-     * ensureGatewayPayment($paymock, $payment, $booking)
-     * ให้ payment มีรายการที่ PayMock ตรงกับช่องทางและยอดปัจจุบัน (ใช้รายการเดิมถ้ายังตรง ไม่ตรงก็ยกเลิกแล้วสร้างใหม่)
+     * ensureGatewayAttempt($paymock, $attempt, $booking)
+     * ให้ attempt มีรายการที่ PayMock (ถ้ายังไม่มี id ก็สร้าง โดยใช้ Idempotency-Key ของ attempt เดิมซ้ำได้อย่างปลอดภัยเมื่อ timeout)
      *
      * @param PaymockService $paymock ข้อมูลจาก PayMock
-     * @param Payment $payment PENDING
+     * @param PaymentAttempt $attempt PENDING
      * @param Booking $booking ข้อมูลการจอง
      * @return array { method, qr_image, qrcode_url, checkout_url, bank_simulator_url }
      */
-    private function ensureGatewayPayment(PaymockService $paymock, Payment $payment, Booking $booking): array
+    private function ensureGatewayAttempt(PaymockService $paymock, PaymentAttempt $attempt, Booking $booking): array
     {
-        $payment->refresh();
-        $meta = $payment->payment_metadata ?? [];
-        $gateway = $meta['gateway'] ?? null;
+        $attempt->refresh()->loadMissing('intent');
 
-        $reusable = $payment->provider_transaction_id
-            && $gateway
-            && ($gateway['method'] ?? null) === $payment->method
-            && abs((float) ($gateway['amount'] ?? 0) - (float) $payment->amount) < 0.01;
+        if (! $attempt->provider_transaction_id) {
+            $created = $paymock->createAttempt($attempt, $booking);
 
-        if (!$reusable) {
-            if ($payment->provider_transaction_id) {
-                $paymock->cancelPayment($payment->provider_transaction_id);
-            }
-
-            $created = $paymock->createPayment($payment, $booking, ((int) ($gateway['attempt'] ?? 0)) + 1);
-            $gateway = $created + ['method' => $payment->method, 'amount' => (float) $payment->amount];
-
-            $payment->update([
+            $attempt->update([
                 'provider_transaction_id' => $created['id'],
-                'payment_metadata'        => array_merge($meta, ['gateway' => $gateway]),
+                'gateway_snapshot'        => array_merge($attempt->gateway_snapshot ?? [], [
+                    'gateway' => $created + ['method' => $attempt->method, 'amount' => (float) $attempt->amount],
+                ]),
             ]);
+            $attempt->intent->update(['status' => PaymentIntent::STATUS_PROCESSING]);
         }
 
+        $gateway = $attempt->gateway_snapshot['gateway'] ?? [];
+
         return [
-            'method'       => $payment->method,
-            'qr_image'     => $payment->method === 'PROMPTPAY' ? $paymock->fetchQrImage($payment->provider_transaction_id) : null,   // ภาพ QR จาก PayMock (data URI)
+            'method'       => $attempt->method,
+            'qr_image'     => $attempt->method === 'PROMPTPAY' ? $paymock->fetchQrImage($attempt->provider_transaction_id) : null,   // ภาพ QR จาก PayMock (data URI)
             'qrcode_url'   => $paymock->publicUrl($gateway['qrcode_url'] ?? null),   // สำรอง: ให้เบราว์เซอร์โหลดจาก PayMock ตรง
             'checkout_url' => $paymock->publicUrl($gateway['checkout_url'] ?? null),
             // ลิงก์จำลองหน้าแอปธนาคาร (เฉพาะเครื่อง dev ใช้แทนการสแกน QR จริง)
@@ -238,17 +233,17 @@ class PaymentController extends Controller
      * จำลองว่าธนาคารยืนยันการชำระเงินสำเร็จ (ใช้ได้เฉพาะเครื่อง dev ที่ APP_ENV=local แทน webhook ของ payment provider)
      *
      * @param Request $request คำขอ HTTP ที่ส่งมา
-     * @param int $paymentId รหัสการชำระเงิน
+     * @param int $paymentId รหัสความพยายามชำระเงิน (payment_attempt)
      * @return JsonResponse { order_code, redirect }
      */
     public function mockComplete(Request $request, int $paymentId): JsonResponse
     {
         abort_unless(app()->environment('local'), 404);
 
-        $payment = Payment::with('booking')->findOrFail($paymentId);
-        abort_unless((int) $payment->booking?->b_user_id === (int) $request->user()->u_id, 403);
+        $attempt = PaymentAttempt::with('intent.booking')->findOrFail($paymentId);
+        abort_unless((int) $attempt->intent?->booking?->b_user_id === (int) $request->user()->u_id, 403);
 
-        if ($payment->status !== Payment::STATUS_PENDING) {
+        if ($attempt->status !== PaymentAttempt::STATUS_PENDING) {
             return response()->json(['message' => 'รายการนี้ไม่ได้อยู่ในสถานะรอชำระ'], 409);
         }
 
@@ -269,16 +264,14 @@ class PaymentController extends Controller
     public function gatewayReturn(Request $request, int $bookingId): \Illuminate\Http\RedirectResponse
     {
         $booking = $this->findOwnBooking($request, $bookingId);
-        $payment = $booking->payments()->latest('p_id')->first();
+        $attempt = $this->latestAttempt($booking);
 
-        // PayMock attempts are terminal after a card failure.  When its
-        // checkout requests a retry, create a fresh local payment row and a
-        // fresh PayMock transaction, then send the browser straight back to
-        // the same hosted-card UI.  The failed attempt remains auditable.
+        // attempt ของ PayMock จบแล้วเมื่อบัตรไม่ผ่าน: ถ้า checkout ขอลองใหม่ ให้สร้าง attempt ใหม่ (Idempotency-Key ใหม่)
+        // แล้วพา browser กลับหน้ากรอกบัตรเดิม attempt ที่ล้มเหลวยังเก็บไว้เป็นหลักฐาน และที่นั่งไม่ถูกปล่อย
         if ($request->boolean('retry_card')
-            && $payment
-            && $payment->method === 'CREDIT_CARD'
-            && $payment->status === Payment::STATUS_FAILED
+            && $attempt
+            && $attempt->method === 'CREDIT_CARD'
+            && $attempt->status === PaymentAttempt::STATUS_FAILED
             && $booking->status === Booking::STATUS_PENDING_PAYMENT) {
             if ($booking->checkExpiry()) {
                 $this->expireBooking($booking);
@@ -288,8 +281,8 @@ class PaymentController extends Controller
             }
 
             try {
-                $retryPayment = $this->createCardRetry($booking, $payment);
-                $gateway = $this->ensureGatewayPayment(app(PaymockService::class), $retryPayment, $booking);
+                $retryAttempt = $this->createCardRetry($booking, $attempt);
+                $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking);
 
                 return redirect()->away($gateway['checkout_url']);
             } catch (\Throwable $exception) {
@@ -300,15 +293,15 @@ class PaymentController extends Controller
             }
         }
 
-        if ($payment
-            && $payment->method === 'CREDIT_CARD'
-            && $payment->status === Payment::STATUS_PENDING
-            && $payment->provider_transaction_id
+        if ($attempt
+            && $attempt->method === 'CREDIT_CARD'
+            && $attempt->status === PaymentAttempt::STATUS_PENDING
+            && $attempt->provider_transaction_id
             && app(PaymockService::class)->enabled()) {
             // ไม่อ่านผลใด ๆ จาก redirect; GET นี้ใช้ API key ระหว่าง backend กับ gateway.
-            app(PaymockService::class)->syncPayment($payment, 'return');
+            app(PaymockService::class)->syncAttempt($attempt, 'return');
             $booking->refresh();
-            $payment->refresh();
+            $attempt->refresh();
         }
 
         if ($booking->status === Booking::STATUS_CONFIRMED) {
@@ -322,88 +315,95 @@ class PaymentController extends Controller
                 ->with('error', 'หมดเวลาชำระเงิน กรุณาเลือกที่นั่งใหม่');
         }
 
-        $message = $payment?->status === Payment::STATUS_FAILED
+        $message = $attempt?->status === PaymentAttempt::STATUS_FAILED
             ? 'การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
             : 'กำลังยืนยันผลการชำระเงิน กรุณาตรวจสอบสถานะอีกครั้ง';
 
         return redirect('/payment?booking_id=' . $booking->b_id)->with('error', $message);
     }
 
-    /** Create a new local card attempt while preserving the booking order details. */
-    private function createCardRetry(Booking $booking, Payment $failedPayment): Payment
+    /**
+     * createCardRetry($booking, $failedAttempt)
+     * สร้าง attempt บัตรเครดิตใหม่ใน payment_intent เดิม (ยอดและข้อมูลลูกค้าเดิม) โดยไม่แก้ attempt ที่ล้มเหลว
+     *
+     * @param Booking $booking ข้อมูลการจอง
+     * @param PaymentAttempt $failedAttempt attempt ที่ล้มเหลวล่าสุด
+     * @return PaymentAttempt ที่สร้างขึ้น (PENDING)
+     */
+    private function createCardRetry(Booking $booking, PaymentAttempt $failedAttempt): PaymentAttempt
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($booking, $failedPayment) {
+        return DB::transaction(function () use ($booking, $failedAttempt) {
             $lockedBooking = Booking::whereKey($booking->b_id)->lockForUpdate()->firstOrFail();
-            $latest = Payment::where('p_booking_id', $lockedBooking->b_id)->latest('p_id')->lockForUpdate()->first();
+            $latest = $this->latestAttempt($lockedBooking);
 
-            if (! $latest || $latest->p_id !== $failedPayment->p_id || $latest->status !== Payment::STATUS_FAILED) {
+            if (! $latest || $latest->pa_id !== $failedAttempt->pa_id || $latest->status !== PaymentAttempt::STATUS_FAILED) {
                 throw new \RuntimeException('Payment retry is no longer available.');
             }
 
-            $metadata = $latest->payment_metadata ?? [];
-            unset($metadata['gateway'], $metadata['gateway_result']);
-            $metadata['retryOfPaymentId'] = $latest->p_id;
-
-            return Payment::create([
-                'p_booking_id'     => $lockedBooking->b_id,
-                'amount'           => $latest->amount,
-                'method'           => 'CREDIT_CARD',
-                'status'           => Payment::STATUS_PENDING,
-                'payment_metadata' => $metadata,
-                'created_at'       => now(),
-            ]);
+            return $this->newAttempt(
+                $latest->intent,
+                'CREDIT_CARD',
+                (float) $latest->amount,
+                $lockedBooking,
+                $latest->gateway_snapshot['client'] ?? [],
+                ['retryOfAttemptId' => $latest->pa_id],
+            );
         });
     }
 
     /**
-     * Trusted PayMock retry bridge. It creates a fresh Concert payment and
-     * gateway payment, preserving the original failed attempt for auditing.
+     * createGatewayCardRetry($attemptId, $bookingId, $providerId, $failureCode)
+     * ใช้โดย PayMock card-retry bridge (server-to-server): สร้าง attempt ใหม่ + รายการใหม่ที่ gateway โดยเก็บ attempt เดิมไว้เป็นหลักฐาน
+     *
+     * @param int $attemptId รหัส payment_attempt ที่ล้มเหลว (metadata.p_id)
+     * @param int $bookingId รหัสการจอง
+     * @param string $providerId รหัสรายการที่ gateway
+     * @param string|null $failureCode รหัสสาเหตุที่ล้มเหลว
+     * @return array { payment_id, checkout_url }
      */
-    public function createGatewayCardRetry(int $paymentId, int $bookingId, string $providerId, ?string $failureCode): array
+    public function createGatewayCardRetry(int $attemptId, int $bookingId, string $providerId, ?string $failureCode): array
     {
-        $failedPayment = Payment::with('booking')->findOrFail($paymentId);
-        $booking = $failedPayment->booking;
+        $failedAttempt = PaymentAttempt::with('intent.booking')->findOrFail($attemptId);
+        $booking = $failedAttempt->intent?->booking;
 
         if (! $booking
             || $booking->b_id !== $bookingId
             || $booking->status !== Booking::STATUS_PENDING_PAYMENT
-            || $failedPayment->method !== 'CREDIT_CARD'
-            || $failedPayment->provider_transaction_id !== $providerId) {
+            || $failedAttempt->method !== 'CREDIT_CARD'
+            || $failedAttempt->provider_transaction_id !== $providerId) {
             throw new \RuntimeException('Card retry does not match the current booking payment.');
         }
 
-        // The gateway already made this attempt terminal. Apply that result
-        // synchronously so a following COMPLETED webhook belongs to the new
-        // local payment attempt rather than the failed one.
-        if ($failedPayment->status === Payment::STATUS_PENDING) {
-            app(PaymockService::class)->applyResult($failedPayment, [
+        // gateway ตัดสิน attempt นี้แล้ว: ปรับสถานะทันที เพื่อให้ webhook COMPLETED ที่ตามมาเป็นของ attempt ใหม่ ไม่ใช่ของอันที่ล้มเหลว
+        if ($failedAttempt->status === PaymentAttempt::STATUS_PENDING) {
+            app(PaymockService::class)->applyResult($failedAttempt, [
                 'id'           => $providerId,
                 'status'       => 'FAILED',
                 'failure_code' => $failureCode,
             ], 'card_retry');
-            $failedPayment->refresh();
+            $failedAttempt->refresh();
         }
 
-        if ($failedPayment->status !== Payment::STATUS_FAILED || $booking->checkExpiry()) {
+        if ($failedAttempt->status !== PaymentAttempt::STATUS_FAILED || $booking->checkExpiry()) {
             throw new \RuntimeException('Card retry is no longer available.');
         }
 
-        $retryPayment = $this->createCardRetry($booking, $failedPayment);
-        $gateway = $this->ensureGatewayPayment(app(PaymockService::class), $retryPayment, $booking);
+        $retryAttempt = $this->createCardRetry($booking, $failedAttempt);
+        $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking);
 
         if (empty($gateway['checkout_url'])) {
             throw new \RuntimeException('Card retry gateway checkout URL is unavailable.');
         }
 
         return [
-            'payment_id'  => $retryPayment->p_id,
+            'payment_id'   => $retryAttempt->pa_id,
             'checkout_url' => $gateway['checkout_url'],
         ];
     }
 
     /**
      * checkRateLimit(customerId, ipAddress, deviceFingerprint)
-     * ตรวจว่าการชำระเงินล้มเหลวเกินจำนวนที่กำหนดในช่วงเวลาหรือไม่ (ตามผู้ใช้ IP และอุปกรณ์)
+     * ตรวจว่าการชำระเงินล้มเหลวเกินจำนวนที่กำหนดในช่วงเวลาหรือไม่ (ตามผู้ใช้ IP และอุปกรณ์ ที่บันทึกไว้ใน attempt)
      *
      * @param int $customerId รหัสลูกค้า
      * @param string $ipAddress ที่อยู่ IP
@@ -412,13 +412,13 @@ class PaymentController extends Controller
      */
     public function checkRateLimit(int $customerId, string $ipAddress, ?string $deviceFingerprint): bool
     {
-        $failCount = Payment::whereHas('booking', fn ($q) => $q->where('b_user_id', $customerId))
-            ->where('status', Payment::STATUS_FAILED)
+        $failCount = PaymentAttempt::whereHas('intent.booking', fn ($q) => $q->where('b_user_id', $customerId))
+            ->where('status', PaymentAttempt::STATUS_FAILED)
             ->where('created_at', '>=', now()->subMinutes(self::RATE_LIMIT_WINDOW_MINUTES))
             ->where(function ($q) use ($ipAddress, $deviceFingerprint) {
-                $q->whereJsonContains('payment_metadata->ipAddress', $ipAddress);
+                $q->whereJsonContains('gateway_snapshot->client->ipAddress', $ipAddress);
                 if ($deviceFingerprint) {
-                    $q->orWhereJsonContains('payment_metadata->deviceFingerprint', $deviceFingerprint);
+                    $q->orWhereJsonContains('gateway_snapshot->client->deviceFingerprint', $deviceFingerprint);
                 }
             })
             ->count();
@@ -428,20 +428,21 @@ class PaymentController extends Controller
 
     /**
      * processPayment($request, $bookingId, $protection)
-     * ตรวจ rate limit แล้วสร้างรายการชำระเงิน (บันทึก IP, device fingerprint, ค่าธรรมเนียม และหมายเลขคำสั่งซื้อใน payment_metadata)
+     * ตรวจ rate limit แล้วเตรียม payment_intent ของการจอง (สร้างถ้ายังไม่มี) และสร้าง payment_attempt ใหม่
+     * (บันทึก IP และ device fingerprint ไว้ใน attempt ส่วนค่าธรรมเนียม/ประกันอยู่ใน payment_intent.metadata)
      *
      * @param Request $request คำขอ HTTP ที่ส่งมา
      * @param int $bookingId รหัสการจอง
      * @param array $protection array ของ show/travel
-     * @return Payment ที่สร้างขึ้น
+     * @return PaymentAttempt ที่สร้างขึ้น
      */
-    public function processPayment(Request $request, int $bookingId, array $protection = []): \App\Models\Payment
+    public function processPayment(Request $request, int $bookingId, array $protection = []): PaymentAttempt
     {
         $request->validate([
             'method' => ['required', 'in:PROMPTPAY,CREDIT_CARD'],
         ]);
 
-        $booking = \App\Models\Booking::findOrFail($bookingId);
+        $booking = Booking::findOrFail($bookingId);
         $ipAddress = $request->ip();
         $deviceFingerprint = $request->header('X-Device-Fingerprint');
 
@@ -449,53 +450,136 @@ class PaymentController extends Controller
             abort(429, 'คำขอชำระเงินเกินจำนวนที่กำหนด กรุณารอสักครู่');
         }
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $booking, $bookingId, $protection, $ipAddress, $deviceFingerprint) {
-            return Payment::create([
-                'p_booking_id'     => $bookingId,
-                'amount'           => $this->calculateAmount($booking, $protection),
-                'method'           => $request->input('method'),
-                'status'           => Payment::STATUS_PENDING,
-                'payment_metadata' => [
-                    'ipAddress'         => $ipAddress,
-                    'deviceFingerprint' => $deviceFingerprint,
+        return DB::transaction(function () use ($request, $booking, $protection, $ipAddress, $deviceFingerprint) {
+            // ล็อกแถวการจอง กัน 2 คำขอสร้าง intent/attempt พร้อมกัน
+            $locked = Booking::whereKey($booking->b_id)->lockForUpdate()->firstOrFail();
+            $amount = $this->calculateAmount($locked, $protection);
+
+            $intent = PaymentIntent::where('pi_booking_id', $locked->b_id)->first()
+                ?? PaymentIntent::create([
+                    'pi_booking_id' => $locked->b_id,
+                    'amount'        => $amount,
+                    'currency'      => 'THB',
+                    'status'        => PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD,
                     // หมายเลขคำสั่งซื้อที่จองไว้ที่ booking.order_code_reserved แสดงในหน้าต่าง QR และใช้ตอนสร้าง CustomerOrder
-                    'orderCode'         => $booking->order_code_reserved,
-                    'protection'        => $protection,
-                    'serviceFee'        => self::SERVICE_FEE,
-                    'protectionFee'     => $this->calculateProtectionFee($booking, $protection),
-                ],
-                'created_at'       => now(),
-            ]);
+                    'order_code'    => $locked->order_code_reserved,
+                ]);
+
+            $this->syncIntentMetadata($intent, $locked, $protection);
+
+            return $this->newAttempt(
+                $intent,
+                (string) $request->input('method'),
+                $amount,
+                $locked,
+                ['ipAddress' => $ipAddress, 'deviceFingerprint' => $deviceFingerprint],
+            );
         });
+    }
+
+    /**
+     * newAttempt($intent, $method, $amount, $booking, $client, $extra)
+     * สร้างแถว payment_attempt ใหม่ (PENDING) ต่อท้ายลำดับของ intent (ต้องเรียกภายใน transaction ที่ล็อกการจองแล้ว)
+     *
+     * @param PaymentIntent $intent เจตนาชำระเงิน
+     * @param string $method PROMPTPAY|CREDIT_CARD
+     * @param float $amount ยอดของ attempt นี้
+     * @param Booking $booking ข้อมูลการจอง (ใช้เวลาหมดอายุ)
+     * @param array $client ข้อมูลผู้เรียก { ipAddress, deviceFingerprint }
+     * @param array $extra ข้อมูลเพิ่มใน gateway_snapshot
+     * @return PaymentAttempt ที่สร้างขึ้น
+     */
+    private function newAttempt(PaymentIntent $intent, string $method, float $amount, Booking $booking, array $client, array $extra = []): PaymentAttempt
+    {
+        $attempt = PaymentAttempt::create([
+            'pa_payment_intent_id' => $intent->pi_id,
+            'attempt_number'       => ((int) PaymentAttempt::where('pa_payment_intent_id', $intent->pi_id)->max('attempt_number')) + 1,
+            'method'               => $method,
+            'amount'               => $amount,
+            'currency'             => 'THB',
+            'status'               => PaymentAttempt::STATUS_PENDING,
+            'provider'             => PaymentAttempt::PROVIDER_PAYMOCK,
+            'gateway_snapshot'     => ['client' => $client] + $extra,
+            'expires_at'           => $booking->expiry_time,
+        ]);
+
+        // intent กลับมาเป็นรอวิธีชำระเงินจนกว่า attempt นี้จะถูกสร้างที่ gateway สำเร็จ (ensureGatewayAttempt จะตั้งเป็น PROCESSING)
+        if ($intent->status !== PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD) {
+            $intent->update(['status' => PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD]);
+        }
+
+        return $attempt->setRelation('intent', $intent);
+    }
+
+    /**
+     * syncIntentMetadata($intent, $booking, $protection)
+     * อัปเดตยอด ค่าธรรมเนียม และประกันของ payment_intent ให้ตรงกับตัวเลือกล่าสุด (หมายเลขคำสั่งซื้อคงเดิม)
+     *
+     * @param PaymentIntent $intent เจตนาชำระเงิน
+     * @param Booking $booking ข้อมูลการจอง
+     * @param array $protection array ของ show/travel
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private function syncIntentMetadata(PaymentIntent $intent, Booking $booking, array $protection): void
+    {
+        $intent->update([
+            'amount'   => $this->calculateAmount($booking, $protection),
+            'metadata' => array_merge($intent->metadata ?? [], [
+                'protection'    => $protection,
+                'serviceFee'    => self::SERVICE_FEE,
+                'protectionFee' => $this->calculateProtectionFee($booking, $protection),
+            ]),
+        ]);
+    }
+
+    /**
+     * latestAttempt($booking, $status)
+     * attempt ล่าสุดของการจอง (กรองตามสถานะได้)
+     *
+     * @param Booking $booking ข้อมูลการจอง
+     * @param string|null $status null = ทุกสถานะ
+     * @return PaymentAttempt|null ค่าที่ส่งกลับตามที่อธิบายข้างต้น
+     */
+    private function latestAttempt(Booking $booking, ?string $status = null): ?PaymentAttempt
+    {
+        return PaymentAttempt::with('intent')
+            ->whereIn('pa_payment_intent_id', PaymentIntent::where('pi_booking_id', $booking->b_id)->select('pi_id'))
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->latest('pa_id')
+            ->first();
     }
 
     /**
      * verifyPayment($paymentId)
      * ตรวจสอบสถานะธุรกรรมการชำระเงิน
      *
-     * @param int $paymentId รหัสการชำระเงิน
+     * @param int $paymentId รหัสความพยายามชำระเงิน (payment_attempt)
      * @return bool true ถ้าชำระเงินสำเร็จ
      */
     public function verifyPayment(int $paymentId): bool
     {
-        $payment = \App\Models\Payment::findOrFail($paymentId);
-        // TODO: เรียก Payment Provider API จริง
-        // ตัวอย่าง: ส่งคืน true ถ้า COMPLETED
-        return $payment->status === Payment::STATUS_COMPLETED;
+        return PaymentAttempt::findOrFail($paymentId)->status === PaymentAttempt::STATUS_COMPLETED;
     }
 
     /**
      * completePayment($paymentId)
-     * ยืนยันการชำระเงินและการจอง สร้างคำสั่งซื้อพร้อม snapshot แล้วสร้างบัตร
+     * ยืนยันการชำระเงินและการจอง: attempt เป็น COMPLETED, intent เป็น SUCCEEDED แล้วสร้างคำสั่งซื้อพร้อม snapshot และบัตร
      *
-     * @param int $paymentId รหัสการชำระเงิน
+     * @param int $paymentId รหัสความพยายามชำระเงิน (payment_attempt)
      * @return CustomerOrder ที่สร้างขึ้น
      */
     public function completePayment(int $paymentId): \App\Models\CustomerOrder
     {
-        $order = \Illuminate\Support\Facades\DB::transaction(function () use ($paymentId) {
-            $payment = Payment::with(['booking.zone', 'booking.concert.organization'])->findOrFail($paymentId);
-            $booking = $payment->booking;
+        $order = DB::transaction(function () use ($paymentId) {
+            // ล็อก attempt กันยืนยันซ้ำพร้อมกัน (webhook + poll + reconcile)
+            $attempt = PaymentAttempt::whereKey($paymentId)->lockForUpdate()->firstOrFail();
+            $attempt->load(['intent.booking.zone', 'intent.booking.concert.organization']);
+            $intent = $attempt->intent;
+            $booking = $intent->booking;
+
+            if ($attempt->status !== PaymentAttempt::STATUS_PENDING) {
+                abort(409, 'รายการชำระเงินนี้ถูกประมวลผลไปแล้ว');
+            }
 
             // การจองหมดเวลา/ถูกยกเลิกแล้ว (ที่นั่งถูกปล่อยไปแล้ว) ห้ามยืนยันการชำระเงิน
             if ($booking->status !== Booking::STATUS_PENDING_PAYMENT) {
@@ -505,8 +589,9 @@ class PaymentController extends Controller
             $concert = $booking->concert;
             $customer = AppUser::find($booking->b_user_id);
 
-            // อัปเดต Payment → COMPLETED
-            $payment->update(['status' => Payment::STATUS_COMPLETED]);
+            // attempt → COMPLETED, intent → SUCCEEDED (ชี้ attempt ที่สำเร็จ)
+            $attempt->update(['status' => PaymentAttempt::STATUS_COMPLETED, 'paid_at' => now()]);
+            $intent->update(['status' => PaymentIntent::STATUS_SUCCEEDED, 'succeeded_attempt_id' => $attempt->pa_id]);
 
             // ยืนยัน Booking (ที่นั่งเป็น sold, ปิดล็อกที่นั่ง, โซนยืนย้ายจาก held ไป sold)
             $booking->confirmBooking();
@@ -514,8 +599,8 @@ class PaymentController extends Controller
             // สร้าง CustomerOrder พร้อม Snapshot (schema 3.4.2 เก็บโซน ราคา ยอดรวม จำนวน และอีเมลผู้ซื้อด้วย)
             $order = CustomerOrder::create([
                 'uo_booking_id'              => $booking->b_id,
-                'uo_payment_id'              => $payment->p_id,
-                'order_code'                 => $booking->order_code_reserved,
+                'uo_payment_attempt_id'      => $attempt->pa_id,
+                'order_code'                 => $intent->order_code,
                 'concert_name_snapshot'      => $concert->name,
                 'artist_snapshot'            => $concert->artist,
                 'venue_snapshot'             => $concert->venue,
@@ -558,19 +643,22 @@ class PaymentController extends Controller
     public function status(Request $request, int $bookingId): JsonResponse
     {
         $booking = $this->findOwnBooking($request, $bookingId);
-        $payment = $booking->payments()->latest('p_id')->first();
+        $attempt = $this->latestAttempt($booking);
 
         // webhook ยังไม่มา/หาย: ถาม PayMock ตรง ๆ แล้วปรับสถานะ (หน้าชำระเงินเรียกทุกไม่กี่วินาทีขณะเปิด QR)
-        if ($payment && $booking->status === Booking::STATUS_PENDING_PAYMENT
-            && $payment->status === Payment::STATUS_PENDING && $payment->provider_transaction_id) {
-            app(PaymockService::class)->syncPayment($payment, 'poll');
+        if ($attempt && $booking->status === Booking::STATUS_PENDING_PAYMENT
+            && $attempt->status === PaymentAttempt::STATUS_PENDING && $attempt->provider_transaction_id) {
+            app(PaymockService::class)->syncAttempt($attempt, 'poll');
             $booking->refresh();
-            $payment->refresh();
+            $attempt->refresh();
         }
+
+        // EXPIRED (หมดอายุที่ gateway) แสดงให้หน้าเว็บเหมือน FAILED: ชำระใหม่ได้ถ้าการจองยังไม่หมดเวลา
+        $paymentStatus = $attempt?->status === PaymentAttempt::STATUS_EXPIRED ? PaymentAttempt::STATUS_FAILED : $attempt?->status;
 
         return response()->json([
             'status'         => $booking->status,
-            'payment_status' => $payment?->status,   // PENDING | COMPLETED | FAILED (FAILED = ชำระไม่สำเร็จ ลองใหม่ได้ถ้ายังไม่หมดเวลา)
+            'payment_status' => $paymentStatus,   // PENDING | COMPLETED | FAILED (FAILED = ชำระไม่สำเร็จ ลองใหม่ได้ถ้ายังไม่หมดเวลา)
             'seconds_left'   => $booking->expiry_time ? max(0, (int) now()->diffInSeconds($booking->expiry_time, false)) : 0,
         ]);
     }
@@ -592,7 +680,7 @@ class PaymentController extends Controller
             return response()->json(['cancelled' => false, 'message' => 'การจองนี้ไม่ได้อยู่ในสถานะรอชำระเงิน'], 409);
         }
 
-        if ($booking->payments()->where('status', Payment::STATUS_PENDING)->exists()) {
+        if ($this->latestAttempt($booking, PaymentAttempt::STATUS_PENDING) !== null) {
             return response()->json(['cancelled' => false, 'message' => 'มีรายการชำระเงินที่รอยืนยันอยู่'], 409);
         }
 

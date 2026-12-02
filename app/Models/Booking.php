@@ -6,6 +6,7 @@
  * Author :
  * Created :
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt)
  */
 
 /*
@@ -19,6 +20,7 @@ use App\Services\SeatLockService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Facades\DB;
@@ -226,8 +228,13 @@ class Booking extends Model
                 ZoneInventory::lockForZone((int) $this->b_zone_id)->release((int) $this->standing_quantity);
             }
 
-            // รายการชำระเงินที่ยังรอยืนยันของการจองนี้ ถือว่าไม่สำเร็จ
-            $this->payments()->where('status', Payment::STATUS_PENDING)->update(['status' => Payment::STATUS_FAILED]);
+            // ความพยายามชำระเงินที่ยังรอยืนยันของการจองนี้ ถือว่าหมดอายุ และเจตนาชำระเงินถูกยกเลิก
+            PaymentAttempt::whereIn('pa_payment_intent_id', PaymentIntent::where('pi_booking_id', $this->b_id)->select('pi_id'))
+                ->where('status', PaymentAttempt::STATUS_PENDING)
+                ->update(['status' => PaymentAttempt::STATUS_EXPIRED]);
+            PaymentIntent::where('pi_booking_id', $this->b_id)
+                ->whereIn('status', [PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, PaymentIntent::STATUS_PROCESSING])
+                ->update(['status' => PaymentIntent::STATUS_CANCELLED]);
             $this->cancelBooking();
         });
 
@@ -253,7 +260,7 @@ class Booking extends Model
     /**
      * releaseExpired($concertId)
      * ปล่อยที่นั่งของทุกการจองที่รอชำระเงินและเลยเวลา (10 นาที) แล้ว
-     * การจองที่มีรายการชำระเงินรอยืนยันอยู่ จะรอเพิ่มอีก PAYMENT_GRACE_MINUTES นาที
+     * การจองที่มีรายการชำระเงินรอยืนยันอยู่ที่ gateway (attempt PENDING ที่มี provider_transaction_id) จะรอเพิ่มอีก PAYMENT_GRACE_MINUTES นาที
      *
      * @param int|null $concertId ไม่ระบุ = ทุกคอนเสิร์ต
      * @return int จำนวนการจองที่ถูกปล่อย
@@ -265,7 +272,7 @@ class Booking extends Model
             ->whereNotNull('expiry_time')
             ->where('expiry_time', '<=', now())
             ->where(function ($q) {
-                $q->whereDoesntHave('payments', fn ($p) => $p->where('status', Payment::STATUS_PENDING))
+                $q->whereDoesntHave('paymentAttempts', fn ($p) => $p->where('payment_attempt.status', PaymentAttempt::STATUS_PENDING)->whereNotNull('payment_attempt.provider_transaction_id'))
                     ->orWhere('expiry_time', '<=', now()->subMinutes(self::PAYMENT_GRACE_MINUTES));
             })
             ->when($concertId, fn ($q) => $q->whereHas('zone', fn ($z) => $z->where('z_concert_id', $concertId)))
@@ -327,14 +334,25 @@ class Booking extends Model
     }
 
     /**
-     * payments()
-     * ความสัมพันธ์กับรายการชำระเงินของการจองนี้
+     * paymentIntent()
+     * ความสัมพันธ์กับเจตนาชำระเงินของการจองนี้ (1 การจอง = 1 เจตนา)
      *
-     * @return HasMany Payment
+     * @return HasOne PaymentIntent
      */
-    public function payments(): HasMany
+    public function paymentIntent(): HasOne
     {
-        return $this->hasMany(Payment::class, 'p_booking_id', 'b_id');
+        return $this->hasOne(PaymentIntent::class, 'pi_booking_id', 'b_id');
+    }
+
+    /**
+     * paymentAttempts()
+     * ความสัมพันธ์กับความพยายามชำระเงินทั้งหมดของการจองนี้ (booking -> payment_intent -> payment_attempt)
+     *
+     * @return HasManyThrough PaymentAttempt
+     */
+    public function paymentAttempts(): HasManyThrough
+    {
+        return $this->hasManyThrough(PaymentAttempt::class, PaymentIntent::class, 'pi_booking_id', 'pa_payment_intent_id', 'b_id', 'pi_id');
     }
 
     /**

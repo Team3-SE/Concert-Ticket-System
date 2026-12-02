@@ -6,6 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
  * Updated : 20/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (บันทึก payment_webhook_receipt กัน event ซ้ำ ใน transaction เดียวกับการประมวลผล)
  */
 
 namespace App\Http\Controllers;
@@ -19,8 +20,8 @@ class PaymockWebhookController extends Controller
 {
     /**
      * handle(request, paymock)
-     * ลายเซ็นไม่ถูกต้อง → 401 (gateway ไม่ retry ด้วยข้อมูลเดิมให้ผ่านอยู่แล้ว), ไม่พบรายการ → 200 (กัน retry ไม่รู้จบ),
-     * ประมวลผลผิดพลาด → 500 เพื่อให้ gateway ส่งซ้ำ (การประมวลผล idempotent)
+     * ลายเซ็นไม่ถูกต้อง → 401, payload ผิดรูป → 400, event ซ้ำที่ประมวลผลแล้ว → 200 (duplicate),
+     * ไม่พบรายการ → 200 (กัน retry ไม่รู้จบ), ประมวลผลผิดพลาด → 500 (rollback receipt ด้วย) เพื่อให้ gateway ส่งซ้ำด้วย event id เดิม
      * param : request, paymock
      * return : JsonResponse
      */
@@ -39,15 +40,12 @@ class PaymockWebhookController extends Controller
             return response()->json(['message' => 'invalid payload'], 400);
         }
 
-        $payment = $paymock->findPayment($data);
-        if ($payment === null) {
-            Log::info('PayMock webhook: payment not found', ['id' => $data['id'] ?? null]);
-
-            return response()->json(['ok' => true, 'result' => 'unknown_payment']);
-        }
+        // X-Event-Id คงเดิมเมื่อ gateway ส่งซ้ำ; ถ้าไม่มี header ใช้ hash ของ body แทน (body เดิม = event เดิม)
+        $eventId = (string) ($request->header('X-Event-Id') ?: 'raw-' . hash('sha256', $raw));
+        $eventType = (string) ($data['event'] ?? $data['type'] ?? 'payment.' . strtolower((string) ($data['status'] ?? 'unknown')));
 
         try {
-            $result = $paymock->applyResult($payment, $data, 'webhook');
+            $result = $paymock->handleWebhook($data, substr($eventId, 0, 255), substr($eventType, 0, 100));
         } catch (\Throwable $e) {
             report($e);
 

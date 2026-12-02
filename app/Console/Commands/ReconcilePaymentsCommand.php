@@ -2,15 +2,16 @@
 
 /**
  * ReconcilePaymentsCommand
- * ตรวจรายการชำระเงินที่ค้าง PENDING กับ PayMock (กรณี webhook หาย/ล่าช้า) แล้วปรับสถานะ
+ * ตรวจความพยายามชำระเงิน (payment_attempt) ที่ค้าง PENDING กับ PayMock (กรณี webhook หาย/ล่าช้า) แล้วปรับสถานะ
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
  * Updated : 20/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ตรวจ payment_attempt แทน payment)
  */
 
 namespace App\Console\Commands;
 
-use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Services\PaymockService;
 use Illuminate\Console\Command;
 
@@ -31,7 +32,8 @@ class ReconcilePaymentsCommand extends Command
             return self::SUCCESS;
         }
 
-        $payments = Payment::where('status', Payment::STATUS_PENDING)
+        $payments = PaymentAttempt::where('status', PaymentAttempt::STATUS_PENDING)
+            ->where('provider', PaymentAttempt::PROVIDER_PAYMOCK)
             ->whereNotNull('provider_transaction_id')
             ->where('created_at', '<=', now()->subMinutes((int) $this->option('minutes')))
             ->where('created_at', '>=', now()->subDay())
@@ -40,7 +42,7 @@ class ReconcilePaymentsCommand extends Command
         $summary = [];
         foreach ($payments as $payment) {
             try {
-                $result = $paymock->syncPayment($payment, 'reconcile');
+                $result = $paymock->syncAttempt($payment, 'reconcile');
             } catch (\Throwable $e) {
                 report($e);
                 $result = 'error';

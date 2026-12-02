@@ -6,6 +6,7 @@
  * Author :
  * Created :
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ผูกกับ payment_attempt แทน payment)
  */
 
 /*
@@ -27,7 +28,7 @@ class CustomerOrder extends Model
 
     protected $fillable = [
         'uo_booking_id',
-        'uo_payment_id',
+        'uo_payment_attempt_id',
         'order_date',
         'order_code',
         'concert_name_snapshot',
@@ -65,14 +66,14 @@ class CustomerOrder extends Model
     }
 
     /**
-     * payment()
-     * ความสัมพันธ์กับการชำระเงิน
+     * paymentAttempt()
+     * ความสัมพันธ์กับความพยายามชำระเงินที่สำเร็จของคำสั่งซื้อนี้
      *
-     * @return BelongsTo Payment
+     * @return BelongsTo PaymentAttempt
      */
-    public function payment(): BelongsTo
+    public function paymentAttempt(): BelongsTo
     {
-        return $this->belongsTo(Payment::class, 'uo_payment_id', 'p_id');
+        return $this->belongsTo(PaymentAttempt::class, 'uo_payment_attempt_id', 'pa_id');
     }
 
     /**
