@@ -1,7 +1,13 @@
 -- =====================================================================
--- concert_ticketing  schema v3.5.1  (FRESH INSTALL)
--- v3.5.1: สถานะคอนเสิร์ต (concert.status) 6 ค่า: UNPUBLISHED=ยังไม่เผยแพร่ | SCHEDULED=รอเปิดจำหน่าย | ON_SALE=กำลังเปิดจำหน่าย
---         | SALE_SUSPENDED=ปิดการจำหน่ายชั่วคราว | SALE_CLOSED=ปิดการจำหน่าย | COMPLETED=เสร็จสิ้น (ส่วนอื่นเหมือน 3.5.0)
+-- concert_ticketing  schema v3.6.0  (FRESH INSTALL)
+-- CHANGELOG v3.5.0 -> v3.6.0 (รองรับ Stripe PaymentIntent + webhook เป็น source of truth)
+--   1) user_order.uo_payment_id -> uo_payment_attempt_id, FK -> payment_attempt.pa_id
+--   2) payment_webhook_receipt: + pwr_attempt_id (FK -> payment_attempt), + event_type, + processed_at
+--   3) payment_intent: + provider_payment_intent_id (UNIQUE, เก็บ Stripe pi_...)
+--   4) payment_intent.succeeded_attempt_id: เพิ่ม FK -> payment_attempt.pa_id (ผ่าน ALTER ท้ายส่วน CREATE)
+--   5) payment_attempt.idempotency_key เป็น NULL ได้ (attempt ที่สร้างจาก webhook ไม่มี key ฝั่งเรา)
+--   6) payment_attempt.provider default 'paymock' -> 'stripe'
+--   7) ลบตาราง `payment` (legacy) และ CHECK constraints ของมันออก
 -- ใช้ schema จาก 3.5.0 เป็นหลัก + CHECK constraints (ไม่มี stored procedure: logic ออกตั๋วใหม่อยู่ที่ app layer)
 -- !! สคริปต์นี้ DROP DATABASE concert_ticketing ก่อนสร้างใหม่ ข้อมูลเดิมหายทั้งหมด !!
 -- =====================================================================
@@ -58,7 +64,6 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`app_user` (
   `username` VARCHAR(45) NULL DEFAULT NULL,
   `u_created_by_app_user_id` INT NULL DEFAULT NULL,
   `u_organization_id` INT NULL DEFAULT NULL,
-  `remember_token` VARCHAR(100) NULL DEFAULT NULL COMMENT 'token ของช่อง "จำฉันไว้" ตอนเข้าสู่ระบบ (Laravel)',
   PRIMARY KEY (`u_id`),
   UNIQUE INDEX `email_UNIQUE` (`email` ASC) VISIBLE,
   UNIQUE INDEX `u_phone_UNIQUE` (`phone` ASC) VISIBLE,
@@ -92,12 +97,11 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`concert` (
   `facebook` VARCHAR(255) NULL,
   `line` VARCHAR(255) NULL,
   `poster_path` VARCHAR(500) NULL DEFAULT NULL,
-  `banner_path` VARCHAR(500) NULL DEFAULT NULL COMMENT 'path รูปแบนเนอร์แนวนอนของคอนเสิร์ต',
   `seat_map_image_path` VARCHAR(500) NULL DEFAULT NULL,
   `sale_start_datetime` DATETIME NULL DEFAULT NULL,
   `sale_end_datetime` DATETIME NULL DEFAULT NULL,
   `max_ticket_per_order` INT NULL DEFAULT NULL,
-  `status` VARCHAR(50) NOT NULL COMMENT 'ConcertStatus: UNPUBLISHED = ยังไม่เผยแพร่ | SCHEDULED = รอเปิดจำหน่าย | ON_SALE = กำลังเปิดจำหน่าย | SALE_SUSPENDED = ปิดการจำหน่ายชั่วคราว | SALE_CLOSED = ปิดการจำหน่าย | COMPLETED = เสร็จสิ้น',
+  `status` VARCHAR(50) NOT NULL,
   `concert_code` VARCHAR(100) NOT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -302,24 +306,90 @@ COLLATE = utf8mb4_0900_ai_ci;
 
 
 -- -----------------------------------------------------
--- Table `concert_ticketing`.`payment`
+-- Table `concert_ticketing`.`payment_intent`
+-- One commercial payment decision per booking.  It remains stable while a
+-- customer retries card entry or starts a new PromptPay attempt.
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment` (
-  `p_id` INT NOT NULL AUTO_INCREMENT,
-  `p_booking_id` INT NOT NULL,
+CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_intent` (
+  `pi_id` INT NOT NULL AUTO_INCREMENT,
+  `pi_booking_id` INT NOT NULL,
   `amount` DECIMAL(12,2) NOT NULL,
-  `method` VARCHAR(50) NOT NULL,
+  `currency` CHAR(3) NOT NULL DEFAULT 'THB',
   `status` VARCHAR(50) NOT NULL,
+  `order_code` VARCHAR(100) NOT NULL,
+  `provider_payment_intent_id` VARCHAR(255) NULL DEFAULT NULL COMMENT 'Stripe PaymentIntent id (pi_...) NULL จนกว่าจะสร้างที่ Stripe สำเร็จ',
+  `metadata` JSON NULL DEFAULT NULL,
+  `succeeded_attempt_id` INT NULL DEFAULT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL,
-  `payment_metadata` JSON NULL DEFAULT NULL,
-  PRIMARY KEY (`p_id`),
-  UNIQUE INDEX `provider_transaction_id` (`provider_transaction_id` ASC) VISIBLE,
-  INDEX `idx_payment_booking_id` (`p_booking_id` ASC) VISIBLE,
-  CONSTRAINT `fk_payment_booking`
-    FOREIGN KEY (`p_booking_id`)
+  PRIMARY KEY (`pi_id`),
+  UNIQUE INDEX `uq_payment_intent_booking` (`pi_booking_id` ASC) VISIBLE,
+  UNIQUE INDEX `uq_payment_intent_order_code` (`order_code` ASC) VISIBLE,
+  UNIQUE INDEX `uq_payment_intent_provider_pi` (`provider_payment_intent_id` ASC) VISIBLE,
+  INDEX `idx_payment_intent_status` (`status` ASC, `updated_at` ASC) VISIBLE,
+  CONSTRAINT `fk_payment_intent_booking`
+    FOREIGN KEY (`pi_booking_id`)
     REFERENCES `concert_ticketing`.`booking` (`b_id`))
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_0900_ai_ci;
+
+
+-- -----------------------------------------------------
+-- Table `concert_ticketing`.`payment_attempt`
+-- Every gateway transaction is immutable audit evidence.  A retry creates a
+-- new row and a new idempotency key; it never overwrites a failed attempt.
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_attempt` (
+  `pa_id` INT NOT NULL AUTO_INCREMENT,
+  `pa_payment_intent_id` INT NOT NULL,
+  `attempt_number` INT NOT NULL,
+  `method` VARCHAR(50) NOT NULL,
+  `amount` DECIMAL(12,2) NOT NULL,
+  `currency` CHAR(3) NOT NULL DEFAULT 'THB',
+  `status` VARCHAR(50) NOT NULL,
+  `provider` VARCHAR(50) NOT NULL DEFAULT 'stripe',
+  `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL COMMENT 'Stripe charge id (ch_...) 1 charge = 1 attempt',
+  `idempotency_key` VARCHAR(255) NULL DEFAULT NULL COMMENT 'NULL ได้: attempt ที่สร้างจาก webhook ไม่มี key ฝั่งเรา (UNIQUE ยอมให้ NULL ซ้ำ)',
+  `failure_code` VARCHAR(100) NULL DEFAULT NULL,
+  `gateway_snapshot` JSON NULL DEFAULT NULL,
+  `expires_at` DATETIME NULL DEFAULT NULL,
+  `paid_at` DATETIME NULL DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`pa_id`),
+  UNIQUE INDEX `uq_payment_attempt_number` (`pa_payment_intent_id` ASC, `attempt_number` ASC) VISIBLE,
+  UNIQUE INDEX `uq_payment_attempt_provider_txn` (`provider_transaction_id` ASC) VISIBLE,
+  UNIQUE INDEX `uq_payment_attempt_idempotency` (`idempotency_key` ASC) VISIBLE,
+  INDEX `idx_payment_attempt_pending` (`status` ASC, `expires_at` ASC) VISIBLE,
+  CONSTRAINT `fk_payment_attempt_intent`
+    FOREIGN KEY (`pa_payment_intent_id`)
+    REFERENCES `concert_ticketing`.`payment_intent` (`pi_id`))
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_0900_ai_ci;
+
+
+-- -----------------------------------------------------
+-- Table `concert_ticketing`.`payment_webhook_receipt`
+-- Deduplicates provider deliveries before business processing.
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `concert_ticketing`.`payment_webhook_receipt` (
+  `pwr_id` BIGINT NOT NULL AUTO_INCREMENT,
+  `event_id` VARCHAR(255) NOT NULL COMMENT 'Stripe event id (evt_...) ใช้กัน webhook ซ้ำ',
+  `event_type` VARCHAR(100) NOT NULL COMMENT 'เช่น payment_intent.succeeded | payment_intent.payment_failed | payment_intent.canceled',
+  `pwr_attempt_id` INT NULL DEFAULT NULL,
+  `provider_transaction_id` VARCHAR(255) NULL DEFAULT NULL,
+  `received_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `processed_at` DATETIME NULL DEFAULT NULL COMMENT 'NULL = ยังประมวลผลไม่เสร็จ (ให้ job ลองใหม่ได้)',
+  PRIMARY KEY (`pwr_id`),
+  UNIQUE INDEX `uq_payment_webhook_event` (`event_id` ASC) VISIBLE,
+  INDEX `idx_payment_webhook_provider` (`provider_transaction_id` ASC) VISIBLE,
+  INDEX `idx_payment_webhook_attempt` (`pwr_attempt_id` ASC) VISIBLE,
+  INDEX `idx_payment_webhook_unprocessed` (`processed_at` ASC, `received_at` ASC) VISIBLE,
+  CONSTRAINT `fk_payment_webhook_attempt`
+    FOREIGN KEY (`pwr_attempt_id`)
+    REFERENCES `concert_ticketing`.`payment_attempt` (`pa_id`))
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_0900_ai_ci;
@@ -331,7 +401,7 @@ COLLATE = utf8mb4_0900_ai_ci;
 CREATE TABLE IF NOT EXISTS `concert_ticketing`.`user_order` (
   `uo_id` INT NOT NULL AUTO_INCREMENT,
   `uo_booking_id` INT NOT NULL,
-  `uo_payment_id` INT NOT NULL,
+  `uo_payment_attempt_id` INT NOT NULL,
   `order_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `order_code` VARCHAR(100) NOT NULL,
   `concert_name_snapshot` VARCHAR(255) NOT NULL,
@@ -350,13 +420,13 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`user_order` (
   PRIMARY KEY (`uo_id`),
   UNIQUE INDEX `booking_id` (`uo_booking_id` ASC) VISIBLE,
   UNIQUE INDEX `order_code` (`order_code` ASC) VISIBLE,
-  UNIQUE INDEX `payment_id_UNIQUE` (`uo_payment_id` ASC) VISIBLE,
+  UNIQUE INDEX `payment_attempt_id_UNIQUE` (`uo_payment_attempt_id` ASC) VISIBLE,
   CONSTRAINT `fk_order_booking`
     FOREIGN KEY (`uo_booking_id`)
     REFERENCES `concert_ticketing`.`booking` (`b_id`),
-  CONSTRAINT `fk_order_payment`
-    FOREIGN KEY (`uo_payment_id`)
-    REFERENCES `concert_ticketing`.`payment` (`p_id`))
+  CONSTRAINT `fk_order_payment_attempt`
+    FOREIGN KEY (`uo_payment_attempt_id`)
+    REFERENCES `concert_ticketing`.`payment_attempt` (`pa_id`))
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_0900_ai_ci;
@@ -503,6 +573,18 @@ COLLATE = utf8mb4_0900_ai_ci
 COMMENT = 'ตัวนับที่นั่งของโซนยืน (GA) เท่านั้น: held = ล็อกรอจ่าย, sold = จ่ายแล้ว';
 
 
+-- -----------------------------------------------------
+-- FK ที่ต้องเพิ่มทีหลัง: payment_intent <-> payment_attempt อ้างอิงกันเป็นวงกลม
+-- (payment_attempt.pa_payment_intent_id -> payment_intent.pi_id และ
+--  payment_intent.succeeded_attempt_id -> payment_attempt.pa_id)
+-- -----------------------------------------------------
+ALTER TABLE `concert_ticketing`.`payment_intent`
+  ADD INDEX `idx_payment_intent_succeeded_attempt` (`succeeded_attempt_id` ASC) VISIBLE,
+  ADD CONSTRAINT `fk_payment_intent_succeeded_attempt`
+    FOREIGN KEY (`succeeded_attempt_id`)
+    REFERENCES `concert_ticketing`.`payment_attempt` (`pa_id`);
+
+
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;
 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS;
@@ -537,9 +619,6 @@ ALTER TABLE `booking`
   ADD CONSTRAINT `chk_booking_standing` CHECK (`standing_quantity` IS NULL OR `standing_quantity` >= 0);
 
 
-ALTER TABLE `payment`
-  ADD CONSTRAINT `chk_payment_amount` CHECK (`amount` >= 0);
-
 ALTER TABLE `user_order`
   ADD CONSTRAINT `chk_order_unit_price` CHECK (`unit_price_snapshot` >= 0),
   ADD CONSTRAINT `chk_order_total`      CHECK (`total_amount_snapshot` >= 0),
@@ -563,7 +642,7 @@ ALTER TABLE `audit_log`
   ADD CONSTRAINT `chk_audit_type` CHECK (`type` IN ('Authentication','UserProfileAndAccount','ConcertManagement','OrganizationManagement','UserManagement','BookingAndPaymentTransaction','TicketValidationAndReissue','SystemAnomalyAndFraud'));
 
 ALTER TABLE `concert`
-  ADD CONSTRAINT `chk_concert_status` CHECK (`status` IN ('UNPUBLISHED','SCHEDULED','ON_SALE','SALE_CLOSED','SALE_SUSPENDED','COMPLETED'));
+  ADD CONSTRAINT `chk_concert_status` CHECK (`status` IN ('DRAFT','SCHEDULED','ON_SALE','SALE_CLOSED','SALE_SUSPENDED','COMPLETED'));
 
 ALTER TABLE `zone`
   ADD CONSTRAINT `chk_zone_type`    CHECK (`zone_type` IN ('SEATED','STANDING')),
@@ -576,9 +655,15 @@ ALTER TABLE `seat`
 ALTER TABLE `booking`
   ADD CONSTRAINT `chk_booking_status` CHECK (`status` IN ('PENDING_PAYMENT','CONFIRMED','CANCELLED','EXPIRED'));
 
-ALTER TABLE `payment`
-  ADD CONSTRAINT `chk_payment_status` CHECK (`status` IN ('PENDING','COMPLETED','FAILED','EXPIRED')),
-  ADD CONSTRAINT `chk_payment_method` CHECK (`method` IN ('PROMPTPAY','CREDIT_CARD'));
+ALTER TABLE `payment_intent`
+  ADD CONSTRAINT `chk_payment_intent_amount` CHECK (`amount` >= 0),
+  ADD CONSTRAINT `chk_payment_intent_status` CHECK (`status` IN ('REQUIRES_PAYMENT_METHOD','PROCESSING','SUCCEEDED','CANCELLED'));
+
+ALTER TABLE `payment_attempt`
+  ADD CONSTRAINT `chk_payment_attempt_amount` CHECK (`amount` >= 0),
+  ADD CONSTRAINT `chk_payment_attempt_number` CHECK (`attempt_number` >= 1),
+  ADD CONSTRAINT `chk_payment_attempt_status` CHECK (`status` IN ('PENDING','COMPLETED','FAILED','EXPIRED')),
+  ADD CONSTRAINT `chk_payment_attempt_method` CHECK (`method` IN ('PROMPTPAY','CREDIT_CARD'));
 
 ALTER TABLE `system_anomaly`
   ADD CONSTRAINT `chk_anomaly_status` CHECK (`status` IN ('UNRESOLVED','INVESTIGATED','RESOLVED')),
