@@ -1,11 +1,11 @@
 <?php
 
 /**
- * 2026_11_30_000001_upgrade_schema_to_v3_5_1
- * migration หลัก (baseline) สร้างฐานข้อมูลตาม schema 3.5.1 ทั้งหมด (รวมแทน migration ชุดเก่า ไม่รองรับ rollback ไปเวอร์ชันก่อนหน้า)
+ * 2026_11_30_000001_upgrade_schema_to_v3_6_0
+ * migration หลัก (baseline) สร้างฐานข้อมูลตาม schema 3.6.0 ทั้งหมด (รวมแทน migration ชุดเก่า ไม่รองรับ rollback ไปเวอร์ชันก่อนหน้า)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 30/11/2569
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 use Illuminate\Database\Migrations\Migration;
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * ตารางของ schema 3.5.1 เรียงจากตารางลูกไปตารางแม่
+     * ตารางของ schema 3.6.0 เรียงจากตารางลูกไปตารางแม่ ('payment' เป็นตารางเดิมของ 3.5.1 ที่เหลือในฐานข้อมูลเก่า ต้องลบทิ้งด้วย)
      */
     private const TABLES = [
         'ticket_validation_log',
@@ -23,6 +23,9 @@ return new class extends Migration
         'staff_concert',
         'seat_lock_log',
         'user_order',
+        'payment_webhook_receipt',
+        'payment_attempt',
+        'payment_intent',
         'payment',
         'booking_seat',
         'seat',
@@ -39,14 +42,14 @@ return new class extends Migration
 
     /**
      * up()
-     * ลบตารางเดิม (ถ้ามี) แล้วสร้างตารางตาม 3.5.1 (รวม CHECK constraints)
+     * ลบตารางเดิม (ถ้ามี) แล้วสร้างตารางตาม 3.6.0 (รวม CHECK constraints)
      *
      * @return void ไม่มีค่าส่งกลับ
      */
     public function up(): void
     {
         $this->dropTables();
-        $this->loadSchema('concert_ticketing_schema_v3.5.1.sql');
+        $this->loadSchema('concert_ticketing_schema_v3.6.0.sql');
     }
 
     /**

@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`app_user` (
   `username` VARCHAR(45) NULL DEFAULT NULL,
   `u_created_by_app_user_id` INT NULL DEFAULT NULL,
   `u_organization_id` INT NULL DEFAULT NULL,
+  `remember_token` VARCHAR(100) NULL DEFAULT NULL COMMENT 'token ของช่อง "จำฉันไว้" ตอนเข้าสู่ระบบ (Laravel)',
   PRIMARY KEY (`u_id`),
   UNIQUE INDEX `email_UNIQUE` (`email` ASC) VISIBLE,
   UNIQUE INDEX `u_phone_UNIQUE` (`phone` ASC) VISIBLE,
@@ -97,11 +98,12 @@ CREATE TABLE IF NOT EXISTS `concert_ticketing`.`concert` (
   `facebook` VARCHAR(255) NULL,
   `line` VARCHAR(255) NULL,
   `poster_path` VARCHAR(500) NULL DEFAULT NULL,
+  `banner_path` VARCHAR(500) NULL DEFAULT NULL COMMENT 'path รูปแบนเนอร์แนวนอนของคอนเสิร์ต',
   `seat_map_image_path` VARCHAR(500) NULL DEFAULT NULL,
   `sale_start_datetime` DATETIME NULL DEFAULT NULL,
   `sale_end_datetime` DATETIME NULL DEFAULT NULL,
   `max_ticket_per_order` INT NULL DEFAULT NULL,
-  `status` VARCHAR(50) NOT NULL,
+  `status` VARCHAR(50) NOT NULL COMMENT 'ConcertStatus: UNPUBLISHED = ยังไม่เผยแพร่ | SCHEDULED = รอเปิดจำหน่าย | ON_SALE = กำลังเปิดจำหน่าย | SALE_SUSPENDED = ปิดการจำหน่ายชั่วคราว | SALE_CLOSED = ปิดการจำหน่าย | COMPLETED = เสร็จสิ้น',
   `concert_code` VARCHAR(100) NOT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -642,7 +644,7 @@ ALTER TABLE `audit_log`
   ADD CONSTRAINT `chk_audit_type` CHECK (`type` IN ('Authentication','UserProfileAndAccount','ConcertManagement','OrganizationManagement','UserManagement','BookingAndPaymentTransaction','TicketValidationAndReissue','SystemAnomalyAndFraud'));
 
 ALTER TABLE `concert`
-  ADD CONSTRAINT `chk_concert_status` CHECK (`status` IN ('DRAFT','SCHEDULED','ON_SALE','SALE_CLOSED','SALE_SUSPENDED','COMPLETED'));
+  ADD CONSTRAINT `chk_concert_status` CHECK (`status` IN ('UNPUBLISHED','SCHEDULED','ON_SALE','SALE_CLOSED','SALE_SUSPENDED','COMPLETED'));
 
 ALTER TABLE `zone`
   ADD CONSTRAINT `chk_zone_type`    CHECK (`zone_type` IN ('SEATED','STANDING')),
