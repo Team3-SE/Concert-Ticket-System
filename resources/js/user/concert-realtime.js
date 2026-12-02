@@ -6,6 +6,7 @@
  * Created : 01/12/2569
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (โยน error เมื่อดึงไม่สำเร็จ ให้ตัวเชื่อมลองใหม่แบบ backoff)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ฟังช่องรายโซน concert.{id}.zones.{zoneId})
  */
 
 import { connect } from '../shared/realtime.js';
@@ -73,9 +74,17 @@ function initConcertRealtime() {
         }
     };
 
+    // ฟังช่องของทุกโซนในตาราง: concert.{id}.zones.{zoneId} (โซนนั่ง = ZoneSeatsChanged, โซนยืน = ZoneAvailabilityChanged)
+    const zoneIds = [...root.querySelectorAll('[data-zone-id]')]
+        .map((row) => row.dataset.zoneId)
+        .filter(Boolean);
+
     connect({
-        channel: `concert.${concertId}.seats`,
-        events: ['SeatStatusChanged'],
+        channels: zoneIds.map((zoneId) => ({
+            name: `concert.${concertId}.zones.${zoneId}`,
+            events: ['ZoneSeatsChanged', 'ZoneAvailabilityChanged'],
+        })),
+        profile: 'seat',
         onSignal: refresh,
     });
 }

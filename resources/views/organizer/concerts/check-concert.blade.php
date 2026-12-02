@@ -450,9 +450,12 @@
         }
 
         window.ConcertRealtime.connect({
-            channel: `organizer.concert.${concertId}`,
-            isPrivate: true,
-            events: ['SeatStatusChanged', 'ConcertStatsChanged'],
+            channels: [{
+                name: `concert.${concertId}.sales`,
+                isPrivate: true,
+                events: ['SalesStatsUpdated'],
+            }],
+            profile: 'dashboard',
             onSignal: () => refreshConcertStatus(realtimeUrl),
         });
     }

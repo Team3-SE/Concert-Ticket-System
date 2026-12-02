@@ -7,7 +7,7 @@
  * Created : 04/09/2569
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt แทน payment)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt แทน payment, ส่ง concertId ให้ช่อง Real-time)
  */
 
 namespace App\Http\Controllers\User;
@@ -81,6 +81,7 @@ class PaymentController extends Controller
             // schema 3.4.2: 1 การจอง = 1 โซน ชื่อโซนและราคาต่อใบเก็บไว้ที่ booking
             $checkout = [
                 'bookingId'     => $booking->b_id,
+                'concertId'     => $booking->concertId(),   // ใช้ชื่อช่อง Real-time ของการจอง
                 'zoneName'      => (string) $booking->zone_name_snapshot,
                 // โซนยืนไม่มีเลขที่นั่ง แสดงเป็น "บัตรยืน"
                 'seatNo'        => $seats->isNotEmpty() ? $seats->pluck('seat_label_snapshot')->filter()->join(', ') : 'บัตรยืน',

@@ -17,6 +17,7 @@
 namespace App\Models;
 
 use App\Services\SeatLockService;
+use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -173,6 +174,8 @@ class Booking extends Model
             if ($this->isStanding()) {
                 ZoneInventory::lockForZone((int) $this->b_zone_id)->sell((int) $this->standing_quantity);
             }
+
+            SeatRealtime::bookingChanged($this);
         });
     }
 
@@ -185,6 +188,7 @@ class Booking extends Model
     public function cancelBooking(): void
     {
         $this->update(['status' => self::STATUS_CANCELLED]);
+        SeatRealtime::bookingChanged($this);
     }
 
     /**

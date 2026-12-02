@@ -284,6 +284,7 @@
         gatewayEnabled: checkout?.gatewayEnabled ?? false,   // เชื่อม PayMock อยู่หรือไม่
         gateway: null,             // ข้อมูลจาก gateway หลังสร้างรายการ { qrcode_url, checkout_url, bank_simulator_url }
         pollTimer: null,
+        realtime: null,            // ตัวเชื่อม Real-time ของการจอง (หยุดด้วย stopPolling)
         currentDate: '',
 
         init() {
@@ -437,40 +438,56 @@
 
         /**
          * startPolling()
-         * ระหว่างเปิด QR ถามสถานะการจองกับ server ทุก 3 วินาที (server ถาม PayMock ให้ถ้า webhook ยังไม่มา)
-         * CONFIRMED = ชำระสำเร็จ, payment_status FAILED = ชำระไม่สำเร็จ
+         * ระหว่างเปิด QR รอผลการชำระเงินผ่านช่อง Real-time ของการจอง (BookingStatusChanged)
+         * ถ้า WebSocket ใช้ไม่ได้ ตัวเชื่อมจะถามสถานะกับ server แทนตามช่วงกลาง (ปกติ 10 วินาที, WebSocket หลุด 3 วินาที)
+         * server ถาม PayMock ให้ถ้า webhook ยังไม่มา
+         * CONFIRMED = ชำระสำเร็จ, payment_status FAILED = ชำระไม่สำเร็จ ลองใหม่ได้
          */
         startPolling() {
           this.stopPolling();
           if (!this.bookingId || !this.gateway) return;
 
-          this.pollTimer = setInterval(async () => {
-            try {
-              const res = await fetch(`/bookings/${this.bookingId}/status`, { headers: { 'Accept': 'application/json' } });
-              const data = await res.json().catch(() => ({}));
+          const check = async () => {
+            const res = await fetch(`/bookings/${this.bookingId}/status`, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error(`Booking status failed: ${res.status}`);
+            const data = await res.json();
 
-              if (data.status === 'CONFIRMED') {
-                this.stopPolling();
-                clearInterval(this.countdownTimer);
-                this.paidTotal = this.calculateTotal();
-                this.showQrModal = false;
-                this.showSuccessModal = true;
-              } else if (data.payment_status === 'FAILED') {
-                this.stopPolling();
-                this.showFail('error', 'การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-              } else if (data.status && data.status !== 'PENDING_PAYMENT') {
-                this.stopPolling();
-                this.showFail('timeout');
-              }
-            } catch (e) {
-              // ติดต่อ server ไม่ได้ชั่วคราว ลองรอบถัดไป
+            if (data.status === 'CONFIRMED') {
+              this.stopPolling();
+              clearInterval(this.countdownTimer);
+              this.paidTotal = this.calculateTotal();
+              this.showQrModal = false;
+              this.showSuccessModal = true;
+            } else if (data.payment_status === 'FAILED') {
+              this.stopPolling();
+              this.showFail('error', 'การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            } else if (data.status && data.status !== 'PENDING_PAYMENT') {
+              this.stopPolling();
+              this.showFail('timeout');
             }
-          }, 3000);
+          };
+
+          const concertId = checkout?.concertId;
+          if (window.ConcertRealtime && concertId) {
+            this.realtime = window.ConcertRealtime.connect({
+              channels: [{
+                name: `concert.${concertId}.bookings.${this.bookingId}`,
+                isPrivate: true,
+                events: ['BookingStatusChanged'],
+              }],
+              profile: 'checkout',
+              onSignal: check,
+            });
+          } else {
+            this.pollTimer = setInterval(() => check().catch(() => {}), 3000);
+          }
         },
 
         stopPolling() {
           clearInterval(this.pollTimer);
           this.pollTimer = null;
+          this.realtime?.stop();
+          this.realtime = null;
         },
 
         /**

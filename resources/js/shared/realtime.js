@@ -5,6 +5,7 @@
  * Created : 01/12/2569
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (backoff เมื่อดึงข้อมูลไม่สำเร็จ)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (หลาย channel, ช่วง polling กลางตามประเภทข้อมูล, ตรวจ sequence ขาด, รอ reconnect 10 วินาที, refetch เมื่อข้อมูลเก่าเกิน 5 วินาที)
  */
 
 import Echo from 'laravel-echo';
@@ -14,23 +15,35 @@ import Pusher from 'pusher-js';
  * หลักการ:
  * - event ที่ส่งมาเป็นแค่ "สัญญาณว่ามีอะไรเปลี่ยน" แล้วหน้าเว็บดึงข้อมูลล่าสุดจากเซิร์ฟเวอร์ใหม่ (รวมสัญญาณถี่ ๆ เป็นครั้งเดียว)
  *   ข้อมูลจึงตรงกับฐานข้อมูลเสมอ แม้พลาดบาง event ไประหว่างเน็ตหลุด
- * - ถ้าเชื่อม WebSocket ไม่ได้ (ไม่มี key, Reverb ไม่ทำงาน, เน็ตหลุด) จะดึงข้อมูลซ้ำทุก FALLBACK_POLL_MS แทน
- *   และเมื่อเชื่อมกลับได้จะดึงข้อมูลใหม่ทันที
- * - เมื่อ WebSocket ปกติ ยังดึงซ้ำทุก SAFETY_POLL_MS เพื่อรับการเปลี่ยนแปลงที่เกิดตามเวลา (เช่น ล็อกที่นั่งหมดอายุ)
+ * - ถ้าเชื่อม WebSocket ไม่ได้ (ไม่มี key, Reverb ไม่ทำงาน, เน็ตหลุด) จะรอ reconnect RECONNECT_WAIT_MS (10 วินาที)
+ *   ถ้ายังไม่สำเร็จจึงเปิด polling fallback และเมื่อเชื่อมกลับได้จะดึงข้อมูลใหม่ทันที
+ * - เมื่อ WebSocket ปกติ ยังดึงซ้ำตามช่วง "ปกติ" เพื่อรับการเปลี่ยนแปลงที่เกิดตามเวลา (เช่น ล็อกที่นั่งหมดอายุ)
+ * - ช่วง polling เป็นค่ากลางตามประเภทข้อมูล (POLL_PROFILES): seat 30/3 วินาที, checkout 10/3, dashboard 10/5 (ปกติ/fallback)
+ * - ทุก event แนบ sequence ต่อ channel: ถ้าไม่ต่อเนื่อง (ขาด/ย้อน) จะดึงข้อมูลจริงใหม่ 1 ครั้ง (debounce 500 ms)
+ * - หยุด polling เมื่อแท็บถูกซ่อน และเมื่อกลับมาแล้วข้อมูลเก่าเกิน STALE_MS (5 วินาที) จะดึงใหม่
  * - ถ้าดึงข้อมูลไม่สำเร็จ (onSignal โยน error/reject) จะลองใหม่แบบ backoff 1 → 2 → 4 → 8 → 30 วินาที (สุ่มเพิ่ม/ลด ±20%)
  *   สูงสุด MAX_RETRIES ครั้ง แล้วแสดงแถบแจ้งว่าการเชื่อมต่อมีปัญหา และหยุดลองถี่ ๆ (การดึงตามรอบปกติยังทำงานต่อ
  *   เมื่อสำเร็จอีกครั้งแถบจะหายเอง)
  */
 
-const FALLBACK_POLL_MS = 5000;
-const SAFETY_POLL_MS = 30000;
 const DEBOUNCE_MS = 150;
+const GAP_DEBOUNCE_MS = 500;
+const RECONNECT_WAIT_MS = 10000;
+const STALE_MS = 5000;
+
+// ช่วง polling กลาง (มิลลิวินาที): normal = WebSocket ปกติ, fallback = WebSocket หลุดเกิน RECONNECT_WAIT_MS
+const POLL_PROFILES = {
+    seat: { normal: 30000, fallback: 3000 },        // Seat Map / จำนวนที่นั่งว่าง (GA)
+    checkout: { normal: 10000, fallback: 3000 },    // หน้ารอชำระเงิน
+    dashboard: { normal: 10000, fallback: 5000 },   // Dashboard / Staff
+};
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 30000];
 const MAX_RETRIES = BACKOFF_MS.length;
 const JITTER = 0.2;
 const BANNER_ID = 'realtime-connection-banner';
 
 let echoInstance = null;
+let serverOffsetMs = 0;   // เวลาเซิร์ฟเวอร์ลบเวลาเครื่อง (อัปเดตจาก server_time ของ event)
 
 /**
  * getEcho()
@@ -117,22 +130,30 @@ function showConnectionProblem(show) {
  * connect(options)
  * ฟังช่องที่ต้องการ แล้วเรียก onSignal เมื่อมีอะไรเปลี่ยน
  *
- * @param Object options channel (ชื่อช่อง), isPrivate (ช่อง private ไหม), events (ชื่อ event ที่ฟัง),
- *                       onSignal (ฟังก์ชันดึงข้อมูลใหม่ ต้องโยน error/reject เมื่อดึงไม่สำเร็จ เพื่อให้ลองใหม่แบบ backoff)
+ * @param Object options channels ([{ name, isPrivate, events }] ฟังได้หลายช่อง) หรือ channel/isPrivate/events สำหรับช่องเดียว,
+ *                       profile (seat | checkout | dashboard กำหนดช่วง polling), onSignal (ฟังก์ชันดึงข้อมูลใหม่
+ *                       ต้องโยน error/reject เมื่อดึงไม่สำเร็จ เพื่อให้ลองใหม่แบบ backoff)
  * @return Object { stop() } สำหรับหยุดฟัง
  */
-function connect({ channel, isPrivate = false, events = [], onSignal }) {
+function connect({ channels = null, channel = null, isPrivate = false, events = [], profile = 'seat', onSignal }) {
+    const list = channels ?? (channel ? [{ name: channel, isPrivate, events }] : []);
+    const polling = POLL_PROFILES[profile] ?? POLL_PROFILES.seat;
+
     let timer = null;
     let retryTimer = null;
     let retryCount = 0;
     let connected = false;
+    let disconnectedSince = Date.now();
+    let lastFetchAt = 0;
     let problemShown = false;
+    const lastSequence = {};
 
     // เรียก onSignal แล้วจัดการผล: สำเร็จ = ล้างตัวนับและแถบแจ้งปัญหา, ล้มเหลว = นัดลองใหม่แบบ backoff
     const run = async () => {
         clearTimeout(retryTimer);
         try {
             await onSignal();
+            lastFetchAt = Date.now();
             retryCount = 0;
             if (problemShown) {
                 problemShown = false;
@@ -156,51 +177,80 @@ function connect({ channel, isPrivate = false, events = [], onSignal }) {
         }
     };
 
-    const signal = () => {
+    const signal = (delay = DEBOUNCE_MS) => {
         clearTimeout(timer);
         timer = setTimeout(() => {
             if (!document.hidden) {
                 run();
             }
-        }, DEBOUNCE_MS);
+        }, delay);
+    };
+
+    // รับ event: บันทึกเวลาเซิร์ฟเวอร์ และตรวจ sequence ของช่องนั้น (ขาด/ย้อน = ดึงข้อมูลจริงใหม่ debounce 500 ms)
+    const onEvent = (channelName) => (payload) => {
+        if (payload?.server_time) {
+            serverOffsetMs = Date.parse(payload.server_time) - Date.now();
+        }
+
+        const sequence = Number(payload?.sequence);
+        let delay = DEBOUNCE_MS;
+        if (Number.isFinite(sequence) && payload?.sequence !== null) {
+            const previous = lastSequence[channelName];
+            if (previous !== undefined && sequence !== previous + 1) {
+                delay = GAP_DEBOUNCE_MS;
+            }
+            lastSequence[channelName] = sequence;
+        }
+
+        signal(delay);
     };
 
     const echo = getEcho();
-    let subscription = null;
+    const subscribed = [];
 
     if (echo) {
-        subscription = isPrivate ? echo.private(channel) : echo.channel(channel);
-        events.forEach((name) => subscription.listen(`.${name}`, signal));
+        list.forEach(({ name, isPrivate: priv = false, events: names = [] }) => {
+            const subscription = priv ? echo.private(name) : echo.channel(name);
+            names.forEach((eventName) => subscription.listen(`.${eventName}`, onEvent(name)));
+            subscribed.push(name);
+        });
 
         const pusher = echo.connector?.pusher;
         if (pusher?.connection) {
             pusher.connection.bind('state_change', ({ current }) => {
                 const nowConnected = current === 'connected';
                 if (nowConnected && !connected) {
-                    signal();   // เชื่อมได้/เชื่อมกลับได้ ดึงข้อมูลใหม่กันพลาด event
+                    // เชื่อมได้/เชื่อมกลับได้: ดึงข้อมูลจริง 1 ครั้งก่อนกลับไปรับ event ต่อ (ลำดับ event ขาดช่วงจึงเริ่มนับใหม่)
+                    Object.keys(lastSequence).forEach((key) => delete lastSequence[key]);
+                    signal();
+                }
+                if (!nowConnected && connected) {
+                    disconnectedSince = Date.now();
                 }
                 connected = nowConnected;
             });
             connected = pusher.connection.state === 'connected';
         }
+    } else {
+        disconnectedSince = 0;   // ไม่มี WebSocket เลย: ไม่ต้องรอ reconnect ใช้ polling fallback ทันที
     }
 
     const pollTimer = setInterval(() => {
-        // ไม่ได้เชื่อม WebSocket: ดึงถี่ ๆ แทน
-        if (!connected && !document.hidden) {
+        // ไม่ได้เชื่อม WebSocket เกิน RECONNECT_WAIT_MS: ดึงถี่ ๆ แทน
+        if (!connected && !document.hidden && Date.now() - disconnectedSince >= RECONNECT_WAIT_MS) {
             run();
         }
-    }, FALLBACK_POLL_MS);
+    }, polling.fallback);
 
     const safetyTimer = setInterval(() => {
         if (connected && !document.hidden) {
             run();
         }
-    }, SAFETY_POLL_MS);
+    }, polling.normal);
 
-    // กลับมาเปิดแท็บ: ดึงข้อมูลใหม่ทันที
+    // กลับมาเปิดแท็บ: ดึงใหม่ถ้าข้อมูลเก่าเกิน STALE_MS
     const onVisible = () => {
-        if (!document.hidden) {
+        if (!document.hidden && Date.now() - lastFetchAt > STALE_MS) {
             signal();
         }
     };
@@ -213,13 +263,23 @@ function connect({ channel, isPrivate = false, events = [], onSignal }) {
             clearInterval(pollTimer);
             clearInterval(safetyTimer);
             document.removeEventListener('visibilitychange', onVisible);
-            if (echo && subscription) {
-                echo.leave(channel);
+            if (echo) {
+                subscribed.forEach((name) => echo.leave(name));
             }
         },
     };
 }
 
-window.ConcertRealtime = { connect };
+/**
+ * serverNow()
+ * เวลาปัจจุบันตามเซิร์ฟเวอร์ (มิลลิวินาที) คำนวณจาก server_time ของ event ล่าสุด ใช้ปรับตัวนับถอยหลัง
+ *
+ * @return Number มิลลิวินาที
+ */
+function serverNow() {
+    return Date.now() + serverOffsetMs;
+}
 
-export { connect };
+window.ConcertRealtime = { connect, serverNow };
+
+export { connect, serverNow };
