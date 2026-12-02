@@ -171,15 +171,16 @@ class OrganizerDashboardService
      */
     private function getCompletedRevenue(int $organizationId, Carbon $start, Carbon $end): float
     {
-        return (float) DB::table('payment')
-            ->join('booking', 'payment.p_booking_id', '=', 'booking.b_id')
+        return (float) DB::table('payment_attempt')
+            ->join('payment_intent', 'payment_attempt.pa_payment_intent_id', '=', 'payment_intent.pi_id')
+            ->join('booking', 'payment_intent.pi_booking_id', '=', 'booking.b_id')
             ->join('zone', 'booking.b_zone_id', '=', 'zone.z_id')
             ->join('concert', 'zone.z_concert_id', '=', 'concert.c_id')
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
-            ->where('payment.status', 'COMPLETED')
+            ->where('payment_attempt.status', 'COMPLETED')
             ->whereBetween('concert.event_datetime', [$start, $end])
-            ->sum('payment.amount');
+            ->sum('payment_attempt.amount');
     }
 
     /**
@@ -195,8 +196,8 @@ class OrganizerDashboardService
     {
         $range = $this->getMonthRange($year, $month);
         $rows = $this->getRevenueRows($organizationId, $range['start'], $range['end'])
-            ->selectRaw('DAY(payment.updated_at) AS day_number, SUM(payment.amount) AS revenue')
-            ->groupBy(DB::raw('DAY(payment.updated_at)'))
+            ->selectRaw('DAY(COALESCE(payment_attempt.paid_at, payment_attempt.updated_at)) AS day_number, SUM(payment_attempt.amount) AS revenue')
+            ->groupBy(DB::raw('DAY(COALESCE(payment_attempt.paid_at, payment_attempt.updated_at))'))
             ->pluck('revenue', 'day_number');
 
         $dailyRevenue = [];
@@ -219,8 +220,8 @@ class OrganizerDashboardService
     {
         $range = $this->getYearRange($year);
         $rows = $this->getRevenueRows($organizationId, $range['start'], $range['end'])
-            ->selectRaw('MONTH(payment.updated_at) AS month_number, SUM(payment.amount) AS revenue')
-            ->groupBy(DB::raw('MONTH(payment.updated_at)'))
+            ->selectRaw('MONTH(COALESCE(payment_attempt.paid_at, payment_attempt.updated_at)) AS month_number, SUM(payment_attempt.amount) AS revenue')
+            ->groupBy(DB::raw('MONTH(COALESCE(payment_attempt.paid_at, payment_attempt.updated_at))'))
             ->pluck('revenue', 'month_number');
 
         $monthlyRevenue = [];
@@ -241,15 +242,16 @@ class OrganizerDashboardService
      */
     private function getRevenueRows(int $organizationId, Carbon $start, Carbon $end)
     {
-        return DB::table('payment')
-            ->join('booking', 'payment.p_booking_id', '=', 'booking.b_id')
+        return DB::table('payment_attempt')
+            ->join('payment_intent', 'payment_attempt.pa_payment_intent_id', '=', 'payment_intent.pi_id')
+            ->join('booking', 'payment_intent.pi_booking_id', '=', 'booking.b_id')
             ->join('zone', 'booking.b_zone_id', '=', 'zone.z_id')
             ->join('concert', 'zone.z_concert_id', '=', 'concert.c_id')
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
-            ->where('payment.status', 'COMPLETED')
-            // The schema updates updated_at when completion changes the payment status.
-            ->whereBetween('payment.updated_at', [$start, $end]);
+            ->where('payment_attempt.status', 'COMPLETED')
+            // เวลาที่ชำระสำเร็จคือ paid_at (สำรองด้วย updated_at ถ้าไม่มี)
+            ->whereRaw('COALESCE(payment_attempt.paid_at, payment_attempt.updated_at) BETWEEN ? AND ?', [$start, $end]);
     }
 
     /**
@@ -286,16 +288,17 @@ class OrganizerDashboardService
      */
     private function getPaymentMethodPercentages(int $organizationId, Carbon $start, Carbon $end): array
     {
-        $rows = DB::table('payment')
-            ->join('booking', 'payment.p_booking_id', '=', 'booking.b_id')
+        $rows = DB::table('payment_attempt')
+            ->join('payment_intent', 'payment_attempt.pa_payment_intent_id', '=', 'payment_intent.pi_id')
+            ->join('booking', 'payment_intent.pi_booking_id', '=', 'booking.b_id')
             ->join('zone', 'booking.b_zone_id', '=', 'zone.z_id')
             ->join('concert', 'zone.z_concert_id', '=', 'concert.c_id')
             ->where('concert.c_organization_id', $organizationId)
             ->whereNull('concert.deleted_at')
-            ->where('payment.status', 'COMPLETED')
+            ->where('payment_attempt.status', 'COMPLETED')
             ->whereBetween('concert.event_datetime', [$start, $end])
-            ->selectRaw('payment.method, COUNT(*) AS payment_count')
-            ->groupBy('payment.method')
+            ->selectRaw('payment_attempt.method, COUNT(*) AS payment_count')
+            ->groupBy('payment_attempt.method')
             ->pluck('payment_count', 'method');
 
         $totalCount = (int) $rows->sum();
