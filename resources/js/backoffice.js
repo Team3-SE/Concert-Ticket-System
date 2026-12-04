@@ -21,3 +21,4 @@ import './organizer/concert-management.js';
 
 // admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
 import './admin/users.js';           // จัดการผู้ใช้
+import './admin/anomaly-report.js';  // รายการความผิดปกติ
