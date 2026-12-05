@@ -3,7 +3,7 @@
  * หน้าจัดการคอนเสิร์ตของ Organizer
  * Author : 67160279 กนกพล แซ่ตั๊น
  * Created : 26/11/2569
- * Updated : 26/11/2569 67160279 กนกพล แซ่ตั๊น
+ * Updated : 04/12/2569 67160279 กนกพล แซ่ตั๊น
  */
 .page-organizer-concert-management .cm-page{
   display:flex;flex-direction:column;gap:16px;max-width:1600px;margin:0 auto;
@@ -139,9 +139,6 @@
 .page-organizer-concert-management .cm-actions{display:flex;align-items:center;justify-content:center;gap:7px;}
 .page-organizer-concert-management .cm-actions form{margin:0;}
 .page-organizer-concert-management .cm-actions .cm-button{min-height:0;padding:8px 16px;}
-.page-organizer-concert-management .cm-pagination{padding:14px 18px;border-top:1px solid #edf0f4;}
-.page-organizer-concert-management .cm-pagination .pager-summary{font-size:16px;}
-.page-organizer-concert-management .cm-pagination .pager-summary__total{font-weight:600;}
 .page-organizer-concert-management .cm-empty{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:220px;padding:32px;
   color:#778094;font-size:14px;text-align:center;

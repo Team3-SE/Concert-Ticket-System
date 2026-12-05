@@ -2,16 +2,18 @@
  * resources/css/shared/pagination.css
  * หน้าที่ : ตัวแบ่งหน้า และปุ่ม "…" พิมพ์เลขหน้า
  * ใช้กับ : partials/pagination.blade.php (user/concerts/index, user/account/order-history)
- * Author : ธีรเมธ พลสาย
+ * Author : 67160279 กนกพล แซ่ตั๊น
  * Created : 09/10/2569
+ * Updated : 04/12/2569 67160279 กนกพล แซ่ตั๊น
  */
 
 /* Pagination (partials/pagination) */
 .pager-bar{
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
-  width:100%;
+  width:100%;padding:16px 20px;background:#F8FAFC;border-top:1px solid #E2E8F0;
 }
-.pager-summary{font-size:13px;color:#6B7280;}
+.pager-summary{font-size:16px;color:#64748B;}
+.pager-summary__total{font-weight:700;}
 
 /* กรอบครอบตัวแบ่งหน้า (ใช้เมื่อไม่ได้อยู่ท้ายการ์ด/ตารางที่มีกรอบอยู่แล้ว) */
 .pager-bar--framed{
@@ -25,28 +27,28 @@
 .pg-btn{
   display:inline-flex;align-items:center;justify-content:center;
   height:32px;min-width:32px;padding:0 12px;
-  background:#fff;border:1px solid #E3E6EC;border-radius:8px;
-  font-family:inherit;font-size:13px;font-weight:500;color:#2A3145;
+  background:#fff;border:1px solid #CBD5E1;border-radius:6px;
+  font-family:inherit;font-size:16px;font-weight:400;color:#2C3E50;
   text-decoration:none;white-space:nowrap;cursor:pointer;
   transition:background .15s ease,border-color .15s ease,color .15s ease,transform .1s ease;
 }
-.pg-btn.num{width:32px;padding:0;}
+.pg-btn.num{width:auto;min-width:32px;padding:0 12px;}
 a.pg-btn:hover{background:#EAF0FB;border-color:#C9D6EE;}
 a.pg-btn:active{transform:scale(.96);}
 .pg-btn:focus-visible{outline:2px solid #3B5BDB;outline-offset:2px;}
-.pg-btn.active{background:#16224A;border-color:#16224A;color:#fff;cursor:default;}
-.pg-btn[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
+.pg-btn.active{background:#0B2F61;border-color:#0B2F61;color:#fff;cursor:default;}
+.pg-btn[aria-disabled="true"]{opacity:1;cursor:not-allowed;}
 
 /* ปุ่ม "…" + กล่องพิมพ์เลขหน้า */
 .pg-dots-container{position:relative;}
 .pg-dots{
   display:inline-flex;align-items:center;justify-content:center;
-  width:32px;height:32px;
-  background:transparent;border:1px solid transparent;border-radius:8px;
-  font-family:inherit;font-size:15px;font-weight:600;letter-spacing:1px;color:#8993A8;
+  min-width:32px;height:32px;padding:0 12px;
+  background:#fff;border:1px solid #CBD5E1;border-radius:6px;
+  font-family:inherit;font-size:16px;font-weight:400;color:#2C3E50;
   cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease;
 }
-.pg-dots:hover,.pg-dots.open{background:#EAF0FB;border-color:#C9D6EE;color:#3B5BDB;}
+.pg-dots:hover,.pg-dots.open{background:#EAF0FB;border-color:#C9D6EE;color:#2C3E50;}
 .pg-dots:focus-visible{outline:2px solid #3B5BDB;outline-offset:2px;}
 
 .pg-popover{
