@@ -19,8 +19,8 @@
  */
 
 use App\Http\Controllers\CheckInController;
-use App\Http\Controllers\Organizer\ConcertManagementController;
 use App\Http\Controllers\Organizer\ConcertController;
+use App\Http\Controllers\Organizer\ConcertManagementController;
 use App\Http\Controllers\Organizer\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -73,4 +73,5 @@ Route::prefix('organizer')
 
         // ตรวจสอบสิทธิ์เข้างาน (แบบจอคอม) – ใช้ระบบตรวจตั๋วเดียวกับหน้า Staff
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');
+        Route::post('/check-in/scan', [CheckInController::class, 'scan'])->name('check-in.scan');
     });
