@@ -25,4 +25,5 @@ Route::prefix('staff')
 
         // ตรวจสอบสิทธิ์เข้างาน (สแกน QR / กรอกรหัสตั๋ว) – หน้าแรกและหน้าเดียวของ Staff
         Route::get('/check-in', [CheckInController::class, 'staff'])->name('check-in');
+        Route::post('/check-in/scan', [CheckInController::class, 'scan'])->name('check-in.scan');
     });

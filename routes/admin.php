@@ -15,6 +15,7 @@
  */
 
 use App\Http\Controllers\Admin\AccountInvitationController;
+use App\Http\Controllers\Admin\AnomalyReportController;
 use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +31,23 @@ Route::prefix('admin')
         Route::get('/users', [UserController::class, 'index'])
             ->middleware('role:ADMIN')
             ->name('users.index');
+
+        Route::middleware('role:ADMIN')->group(function () {
+            Route::get('/anomaly-report', [AnomalyReportController::class, 'index'])
+                ->name('incidents.index');
+            Route::get('/anomaly-report/{report}', [AnomalyReportController::class, 'show'])
+                ->whereNumber('report')
+                ->name('incidents.show');
+            Route::post('/anomaly-report/{report}/acknowledge', [AnomalyReportController::class, 'acknowledge'])
+                ->whereNumber('report')
+                ->name('incidents.acknowledge');
+            Route::post('/anomaly-report/{report}/resolve', [AnomalyReportController::class, 'resolve'])
+                ->whereNumber('report')
+                ->name('incidents.resolve');
+            Route::post('/anomaly-report/{report}/suspend-user', [AnomalyReportController::class, 'suspendUser'])
+                ->whereNumber('report')
+                ->name('incidents.suspend-user');
+        });
 
         // URL สำหรับทดสอบโดยตรง แยกจากหน้าจัดการผู้ใช้
         Route::get('/mock/users', [UserController::class, 'mock'])

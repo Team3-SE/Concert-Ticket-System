@@ -1,9 +1,9 @@
 {{--
  * pagination.blade.php
  * ตัวแบ่งหน้า: ข้อความสรุปจำนวน และปุ่มเปลี่ยนหน้า
- * @Author 67160292 ธีรเมธ พลสาย
+ * @Author 67160279 กนกพล แซ่ตั๊น
  * @Create Date 09/10/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 04/12/2569 67160279 กนกพล แซ่ตั๊น
 --}}
 {{--
  * @include('partials.pagination', ['paginator' => $items, 'unit' => 'คำสั่งซื้อ', 'framed' => true, 'emphasizeTotal' => true])
@@ -16,7 +16,7 @@
 @php
   $unit = $unit ?? 'รายการ';
   $framed = $framed ?? false;
-  $emphasizeTotal = $emphasizeTotal ?? false;
+  $emphasizeTotal = $emphasizeTotal ?? true;
   $current = $paginator->currentPage();
   $last = $paginator->lastPage();
 

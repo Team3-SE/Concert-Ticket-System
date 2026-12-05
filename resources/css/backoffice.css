@@ -23,6 +23,7 @@
 
 /* admin/       views/admin/*       (เพิ่ม @import ของหน้า Admin ตรงนี้) */
 @import './admin/users.css';
+@import './admin/anomaly-report.css';
 
 /* staff/       layouts/staff + views/staff/* */
 @import './staff/layout.css';
