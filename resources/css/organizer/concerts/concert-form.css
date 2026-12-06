@@ -1,0 +1,863 @@
+/*
+* concert-form.css
+* สไตล์เฉพาะหน้าสร้างและแก้ไขคอนเสิร์ต 3 ขั้นตอนภายใต้ .page-organizer-concert-form
+* Author: 67160298 พิชัย ทองพงษ์พันธ์
+* Created: 04/12/2569
+* Updated: 04/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+*/
+/*
+ * concert-form.css
+ * สไตล์เฉพาะหน้าสร้างและแก้ไขคอนเสิร์ต 3 ขั้นตอนภายใต้ .page-organizer-concert-form
+ */
+
+.page-organizer-concert-form .bo-card {
+    margin-bottom: 20px;
+}
+
+/* Stepper */
+.page-organizer-concert-form .bo-stepper {
+    margin: 0 0 24px;
+}
+
+.page-organizer-concert-form .bo-stepper__list {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.page-organizer-concert-form .bo-stepper__item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 0 1 200px; /* ลดเลขนี้เพื่อดึงจุด 1 - 2 - 3 ให้ชิดกันมากขึ้น */
+    min-width: 160px;
+}
+
+.page-organizer-concert-form .bo-stepper__item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 16px;
+    left: calc(50% + 16px);
+    width: calc(100% - 32px);
+    height: 2px;
+    background: #e2e4e9;
+    z-index: 0;
+}
+
+.page-organizer-concert-form .bo-stepper__item.is-completed:not(:last-child)::after {
+    background: #7c84b2;
+}
+
+.page-organizer-concert-form .bo-stepper__trigger {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    color: #9ca3af;
+}
+
+.page-organizer-concert-form .bo-stepper__circle {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #e5e7eb;
+    color: #9ca3af;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.page-organizer-concert-form .bo-stepper__label {
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    color: #9ca3af;
+}
+
+.page-organizer-concert-form .bo-stepper__item.is-completed .bo-stepper__circle {
+    background: #7c84b2;
+    color: #ffffff;
+}
+
+.page-organizer-concert-form .bo-stepper__item.is-completed .bo-stepper__label {
+    color: #25377a;
+    font-weight: 500;
+}
+
+.page-organizer-concert-form .bo-stepper__item.is-active .bo-stepper__circle {
+    background: #25377a;
+    color: #ffffff;
+}
+
+.page-organizer-concert-form .bo-stepper__item.is-active .bo-stepper__label {
+    color: #1e2d66;
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .page-organizer-concert-form .bo-stepper__item {
+        min-width: 105px;
+    }
+
+    .page-organizer-concert-form .bo-stepper__label {
+        font-size: 11px;
+    }
+}
+
+/* Page title & main info card */
+.page-organizer-concert-form .bo-title {
+    margin-bottom: 18px;
+    font-size: 24px;
+    line-height: 34px;
+}
+
+.page-organizer-concert-form .bo-card.concert-info-card {
+    margin: 0;
+    padding: 28px 32px 36px;
+}
+
+.page-organizer-concert-form .bo-card__title,
+.page-organizer-concert-form .concert-info-card > .bo-card__title,
+.page-organizer-concert-form .concert-info-section > .bo-card__title {
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.page-organizer-concert-form .concert-info-card > .bo-grid,
+.page-organizer-concert-form .concert-info-card > .bo-field {
+    margin-bottom: 16px;
+}
+
+.page-organizer-concert-form .concert-info-section {
+    margin-top: 20px;
+}
+
+.page-organizer-concert-form .concert-info-section .bo-help {
+    margin: 0 0 10px;
+}
+
+/* Typography & controls */
+.page-organizer-concert-form .bo-label {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.page-organizer-concert-form .bo-help,
+.page-organizer-concert-form .bo-error,
+.page-organizer-concert-form .cf-zone-meta {
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.page-organizer-concert-form .bo-field {
+    gap: 6px;
+}
+
+.page-organizer-concert-form .bo-grid {
+    display: grid;
+    gap: 16px;
+}
+
+.page-organizer-concert-form .bo-grid > .bo-field {
+    align-self: start;
+}
+
+.page-organizer-concert-form .bo-grid--1 {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.page-organizer-concert-form .bo-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.page-organizer-concert-form .bo-grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ปรับสัดส่วนแถวบน (4 ช่อง) ให้ช่องสีประจำโซนกะทัดรัดพอดี ไม่ดึงช่องอื่น */
+.page-organizer-concert-form .bo-grid--4 {
+    grid-template-columns: minmax(160px, 1.15fr) minmax(150px, 1.15fr) minmax(140px, 1.1fr) minmax(120px, 0.6fr);
+}
+
+.page-organizer-concert-form .bo-input,
+.page-organizer-concert-form .bo-select,
+.page-organizer-concert-form .bo-textarea {
+    border-color: #d7e0ec;
+}
+
+.page-organizer-concert-form :is(
+    .bo-input,
+    .bo-select,
+    .cf-builder-toolbar .bo-select,
+    .cf-builder-action .bo-btn
+) {
+    box-sizing: border-box;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: normal;
+}
+
+.page-organizer-concert-form .bo-textarea,
+.page-organizer-concert-form .bo-rte__editor {
+    box-sizing: border-box;
+    min-height: 120px;
+    padding: 12px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+/* Rich text editor */
+.page-organizer-concert-form .bo-rte {
+    border-color: #e1e7f0;
+}
+
+.page-organizer-concert-form .bo-rte__toolbar {
+    gap: 6px;
+    padding: 8px 10px;
+    border-bottom-color: #e7ecf3;
+}
+
+.page-organizer-concert-form .bo-rte__btn {
+    padding: 5px 10px;
+    border-color: #e1e7f0;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.page-organizer-concert-form .bo-rte__font-size {
+    min-width: 136px;
+    height: 34px;
+    min-height: 34px;
+    font-size: 13px;
+}
+
+.page-organizer-concert-form .bo-rte__size-menu {
+    width: 136px;
+}
+
+.page-organizer-concert-form .bo-rte__size-option {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+/* Dropzone */
+.page-organizer-concert-form .bo-dropzone__area {
+    padding: 20px;
+    font-size: 13px;
+}
+
+/* Card header & zone builder */
+.page-organizer-concert-form .bo-card__header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.page-organizer-concert-form .cf-color-picker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.page-organizer-concert-form .cf-color-input {
+    width: 46px;
+    height: 40px;
+    padding: 2px;
+    border: 1px solid var(--bo-border, #cbd5e1);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+
+/* ปรับสัดส่วนแถวล่าง (6 ช่อง) ให้ขอบซ้าย-ขวาเสมอกับแถวบน */
+.page-organizer-concert-form .cf-builder-toolbar {
+    display: grid;
+    grid-template-columns:
+        minmax(130px, 1.35fr)
+        minmax(72px, 0.85fr)
+        minmax(72px, 0.85fr)
+        minmax(72px, 0.85fr)
+        minmax(78px, 0.9fr)
+        minmax(105px, 1.2fr);
+    gap: 16px;
+    align-items: end;
+    margin-top: 16px;
+}
+
+@media (max-width: 1024px) {
+    .page-organizer-concert-form .bo-grid--4,
+    .page-organizer-concert-form .cf-builder-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .page-organizer-concert-form .bo-grid--4,
+    .page-organizer-concert-form .cf-builder-toolbar {
+        grid-template-columns: 1fr;
+    }
+}
+
+.page-organizer-concert-form .cf-builder-action .bo-btn {
+    width: 100%;
+    padding: 0 12px;
+}
+
+.page-organizer-concert-form .cf-custom-row-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--bo-surface-alt, #f8fafc);
+}
+
+.page-organizer-concert-form .cf-standing-box {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1px dashed var(--bo-border, #cbd5e1);
+    border-radius: 8px;
+}
+
+.page-organizer-concert-form .cf-zone-submit-row {
+    margin-top: 20px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.page-organizer-concert-form .cf-zone-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.page-organizer-concert-form .cf-zone-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--bo-border, #e2e8f0);
+    border-radius: 8px;
+}
+
+.page-organizer-concert-form .cf-zone-item__info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.page-organizer-concert-form .cf-zone-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.page-organizer-concert-form .cf-zone-item__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Step 3 sale layout */
+/* กล่องซ้ายและขวากว้างเท่ากัน (50/50) และสูงเท่ากัน */
+.page-organizer-concert-form .cf-sale-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
+
+.page-organizer-concert-form .cf-sale-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+    .page-organizer-concert-form .cf-sale-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.page-organizer-concert-form .cf-sale-modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.page-organizer-concert-form .cf-sale-modes--stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.page-organizer-concert-form .cf-sale-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--bo-border, #cbd5e1);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.page-organizer-concert-form .cf-sale-card--stack {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.page-organizer-concert-form .cf-sale-card__content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+}
+
+.page-organizer-concert-form .cf-sale-card__content small {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--bo-muted, #64748b);
+}
+
+.page-organizer-concert-form .cf-schedule-box {
+    margin-top: 14px;
+}
+
+.page-organizer-concert-form .cf-max-ticket-field {
+    margin-top: 18px;
+}
+
+.page-organizer-concert-form .cf-max-ticket-select {
+    max-width: 160px;
+}
+
+/* Confirmation dialog follows the centered Figma confirmation card. */
+.page-organizer-concert-form .bo-confirm__panel {
+    width: min(300px, calc(100vw - 32px));
+    padding: 16px;
+    border-radius: 12px;
+}
+
+.page-organizer-concert-form .bo-confirm__panel::before {
+    content: '?';
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin: 0 auto 10px;
+    border: 2px solid #cbd5e1;
+    border-radius: 50%;
+    color: #94a3b8;
+    font-size: 24px;
+    font-weight: 500;
+}
+
+.page-organizer-concert-form .bo-confirm__title {
+    margin: 0;
+    text-align: center;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.page-organizer-concert-form .bo-confirm__message {
+    margin: 8px 0 0;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.page-organizer-concert-form .bo-confirm__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.page-organizer-concert-form .bo-confirm__actions .bo-btn {
+    min-width: 0;
+    min-height: 38px;
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.page-organizer-concert-form .bo-confirm__actions .bo-btn--secondary {
+    border-color: transparent;
+    background: #e6eaf4;
+    color: #667085;
+}
+
+/* Form actions */
+.page-organizer-concert-form .bo-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.page-organizer-concert-form .bo-form-actions__right {
+    display: flex;
+    gap: 12px;
+}
+
+.page-organizer-concert-form .bo-form-actions .bo-btn {
+    min-width: 116px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 20px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: normal;
+}
+
+/* Modal */
+.page-organizer-concert-form .bo-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.page-organizer-concert-form .bo-modal[hidden] {
+    display: none;
+}
+
+.page-organizer-concert-form .bo-modal__backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+}
+
+.page-organizer-concert-form .bo-modal__panel {
+    position: relative;
+    z-index: 1;
+    width: min(560px, calc(100vw - 32px));
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 20px;
+}
+
+.page-organizer-concert-form .bo-modal__header,
+.page-organizer-concert-form .bo-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.page-organizer-concert-form .bo-modal__body {
+    margin: 16px 0;
+}
+
+.page-organizer-concert-form .cf-custom-mode-switch {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+    .page-organizer-concert-form .bo-grid--4,
+    .page-organizer-concert-form .cf-builder-toolbar,
+    .page-organizer-concert-form .cf-sale-modes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1023px) {
+    .page-organizer-concert-form .bo-header {
+        padding: 0 20px;
+    }
+}
+
+@media (max-width: 900px) {
+    .page-organizer-concert-form .cf-sale-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .page-organizer-concert-form .bo-grid--2,
+    .page-organizer-concert-form .bo-grid--3,
+    .page-organizer-concert-form .bo-grid--4,
+    .page-organizer-concert-form .cf-builder-toolbar,
+    .page-organizer-concert-form .cf-sale-modes {
+        grid-template-columns: 1fr;
+    }
+
+    .page-organizer-concert-form .cf-zone-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .page-organizer-concert-form .bo-stepper__list {
+        gap: 4px;
+    }
+
+    .page-organizer-concert-form .bo-stepper__trigger {
+        min-width: 0;
+    }
+}
+
+/* จัดผังที่นั่งให้อยู่กึ่งกลางและรองรับการ scroll แนวนอนเมื่อที่นั่งเยอะ */
+.page-organizer-concert-form .bo-seat-matrix__grid {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 100%;
+    width: max-content;
+}
+
+.page-organizer-concert-form .bo-seat-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+.page-organizer-concert-form .cf-zone-meta-grid {
+    grid-template-columns: minmax(170px, 1.15fr) minmax(190px, 1.2fr) minmax(150px, 1fr) minmax(140px, 0.75fr);
+}
+
+.page-organizer-concert-form .bo-seat-matrix__stage {
+    max-width: 720px;
+    margin: 18px auto 12px;
+}
+
+.page-organizer-concert-form .bo-seat-matrix__legend {
+    justify-content: center;
+    margin-top: 14px;
+}
+
+.page-organizer-concert-form .cf-zone-submit-row--center {
+    justify-content: center;
+    margin-top: 22px;
+}
+
+.page-organizer-concert-form .cf-btn-add-zone {
+    min-width: 340px;
+    height: 42px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+@media (max-width: 1024px) {
+    .page-organizer-concert-form .cf-zone-meta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .page-organizer-concert-form .cf-zone-meta-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .page-organizer-concert-form .cf-btn-add-zone {
+        min-width: 100%;
+    }
+}
+
+.page-organizer-concert-form .bo-seat-matrix__hint {
+    margin: 8px 0 14px;
+    font-size: 12.5px;
+    color: #64748b;
+    text-align: center;
+}
+
+.page-organizer-concert-form .bo-seat-matrix__col-headers,
+.page-organizer-concert-form .bo-seat-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.page-organizer-concert-form .bo-seat-row__label {
+    width: 24px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.page-organizer-concert-form .bo-seat-row__label--right {
+    text-align: center;
+}
+
+.page-organizer-concert-form .bo-seat-row__seats {
+    display: flex;
+    gap: 4px;
+    flex-wrap: nowrap;
+}
+
+.page-organizer-concert-form .bo-seat-col-num {
+    width: 18px;
+    font-size: 11px;
+    color: #475569;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.page-organizer-concert-form .bo-seat-btn {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 5px;
+    border: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.page-organizer-concert-form .bo-seat-btn.is-available {
+    background: #3b66f5;
+}
+
+.page-organizer-concert-form .bo-seat-btn.is-available:hover {
+    background: #254ed8;
+}
+
+.page-organizer-concert-form .bo-seat-btn.is-unavailable {
+    background: #cbd5e1;
+    position: relative;
+}
+
+.page-organizer-concert-form .bo-seat-btn.is-unavailable::after {
+    content: "×";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    line-height: 1;
+    color: #334155;
+}
+
+.page-organizer-concert-form .bo-seat-dot.is-available {
+    background: #3b66f5;
+    border-radius: 3px;
+}
+
+.page-organizer-concert-form .bo-seat-dot.is-unavailable {
+    position: relative;
+    background: transparent;
+    width: 14px;
+    height: 14px;
+    margin-right: 4px;
+}
+
+.page-organizer-concert-form .bo-seat-dot.is-unavailable::before,
+.page-organizer-concert-form .bo-seat-dot.is-unavailable::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 11px;
+    height: 1.8px;
+    background: #475569;
+    border-radius: 2px;
+}
+
+.page-organizer-concert-form .bo-seat-dot.is-unavailable::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.page-organizer-concert-form .bo-seat-dot.is-unavailable::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.page-organizer-concert-form .cf-btn-add-zone {
+    width: 100%;
+    max-width: 560px;
+    height: 42px;
+    background: #3b66f5;
+    border-color: #3b66f5;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+
+.page-organizer-concert-form .cf-zone-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #334155;
+}
+
+.page-organizer-concert-form .cf-zone-meta__name {
+    font-weight: 600;
+    color: #0f172a;
+    margin-right: 4px;
+}
+
+.page-organizer-concert-form .cf-confirm-modal__icon {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 12px;
+    border-radius: 999px;
+    border: 1.5px solid #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.page-organizer-concert-form .cf-confirm-modal__title {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f172a;
+    text-align: center;
+}
+
+.page-organizer-concert-form .cf-confirm-modal__desc {
+    margin: 0 0 20px;
+    font-size: 13px;
+    color: #64748b;
+    text-align: center;
+}
+
+.page-organizer-concert-form .cf-confirm-modal__actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}

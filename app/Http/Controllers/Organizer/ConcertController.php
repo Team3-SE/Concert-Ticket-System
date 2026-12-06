@@ -24,10 +24,158 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ConcertController extends Controller
 {
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'artist' => ['required', 'string', 'max:255'],
+            'venue' => ['required', 'string', 'max:500'],
+            'event_date' => ['required', 'date_format:Y-m-d'],
+            'event_time' => ['required', 'date_format:H:i'],
+            'description' => ['required', 'string'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'facebook' => ['nullable', 'string', 'max:255'],
+            'line' => ['nullable', 'string', 'max:255'],
+            'poster' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'seat_map' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'zones_json' => ['required', 'json'],
+            'sale_mode' => ['required', 'in:unpublished,now,scheduled'],
+            'sale_start_date' => ['nullable', 'date_format:Y-m-d'],
+            'sale_start_time' => ['nullable', 'date_format:H:i'],
+            'sale_end_date' => ['required', 'date_format:Y-m-d'],
+            'sale_end_time' => ['required', 'date_format:H:i'],
+            'max_ticket_per_order' => ['required', 'integer', 'min:1', 'max:4'],
+        ]);
+
+        $contacts = ['phone', 'line', 'facebook', 'email'];
+        if (! collect($contacts)->contains(fn ($field) => filled($data[$field] ?? null))) {
+            return back()->withInput()->withErrors([
+                'phone' => 'กรุณาระบุช่องทางติดต่ออย่างน้อย 1 ช่องทาง',
+            ]);
+        }
+
+        $zones = json_decode($data['zones_json'], true);
+        if (! is_array($zones) || count($zones) < 1) {
+            return back()->withInput()->withErrors(['zones' => 'กรุณาเพิ่มโซนอย่างน้อย 1 โซน']);
+        }
+
+        foreach ($zones as $zone) {
+            if (! is_array($zone)
+                || blank($zone['name'] ?? null)
+                || ! in_array($zone['zone_type'] ?? null, [Zone::TYPE_SEATED, Zone::TYPE_STANDING], true)
+                || ! is_numeric($zone['price'] ?? null)
+                || (float) $zone['price'] < 0
+                || (int) ($zone['capacity'] ?? 0) < 1) {
+                return back()->withInput()->withErrors(['zones' => 'ข้อมูลโซนไม่ครบหรือไม่ถูกต้อง']);
+            }
+            if ($zone['zone_type'] === Zone::TYPE_SEATED && empty($zone['matrix_rows'])) {
+                return back()->withInput()->withErrors(['zones' => 'กรุณาสร้างผังที่นั่งของโซนนั่ง']);
+            }
+        }
+
+        if ($data['sale_mode'] === 'scheduled'
+            && (empty($data['sale_start_date']) || empty($data['sale_start_time']))) {
+            return back()->withInput()->withErrors(['sale_start_date' => 'กรุณากำหนดวันและเวลาเริ่มขาย']);
+        }
+
+        $organizationId = (int) Auth::user()->u_organization_id;
+        abort_if($organizationId < 1, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        $posterPath = $request->file('poster')->store('concerts/posters', 'public');
+        $seatMapPath = $request->file('seat_map')->store('concerts/seat-maps', 'public');
+
+        try {
+            DB::transaction(function () use ($data, $zones, $organizationId, $posterPath, $seatMapPath): void {
+                do {
+                    $concertCode = 'C'.random_int(1, 999999);
+                } while (Concert::query()->where('concert_code', $concertCode)->exists());
+
+                $saleStart = match ($data['sale_mode']) {
+                    'now' => now(),
+                    'scheduled' => $data['sale_start_date'].' '.$data['sale_start_time'].':00',
+                    default => null,
+                };
+
+                $concert = Concert::query()->create([
+                    'c_organization_id' => $organizationId,
+                    'concert_code' => $concertCode,
+                    'name' => $data['name'],
+                    'artist' => $data['artist'],
+                    'venue' => $data['venue'],
+                    'event_datetime' => $data['event_date'].' '.$data['event_time'].':00',
+                    'description' => $data['description'],
+                    'phone' => $data['phone'] ?? null,
+                    'email' => $data['email'] ?? null,
+                    'facebook' => $data['facebook'] ?? null,
+                    'line' => $data['line'] ?? null,
+                    'poster_path' => $posterPath,
+                    'seat_map_image_path' => $seatMapPath,
+                    'sale_start_datetime' => $saleStart,
+                    'sale_end_datetime' => $data['sale_end_date'].' '.$data['sale_end_time'].':00',
+                    'max_ticket_per_order' => $data['max_ticket_per_order'],
+                    'status' => match ($data['sale_mode']) {
+                        'now' => Concert::STATUS_ON_SALE,
+                        'scheduled' => Concert::STATUS_SCHEDULED,
+                        default => Concert::STATUS_UNPUBLISHED,
+                    },
+                ]);
+
+                foreach ($zones as $zoneData) {
+                    $zone = Zone::query()->create([
+                        'z_concert_id' => $concert->c_id,
+                        'name' => $zoneData['name'],
+                        'zone_type' => $zoneData['zone_type'],
+                        'pattern_type' => $zoneData['pattern_type'] ?? null,
+                        'prefix' => $zoneData['prefix'] ?? null,
+                        'price' => $zoneData['price'],
+                        'capacity' => $zoneData['capacity'],
+                        'total_rows' => $zoneData['total_rows'] ?? null,
+                        'seats_per_row' => $zoneData['seats_per_row'] ?? null,
+                        'seat_number_start' => $zoneData['seat_number_start'] ?? 1,
+                        'row_alphabet_start' => $zoneData['row_alphabet_start'] ?? 'A',
+                        'color' => $zoneData['color'] ?? null,
+                        'custom_items' => $zoneData['custom_items'] ?? [],
+                    ]);
+
+                    if ($zone->isStanding()) {
+                        ZoneInventory::query()->create(['zi_zone_id' => $zone->z_id]);
+                        continue;
+                    }
+
+                    $seatRows = [];
+                    foreach ($zoneData['matrix_rows'] as $rowData) {
+                        foreach (($rowData['seats'] ?? []) as $seatData) {
+                            $seatRows[] = [
+                                's_zone_id' => $zone->z_id,
+                                'row' => $rowData['row'],
+                                'number' => (int) $seatData['number'],
+                                'seat_booking_status' => Seat::STATUS_AVAILABLE,
+                                'seat_status' => ($seatData['status'] ?? 'AVAILABLE') === 'UNAVAILABLE'
+                                    ? Seat::SEAT_UNAVAILABLE
+                                    : Seat::SEAT_AVAILABLE,
+                            ];
+                        }
+                    }
+                    foreach (array_chunk($seatRows, 500) as $seatChunk) {
+                        Seat::query()->insert($seatChunk);
+                    }
+                }
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete([$posterPath, $seatMapPath]);
+            throw $exception;
+        }
+
+        return redirect()->route('organizer.concerts.index')->with('status', 'บันทึกคอนเสิร์ตเรียบร้อยแล้ว');
+    }
+
     /**
      * จำนวนที่นั่งสูงสุดต่อแถวก่อนสลับการแสดงผลเป็นแบบเรียงซ้อน (Stacked Layout)
      */

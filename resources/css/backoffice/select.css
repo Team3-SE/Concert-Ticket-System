@@ -1,0 +1,8 @@
+/*
+* select.css
+* สไตล์ dropdown .bo-select กลางของระบบหลังบ้าน
+* Author: 67160298 พิชัย ทองพงษ์พันธ์
+* Created: 04/12/2569
+* Updated: 04/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+*/
+.bo-select { width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background-color: #ffffff; }

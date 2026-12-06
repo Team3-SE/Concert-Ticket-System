@@ -48,6 +48,9 @@ Route::prefix('organizer')
 
         // จัดการคอนเสิร์ต
         Route::get('/concerts', [ConcertManagementController::class, 'index'])->name('concerts.index');
+        Route::view('/concerts/create', 'organizer.concerts.concert-form')->name('concerts.create');
+        Route::post('/concerts', [ConcertController::class, 'store'])->name('concerts.store');
+        Route::put('/concerts/{concertId}', [ConcertController::class, 'update'])->whereNumber('concertId')->name('concerts.update');
         Route::get('/concerts/suggest', [ConcertManagementController::class, 'suggest'])->name('concerts.suggest');
         Route::get('/concerts/{concertId}/edit', [ConcertManagementController::class, 'edit'])
             ->whereNumber('concertId')

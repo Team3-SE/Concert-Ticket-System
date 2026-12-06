@@ -1,0 +1,12 @@
+/*
+* confirm-dialog.css
+* สไตล์หน้าต่างยืนยันการทำรายการกลางของระบบหลังบ้าน
+* Author: 67160298 พิชัย ทองพงษ์พันธ์
+* Created: 04/12/2569
+* Updated: 04/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+*/
+.bo-confirm { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; }
+.bo-confirm[hidden] { display: none; }
+.bo-confirm__backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); }
+.bo-confirm__panel { position: relative; z-index: 1; width: min(420px, calc(100vw - 32px)); background: #ffffff; border-radius: 10px; padding: 20px; }
+.bo-confirm__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
