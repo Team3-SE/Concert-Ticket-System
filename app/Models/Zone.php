@@ -5,7 +5,7 @@
  * โซนที่นั่งของคอนเสิร์ต (ตาราง zone)
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
  */
 
 namespace App\Models;
@@ -26,6 +26,16 @@ class Zone extends Model
     // Zone Type Enumerations (zone.zone_type)
     public const TYPE_SEATED   = 'SEATED';
     public const TYPE_STANDING = 'STANDING';
+
+    // รูปแบบการตั้งชื่อแถวที่นั่ง (zone.pattern_type)
+    public const PATTERN_ALPHA_SEQUENCE = 'ALPHA_SEQUENCE';
+    public const PATTERN_PREFIX_AUTO_ALPHA = 'PREFIX_AUTO_ALPHA';
+    public const PATTERN_CUSTOM_FULL = 'CUSTOM_FULL';
+    public const PATTERN_TYPES = [
+        self::PATTERN_ALPHA_SEQUENCE,
+        self::PATTERN_PREFIX_AUTO_ALPHA,
+        self::PATTERN_CUSTOM_FULL,
+    ];
 
     // schema 3.4.2: รูปแบบการตั้งชื่อที่นั่ง (pattern_type, prefix, row_alphabet_start, custom_items) ย้ายมาอยู่ในตาราง zone แทน zone_seat_pattern
     protected $fillable = [

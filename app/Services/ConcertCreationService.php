@@ -1,0 +1,344 @@
+<?php
+
+/**
+ * ConcertCreationService
+ * จัดการการบันทึกข้อมูลคอนเสิร์ต โซน ที่นั่ง และไฟล์รูปภาพใน Transaction เดียว
+ * Author : 67160308 สิรวิชญ์ สุภาผล
+ * Created : 07/12/2569
+ * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
+ */
+
+namespace App\Services;
+
+use App\Http\Requests\Organizer\StoreConcertRequest;
+use App\Models\Concert;
+use App\Models\Seat;
+use App\Models\Zone;
+use App\Models\ZoneInventory;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
+
+class ConcertCreationService
+{
+    /**
+     * โฟลเดอร์จัดเก็บรูปภาพบน disk สาธารณะ
+     */
+    private const PUBLIC_DISK = 'public';
+
+    private const POSTER_DIRECTORY = 'concerts/posters';
+
+    private const SEAT_MAP_DIRECTORY = 'concerts/seat-maps';
+
+    /**
+     * รูปแบบรหัสคอนเสิร์ต (ตัวอักษรนำหน้า + ตัวเลข 6 หลัก ตาม Public Code Spec)
+     */
+    private const CONCERT_CODE_PREFIX = 'C';
+
+    private const CONCERT_CODE_MIN = 1;
+
+    private const CONCERT_CODE_MAX = 999999;
+
+    private const CONCERT_CODE_PAD_LENGTH = 6;
+
+    /**
+     * ขนาดชุดการบันทึกแถวที่นั่งแบบ batch และค่าเริ่มต้นของโซน
+     */
+    private const SEAT_INSERT_CHUNK_SIZE = 500;
+
+    private const DEFAULT_SEAT_NUMBER_START = 1;
+
+    private const DEFAULT_ROW_ALPHABET_START = 'A';
+
+    /**
+     * แท็ก HTML ที่อนุญาตในรายละเอียดคอนเสิร์ตจาก Rich Text Editor
+     */
+    private const ALLOWED_DESCRIPTION_TAGS = '<p><br><strong><b><em><i><u><s><ul><ol><li><span><div>';
+
+    /**
+     * createConcert($organizationId, $validatedData, $zones, $posterFile, $seatMapFile)
+     * อัปโหลดรูปภาพและบันทึกคอนเสิร์ต พร้อมโซนและที่นั่งทั้งหมดภายใน Database Transaction
+     *
+     * @param  int  $organizationId  รหัสองค์กรผู้จัดงาน
+     * @param  array<string, mixed>  $validatedData  ข้อมูลคอนเสิร์ตที่ผ่านการตรวจสอบแล้ว
+     * @param  array<int, array<string, mixed>>  $zones  รายการโซนและผังที่นั่งที่ผ่านการตรวจสอบแล้ว
+     * @param  UploadedFile  $posterFile  ไฟล์รูปภาพโปสเตอร์คอนเสิร์ต
+     * @param  UploadedFile  $seatMapFile  ไฟล์รูปภาพผังที่นั่งอ้างอิง
+     * @return Concert ข้อมูลคอนเสิร์ตที่บันทึกสำเร็จ
+     *
+     * @throws RuntimeException เมื่ออัปโหลดไฟล์หรือบันทึกฐานข้อมูลไม่สำเร็จ
+     */
+    public function createConcert(
+        int $organizationId,
+        array $validatedData,
+        array $zones,
+        UploadedFile $posterFile,
+        UploadedFile $seatMapFile
+    ): Concert {
+        $imagePaths = $this->storeUploadedImages($posterFile, $seatMapFile);
+
+        /* --- Start: บันทึกคอนเสิร์ต โซน และที่นั่งทั้งหมดใน Transaction เดียว --- */
+        try {
+            return DB::transaction(function () use ($organizationId, $validatedData, $zones, $imagePaths): Concert {
+                $concertCode = $this->generateUniqueConcertCode();
+                $saleSchedule = $this->resolveSaleSchedule($validatedData);
+
+                $concert = Concert::query()->create([
+                    'c_organization_id' => $organizationId,
+                    'concert_code' => $concertCode,
+                    'name' => trim((string) $validatedData['name']),
+                    'artist' => trim((string) $validatedData['artist']),
+                    'venue' => trim((string) $validatedData['venue']),
+                    'event_datetime' => $this->combineDateTime(
+                        (string) $validatedData['event_date'],
+                        (string) $validatedData['event_time']
+                    ),
+                    'description' => $this->sanitizeDescription((string) $validatedData['description']),
+                    'phone' => $this->normalizeOptionalText($validatedData['phone'] ?? null),
+                    'email' => $this->normalizeOptionalText($validatedData['email'] ?? null),
+                    'facebook' => $this->normalizeOptionalText($validatedData['facebook'] ?? null),
+                    'line' => $this->normalizeOptionalText($validatedData['line'] ?? null),
+                    'poster_path' => $imagePaths['posterPath'],
+                    'seat_map_image_path' => $imagePaths['seatMapPath'],
+                    'sale_start_datetime' => $saleSchedule['saleStartDatetime'],
+                    'sale_end_datetime' => $saleSchedule['saleEndDatetime'],
+                    'max_ticket_per_order' => (int) $validatedData['max_ticket_per_order'],
+                    'status' => $saleSchedule['status'],
+                ]);
+
+                $this->createConcertZones($concert, $zones);
+
+                return $concert;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk(self::PUBLIC_DISK)->delete([
+                $imagePaths['posterPath'],
+                $imagePaths['seatMapPath'],
+            ]);
+
+            Log::error('ConcertCreationService::createConcert failed', [
+                'organization_id' => $organizationId,
+                'message' => $exception->getMessage(),
+            ]);
+
+            throw new RuntimeException('ไม่สามารถบันทึกข้อมูลคอนเสิร์ตลงฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง', 0, $exception);
+        }
+        /* --- End: บันทึกคอนเสิร์ต โซน และที่นั่งทั้งหมดใน Transaction เดียว --- */
+    }
+
+    /**
+     * storeUploadedImages($posterFile, $seatMapFile)
+     * จัดเก็บไฟล์รูปภาพโปสเตอร์และผังที่นั่งลงบน disk สาธารณะ
+     *
+     * @param  UploadedFile  $posterFile  ไฟล์รูปภาพโปสเตอร์
+     * @param  UploadedFile  $seatMapFile  ไฟล์รูปภาพผังที่นั่ง
+     * @return array{posterPath: string, seatMapPath: string} เส้นทางไฟล์รูปภาพที่บันทึกแล้ว
+     *
+     * @throws RuntimeException เมื่อไม่สามารถบันทึกไฟล์รูปภาพได้
+     */
+    private function storeUploadedImages(UploadedFile $posterFile, UploadedFile $seatMapFile): array
+    {
+        $posterPath = $posterFile->store(self::POSTER_DIRECTORY, self::PUBLIC_DISK);
+        if (! is_string($posterPath) || $posterPath === '') {
+            throw new RuntimeException('ไม่สามารถอัปโหลดไฟล์รูปภาพโปสเตอร์ได้');
+        }
+
+        $seatMapPath = $seatMapFile->store(self::SEAT_MAP_DIRECTORY, self::PUBLIC_DISK);
+        if (! is_string($seatMapPath) || $seatMapPath === '') {
+            Storage::disk(self::PUBLIC_DISK)->delete($posterPath);
+            throw new RuntimeException('ไม่สามารถอัปโหลดไฟล์รูปภาพผังที่นั่งได้');
+        }
+
+        return [
+            'posterPath' => $posterPath,
+            'seatMapPath' => $seatMapPath,
+        ];
+    }
+
+    /**
+     * generateUniqueConcertCode()
+     * สุ่มรหัสคอนเสิร์ตแบบ 6 หลักที่ไม่ซ้ำกับรายการเดิม (รวมถึงรายการที่ถูก Soft Delete)
+     *
+     * @return string รหัสคอนเสิร์ตที่ไม่ซ้ำในระบบ
+     */
+    private function generateUniqueConcertCode(): string
+    {
+        do {
+            $numericPart = str_pad(
+                (string) random_int(self::CONCERT_CODE_MIN, self::CONCERT_CODE_MAX),
+                self::CONCERT_CODE_PAD_LENGTH,
+                '0',
+                STR_PAD_LEFT
+            );
+            $concertCode = self::CONCERT_CODE_PREFIX . $numericPart;
+        } while (Concert::withTrashed()->where('concert_code', $concertCode)->exists());
+
+        return $concertCode;
+    }
+
+    /**
+     * resolveSaleSchedule($validatedData)
+     * คำนวณสถานะเริ่มต้นและช่วงเวลาเปิด-ปิดจำหน่ายตั๋วตามโหมดที่ผู้จัดเลือก
+     *
+     * @param  array<string, mixed>  $validatedData  ข้อมูลจากฟอร์มสร้างคอนเสิร์ต
+     * @return array{saleStartDatetime: mixed, saleEndDatetime: string, status: string} ข้อมูลช่วงเวลาและสถานะเริ่มต้น
+     */
+    private function resolveSaleSchedule(array $validatedData): array
+    {
+        $saleMode = (string) $validatedData['sale_mode'];
+
+        $saleStartDatetime = match ($saleMode) {
+            StoreConcertRequest::SALE_MODE_NOW => now(),
+            StoreConcertRequest::SALE_MODE_SCHEDULED => $this->combineDateTime(
+                (string) $validatedData['sale_start_date'],
+                (string) $validatedData['sale_start_time']
+            ),
+            default => null,
+        };
+
+        $status = match ($saleMode) {
+            StoreConcertRequest::SALE_MODE_NOW => Concert::STATUS_ON_SALE,
+            StoreConcertRequest::SALE_MODE_SCHEDULED => Concert::STATUS_SCHEDULED,
+            default => Concert::STATUS_UNPUBLISHED,
+        };
+
+        return [
+            'saleStartDatetime' => $saleStartDatetime,
+            'saleEndDatetime' => $this->combineDateTime(
+                (string) $validatedData['sale_end_date'],
+                (string) $validatedData['sale_end_time']
+            ),
+            'status' => $status,
+        ];
+    }
+
+    /**
+     * combineDateTime($dateValue, $timeValue)
+     * รวมวันที่และเวลาให้อยู่ในรูปแบบมาตรฐานฐานข้อมูล Y-m-d H:i:s
+     *
+     * @param  string  $dateValue  วันที่ในรูปแบบ Y-m-d
+     * @param  string  $timeValue  เวลาในรูปแบบ H:i
+     * @return string วันและเวลาในรูปแบบ Y-m-d H:i:s
+     */
+    private function combineDateTime(string $dateValue, string $timeValue): string
+    {
+        return "{$dateValue} {$timeValue}:00";
+    }
+
+    /**
+     * sanitizeDescription($descriptionHtml)
+     * กรองแท็กและแอตทริบิวต์ที่ไม่ปลอดภัยออกจากรายละเอียดคอนเสิร์ตที่รับจาก Rich Text Editor
+     *
+     * @param  string  $descriptionHtml  เนื้อหารายละเอียดคอนเสิร์ตแบบ HTML
+     * @return string เนื้อหา HTML ที่ผ่านการกรองความปลอดภัยแล้ว
+     */
+    private function sanitizeDescription(string $descriptionHtml): string
+    {
+        $strippedHtml = strip_tags($descriptionHtml, self::ALLOWED_DESCRIPTION_TAGS);
+        $cleanedAttributes = preg_replace('/\son[a-z]+\s*=\s*(["\']).*?\1/iu', '', $strippedHtml) ?? $strippedHtml;
+
+        return trim($cleanedAttributes);
+    }
+
+    /**
+     * normalizeOptionalText($textValue)
+     * ตัดช่องว่างส่วนเกินของข้อความช่องทางติดต่อ และแปลงค่าว่างให้เป็น null
+     *
+     * @param  mixed  $textValue  ข้อความที่ต้องการจัดรูปแบบ
+     * @return string|null ข้อความที่ตัดช่องว่างแล้ว หรือ null เมื่อว่าง
+     */
+    private function normalizeOptionalText(mixed $textValue): ?string
+    {
+        $trimmedText = trim((string) ($textValue ?? ''));
+
+        return $trimmedText === '' ? null : $trimmedText;
+    }
+
+    /**
+     * createConcertZones($concert, $zones)
+     * บันทึกโซนทั้งหมดของคอนเสิร์ต พร้อมสร้างคลังโซนยืนหรือรายการที่นั่งสำหรับโซนนั่ง
+     *
+     * @param  Concert  $concert  คอนเสิร์ตที่สร้างใหม่
+     * @param  array<int, array<string, mixed>>  $zones  รายการโซนที่ผ่านการตรวจสอบแล้ว
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private function createConcertZones(Concert $concert, array $zones): void
+    {
+        foreach ($zones as $zoneData) {
+            $zone = Zone::query()->create([
+                'z_concert_id' => $concert->c_id,
+                'name' => $zoneData['name'],
+                'zone_type' => $zoneData['zone_type'],
+                'pattern_type' => $zoneData['pattern_type'],
+                'prefix' => $zoneData['prefix'],
+                'price' => $zoneData['price'],
+                'capacity' => $zoneData['capacity'],
+                'total_rows' => $zoneData['total_rows'],
+                'seats_per_row' => $zoneData['seats_per_row'],
+                'seat_number_start' => $zoneData['seat_number_start'] ?? self::DEFAULT_SEAT_NUMBER_START,
+                'row_alphabet_start' => $zoneData['row_alphabet_start'] ?? self::DEFAULT_ROW_ALPHABET_START,
+                'color' => $zoneData['color'],
+                'custom_items' => $zoneData['custom_items'] ?? [],
+            ]);
+
+            if ($zone->isStanding()) {
+                $this->createStandingInventory($zone);
+                continue;
+            }
+
+            $this->createZoneSeats($zone, $zoneData['matrix_rows'] ?? []);
+        }
+    }
+
+    /**
+     * createStandingInventory($zone)
+     * สร้างแถวตัวนับคลังตั๋วเริ่มต้นสำหรับโซนยืน
+     *
+     * @param  Zone  $zone  โซนยืนที่สร้างใหม่
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private function createStandingInventory(Zone $zone): void
+    {
+        ZoneInventory::query()->create([
+            'zi_zone_id' => $zone->z_id,
+            'held' => 0,
+            'sold' => 0,
+        ]);
+    }
+
+    /**
+     * createZoneSeats($zone, $matrixRows)
+     * สร้างแถวที่นั่งทั้งหมดของโซนนั่งแบบแบ่งชุดบันทึกเพื่อลดภาระฐานข้อมูล
+     *
+     * @param  Zone  $zone  โซนนั่งที่สร้างใหม่
+     * @param  array<int, array<string, mixed>>  $matrixRows  ข้อมูลผังที่นั่งแยกตามแถว
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private function createZoneSeats(Zone $zone, array $matrixRows): void
+    {
+        $seatRecords = [];
+
+        foreach ($matrixRows as $matrixRow) {
+            $seats = $matrixRow['seats'] ?? [];
+
+            foreach ($seats as $seat) {
+                $seatRecords[] = [
+                    's_zone_id' => $zone->z_id,
+                    'row' => $matrixRow['row'],
+                    'number' => (int) $seat['number'],
+                    'seat_booking_status' => Seat::STATUS_AVAILABLE,
+                    'seat_status' => ($seat['status'] ?? Seat::SEAT_AVAILABLE) === Seat::SEAT_UNAVAILABLE
+                        ? Seat::SEAT_UNAVAILABLE
+                        : Seat::SEAT_AVAILABLE,
+                ];
+            }
+        }
+
+        foreach (array_chunk($seatRecords, self::SEAT_INSERT_CHUNK_SIZE) as $seatChunk) {
+            Seat::query()->insert($seatChunk);
+        }
+    }
+}

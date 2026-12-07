@@ -5,7 +5,7 @@
  * หลังบ้านของ Organizer: ทุก route ขึ้นต้น /organizer ชื่อขึ้นต้น organizer. ต้อง login และ role = ORGANIZER
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
  */
 
 /*
@@ -48,7 +48,7 @@ Route::prefix('organizer')
 
         // จัดการคอนเสิร์ต
         Route::get('/concerts', [ConcertManagementController::class, 'index'])->name('concerts.index');
-        Route::view('/concerts/create', 'organizer.concerts.concert-form')->name('concerts.create');
+        Route::get('/concerts/create', [ConcertController::class, 'create'])->name('concerts.create');
         Route::post('/concerts', [ConcertController::class, 'store'])->name('concerts.store');
         Route::put('/concerts/{concertId}', [ConcertController::class, 'update'])->whereNumber('concertId')->name('concerts.update');
         Route::get('/concerts/suggest', [ConcertManagementController::class, 'suggest'])->name('concerts.suggest');
