@@ -80,10 +80,10 @@ return new class extends Migration
         Schema::enableForeignKeyConstraints();
     }
 
-    /**
+/**
      * loadSchema($file)
-     * อ่านไฟล์ schema ที่โฟลเดอร์รากของโปรเจกต์ ตัดคำสั่งที่ลบ/สร้าง/เลือกฐานข้อมูลออก
-     * เพื่อให้สร้างตารางลงฐานข้อมูลที่ตั้งไว้ใน .env (ไม่ใช่ฐาน concert_ticketing) แล้วรันทั้งไฟล์
+     * อ่านไฟล์ schema ที่โฟลเดอร์รากของโปรเจกต์ หาชื่อฐานข้อมูลจากบรรทัด CREATE SCHEMA ในไฟล์
+     * แล้วตัดคำสั่งที่ลบ/สร้าง/เลือกฐานข้อมูลนั้นออก เพื่อให้สร้างตารางลงฐานข้อมูลที่ตั้งไว้ใน .env แล้วรันทั้งไฟล์
      *
      * @param string $file ชื่อไฟล์ .sql ที่โฟลเดอร์รากของโปรเจกต์
      * @return void ไม่มีค่าส่งกลับ
@@ -92,10 +92,14 @@ return new class extends Migration
     {
         $sql = file_get_contents(base_path($file));
 
-        $sql = preg_replace('/DROP DATABASE IF EXISTS `concert_ticketing`\s*;/', '', $sql);
-        $sql = preg_replace('/CREATE SCHEMA (IF NOT EXISTS )?`concert_ticketing`[^;]*;/', '', $sql);
-        $sql = preg_replace('/USE `concert_ticketing`\s*;/', '', $sql);
-        $sql = str_replace('`concert_ticketing`.', '', $sql);
+        // ชื่อฐานข้อมูลในไฟล์ schema (ไม่ผูกกับชื่อใดชื่อหนึ่ง เผื่อมีการเปลี่ยนชื่อในไฟล์ .sql)
+        preg_match('/CREATE SCHEMA (?:IF NOT EXISTS )?`(\w+)`/', $sql, $matches);
+        $schema = preg_quote($matches[1] ?? 'concert_ticketing', '/');
+
+        $sql = preg_replace('/DROP DATABASE IF EXISTS `' . $schema . '`\s*;/', '', $sql);
+        $sql = preg_replace('/CREATE SCHEMA (IF NOT EXISTS )?`' . $schema . '`[^;]*;/', '', $sql);
+        $sql = preg_replace('/USE `' . $schema . '`\s*;/', '', $sql);
+        $sql = preg_replace('/`' . $schema . '`\./', '', $sql);
 
         DB::unprepared($sql);
     }
