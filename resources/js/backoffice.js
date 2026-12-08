@@ -5,6 +5,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 08/12/2569 67160434 จิตฏิยากร โสภา
  */
 
 import './backoffice/layout.js';      // เปิด/ปิด sidebar บนมือถือ/แท็บเล็ต
@@ -22,3 +23,4 @@ import './organizer/concert-management.js';
 // admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
 import './admin/users.js';           // จัดการผู้ใช้
 import './admin/anomaly-report.js';  // รายการความผิดปกติ
+import './admin/check-booking.js';   // ตรวจสอบการจอง

@@ -12,10 +12,12 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
  * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
+ * Updated : 08/12/2569 67160434 จิตฏิยากร โสภา
  */
 
 use App\Http\Controllers\Admin\AccountInvitationController;
 use App\Http\Controllers\Admin\AnomalyReportController;
+use App\Http\Controllers\Admin\CheckBookingController;
 use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +35,8 @@ Route::prefix('admin')
             ->name('users.index');
 
         Route::middleware('role:ADMIN')->group(function () {
+            Route::get('/check-booking', [CheckBookingController::class, 'index'])
+                ->name('bookings.index');
             Route::get('/anomaly-report', [AnomalyReportController::class, 'index'])
                 ->name('incidents.index');
             Route::get('/anomaly-report/{report}', [AnomalyReportController::class, 'show'])

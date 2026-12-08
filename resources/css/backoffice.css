@@ -6,6 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
  * Updated : 26/11/2569 67160279 กนกพล แซ่ตั๊น
+ * Updated : 08/12/2569 67160434 จิตฏิยากร โสภา
  */
 
 /* shared/      ใช้ร่วมกับฝั่ง User */
@@ -24,6 +25,7 @@
 /* admin/       views/admin/*       (เพิ่ม @import ของหน้า Admin ตรงนี้) */
 @import './admin/users.css';
 @import './admin/anomaly-report.css';
+@import './admin/check-booking.css';
 
 /* staff/       layouts/staff + views/staff/* */
 @import './staff/layout.css';
