@@ -145,10 +145,11 @@ class BuyerListService
 
         $tickets = $base()
             ->join('ticket as t', 't.t_booking_id', '=', 'b.b_id')
+            ->join('zone as ticket_zone', 'ticket_zone.z_id', '=', 't.t_zone_id')
             ->where('t.status', Ticket::STATUS_VALID)
             ->selectRaw("t.t_id AS ticket_id, {$orderCode} AS order_code, t.ticket_code, {$buyerName} AS buyer_name")
-            ->selectRaw("CONCAT({$zoneName}, ' : ', IF({$isStanding}, ?, COALESCE(t.seat_label_snapshot, '-'))) AS seat_text", [self::STANDING_TEXT])
-            ->selectRaw('z.z_id AS zone_id, b.booking_date, b.status, b.expiry_time, t.is_used, t.slot_no');
+            ->selectRaw("CONCAT(ticket_zone.name, ' : ', IF({$isStanding}, ?, COALESCE(t.seat_label_snapshot, '-'))) AS seat_text", [self::STANDING_TEXT])
+            ->selectRaw('ticket_zone.z_id AS zone_id, b.booking_date, b.status, b.expiry_time, t.is_used, t.slot_no');
 
         $bookingsWithoutTicket = $base()
             ->whereNotExists(fn ($ticket) => $ticket->from('ticket')

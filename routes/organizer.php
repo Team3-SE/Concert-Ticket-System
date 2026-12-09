@@ -77,11 +77,12 @@ Route::prefix('organizer')
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');
         Route::post('/check-in/scan', [CheckInController::class, 'scan'])->name('check-in.scan');
 
-            Route::prefix('organizer/buyers')
-        ->name('organizer.buyers.')
-        ->middleware(['auth', 'role:ORGANIZER'])
-        ->group(function () {
-            // ตารางผู้ซื้อตั๋ว: เลือกคอนเสิร์ต ค้นหา กรองโซน/สถานะ แบ่งหน้า
-            Route::get('/', [BuyerController::class, 'index'])->name('index');
-        });
+        Route::get('/buyers', [BuyerController::class, 'index'])->name('buyers.index');
+        Route::get('/buyers/tickets/{ticketId}/seat-map', [BuyerController::class, 'seatMap'])
+            ->whereNumber('ticketId')
+            ->name('buyers.tickets.seat-map');
+        Route::post('/buyers/tickets/{ticketId}/reissue', [BuyerController::class, 'reissue'])
+            ->whereNumber('ticketId')
+            ->name('buyers.tickets.reissue');
+
     });

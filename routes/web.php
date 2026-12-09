@@ -193,6 +193,5 @@ Route::middleware('role:GUEST')
 
 // ===== หลังบ้าน =====
 require __DIR__.'/organizer.php';
-require __DIR__.'/buyers.php';
 require __DIR__.'/admin.php';
 require __DIR__.'/staff.php';
