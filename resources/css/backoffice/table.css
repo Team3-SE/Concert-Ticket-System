@@ -1,0 +1,36 @@
+/*
+ * resources/css/backoffice/table.css
+ * หน้าที่ : การ์ดตารางกลางของหลังบ้าน: กรอบขาวมุมโค้ง หัวตารางสีเทา เส้นคั่นแถว เลื่อนแนวนอนบนจอแคบ
+ *          และแถว "ไม่มีข้อมูล" เต็มความกว้าง
+ * ใช้กับ : organizer/buyers/index.blade.php (และหน้าที่มีตารางอื่น ๆ)
+ * Author : 67160141
+ * Created : 09/12/2569
+ */
+
+/*
+ * <section class="bo-table-card">
+ *   <div class="bo-table-scroll"><table class="bo-table"> ... </table></div>
+ *   @include('partials.pagination', ...)
+ * </section>
+ */
+
+.bo .bo-table-card{
+  overflow:hidden;background:#fff;border:1px solid #e2e7ef;border-radius:12px;box-shadow:0 2px 8px rgba(11,47,97,.04);
+}
+.bo .bo-table-scroll{overflow-x:auto;}
+
+.bo .bo-table{width:100%;min-width:1050px;border-collapse:collapse;}
+.bo .bo-table th{
+  padding:15px 14px;background:#f7f8fb;border-bottom:1px solid #e6e9ef;color:#626c7d;
+  font-size:16px;font-weight:600;text-align:center;white-space:nowrap;
+}
+.bo .bo-table td{
+  padding:14px;border-bottom:1px solid #edf0f4;color:#434c5e;font-size:16px;text-align:center;vertical-align:middle;white-space:nowrap;
+}
+.bo .bo-table tbody tr:last-child td{border-bottom:0;}
+.bo .bo-table tbody tr:hover td{background:#fafbfd;}
+
+.bo .bo-table td.bo-table__empty{
+  padding:56px 24px;color:#778094;font-size:16px;text-align:center;white-space:normal;
+}
+.bo .bo-table tbody tr:hover td.bo-table__empty{background:transparent;}
