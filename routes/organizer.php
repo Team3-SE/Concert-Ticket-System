@@ -24,6 +24,8 @@ use App\Http\Controllers\Organizer\ConcertManagementController;
 use App\Http\Controllers\Organizer\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Organizer\BuyerController;
+
 
 Route::prefix('organizer')
     ->name('organizer.')
@@ -74,4 +76,12 @@ Route::prefix('organizer')
         // ตรวจสอบสิทธิ์เข้างาน (แบบจอคอม) – ใช้ระบบตรวจตั๋วเดียวกับหน้า Staff
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');
         Route::post('/check-in/scan', [CheckInController::class, 'scan'])->name('check-in.scan');
+
+            Route::prefix('organizer/buyers')
+        ->name('organizer.buyers.')
+        ->middleware(['auth', 'role:ORGANIZER'])
+        ->group(function () {
+            // ตารางผู้ซื้อตั๋ว: เลือกคอนเสิร์ต ค้นหา กรองโซน/สถานะ แบ่งหน้า
+            Route::get('/', [BuyerController::class, 'index'])->name('index');
+        });
     });
