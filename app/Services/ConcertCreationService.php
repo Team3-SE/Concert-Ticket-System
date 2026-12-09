@@ -10,7 +10,6 @@
 
 namespace App\Services;
 
-use App\Http\Requests\Organizer\StoreConcertRequest;
 use App\Models\Concert;
 use App\Models\Seat;
 use App\Models\Zone;
@@ -29,9 +28,7 @@ class ConcertCreationService
      */
     private const PUBLIC_DISK = 'public';
 
-    private const POSTER_DIRECTORY = 'concerts/posters';
-
-    private const SEAT_MAP_DIRECTORY = 'concerts/seat-maps';
+    private const CONCERT_DIRECTORY = 'concerts';
 
     /**
      * รูปแบบรหัสคอนเสิร์ต (ตัวอักษรนำหน้า + ตัวเลข 6 หลัก ตาม Public Code Spec)
@@ -78,11 +75,19 @@ class ConcertCreationService
         UploadedFile $posterFile,
         UploadedFile $seatMapFile
     ): Concert {
-        $imagePaths = $this->storeUploadedImages($posterFile, $seatMapFile);
+        $imagePaths = [];
+        $concertId = null;
 
-        /* --- Start: บันทึกคอนเสิร์ต โซน และที่นั่งทั้งหมดใน Transaction เดียว --- */
         try {
-            return DB::transaction(function () use ($organizationId, $validatedData, $zones, $imagePaths): Concert {
+            return DB::transaction(function () use (
+                $organizationId,
+                $validatedData,
+                $zones,
+                $posterFile,
+                $seatMapFile,
+                &$imagePaths,
+                &$concertId
+            ): Concert {
                 $concertCode = $this->generateUniqueConcertCode();
                 $saleSchedule = $this->resolveSaleSchedule($validatedData);
 
@@ -101,12 +106,20 @@ class ConcertCreationService
                     'email' => $this->normalizeOptionalText($validatedData['email'] ?? null),
                     'facebook' => $this->normalizeOptionalText($validatedData['facebook'] ?? null),
                     'line' => $this->normalizeOptionalText($validatedData['line'] ?? null),
-                    'poster_path' => $imagePaths['posterPath'],
-                    'seat_map_image_path' => $imagePaths['seatMapPath'],
+                    'poster_path' => null,
+                    'seat_map_image_path' => null,
                     'sale_start_datetime' => $saleSchedule['saleStartDatetime'],
                     'sale_end_datetime' => $saleSchedule['saleEndDatetime'],
                     'max_ticket_per_order' => (int) $validatedData['max_ticket_per_order'],
                     'status' => $saleSchedule['status'],
+                ]);
+
+                $concertId = (int) $concert->getKey();
+                $imagePaths = $this->storeUploadedImages($concertId, $posterFile, $seatMapFile);
+
+                $concert->update([
+                    'poster_path' => $imagePaths['posterPath'],
+                    'seat_map_image_path' => $imagePaths['seatMapPath'],
                 ]);
 
                 $this->createConcertZones($concert, $zones);
@@ -114,41 +127,47 @@ class ConcertCreationService
                 return $concert;
             });
         } catch (Throwable $exception) {
-            Storage::disk(self::PUBLIC_DISK)->delete([
-                $imagePaths['posterPath'],
-                $imagePaths['seatMapPath'],
-            ]);
+            $this->cleanupUploadedFiles(array_values($imagePaths), $concertId);
 
             Log::error('ConcertCreationService::createConcert failed', [
                 'organization_id' => $organizationId,
-                'message' => $exception->getMessage(),
+                'concert_id' => $concertId,
+                'exception_type' => get_class($exception),
             ]);
 
             throw new RuntimeException('ไม่สามารถบันทึกข้อมูลคอนเสิร์ตลงฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง', 0, $exception);
         }
-        /* --- End: บันทึกคอนเสิร์ต โซน และที่นั่งทั้งหมดใน Transaction เดียว --- */
     }
 
     /**
-     * storeUploadedImages($posterFile, $seatMapFile)
-     * จัดเก็บไฟล์รูปภาพโปสเตอร์และผังที่นั่งลงบน disk สาธารณะ
+     * storeUploadedImages($concertId, $posterFile, $seatMapFile)
+     * จัดเก็บไฟล์รูปภาพไว้ในโฟลเดอร์ของคอนเสิร์ตบน disk สาธารณะ
      *
+     * @param  int  $concertId  รหัสคอนเสิร์ตที่สร้างแล้ว
      * @param  UploadedFile  $posterFile  ไฟล์รูปภาพโปสเตอร์
      * @param  UploadedFile  $seatMapFile  ไฟล์รูปภาพผังที่นั่ง
      * @return array{posterPath: string, seatMapPath: string} เส้นทางไฟล์รูปภาพที่บันทึกแล้ว
      *
      * @throws RuntimeException เมื่อไม่สามารถบันทึกไฟล์รูปภาพได้
      */
-    private function storeUploadedImages(UploadedFile $posterFile, UploadedFile $seatMapFile): array
+    private function storeUploadedImages(int $concertId, UploadedFile $posterFile, UploadedFile $seatMapFile): array
     {
-        $posterPath = $posterFile->store(self::POSTER_DIRECTORY, self::PUBLIC_DISK);
+        $concertDirectory = self::CONCERT_DIRECTORY . '/' . $concertId;
+        $posterPath = $posterFile->store($concertDirectory, self::PUBLIC_DISK);
         if (! is_string($posterPath) || $posterPath === '') {
             throw new RuntimeException('ไม่สามารถอัปโหลดไฟล์รูปภาพโปสเตอร์ได้');
         }
 
-        $seatMapPath = $seatMapFile->store(self::SEAT_MAP_DIRECTORY, self::PUBLIC_DISK);
+        try {
+            $seatMapPath = $seatMapFile->store($concertDirectory, self::PUBLIC_DISK);
+        } catch (Throwable $exception) {
+            $this->cleanupUploadedFiles([$posterPath], $concertId);
+
+            throw new RuntimeException('ไม่สามารถอัปโหลดไฟล์รูปภาพผังที่นั่งได้', 0, $exception);
+        }
+
         if (! is_string($seatMapPath) || $seatMapPath === '') {
-            Storage::disk(self::PUBLIC_DISK)->delete($posterPath);
+            $this->cleanupUploadedFiles([$posterPath], $concertId);
             throw new RuntimeException('ไม่สามารถอัปโหลดไฟล์รูปภาพผังที่นั่งได้');
         }
 
@@ -156,6 +175,36 @@ class ConcertCreationService
             'posterPath' => $posterPath,
             'seatMapPath' => $seatMapPath,
         ];
+    }
+
+    /**
+     * cleanupUploadedFiles($paths, $concertId)
+     * ลบไฟล์ที่อัปโหลดแล้วเมื่อการสร้างคอนเสิร์ตไม่สำเร็จ พร้อมบันทึกกรณี cleanup ล้มเหลว
+     *
+     * @param  array<int, string>  $paths  path ของไฟล์ที่ต้องลบ
+     * @param  int|null  $concertId  รหัสคอนเสิร์ตที่เกี่ยวข้อง
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private function cleanupUploadedFiles(array $paths, ?int $concertId): void
+    {
+        if ($paths === []) {
+            return;
+        }
+
+        try {
+            if (! Storage::disk(self::PUBLIC_DISK)->delete($paths)) {
+                Log::critical('Concert image cleanup was incomplete', [
+                    'concert_id' => $concertId,
+                    'file_count' => count($paths),
+                ]);
+            }
+        } catch (Throwable $exception) {
+            Log::critical('Concert image cleanup failed', [
+                'concert_id' => $concertId,
+                'file_count' => count($paths),
+                'exception_type' => get_class($exception),
+            ]);
+        }
     }
 
     /**
@@ -191,8 +240,8 @@ class ConcertCreationService
         $saleMode = (string) $validatedData['sale_mode'];
 
         $saleStartDatetime = match ($saleMode) {
-            StoreConcertRequest::SALE_MODE_NOW => now(),
-            StoreConcertRequest::SALE_MODE_SCHEDULED => $this->combineDateTime(
+            Concert::SALE_MODE_NOW => now(),
+            Concert::SALE_MODE_SCHEDULED => $this->combineDateTime(
                 (string) $validatedData['sale_start_date'],
                 (string) $validatedData['sale_start_time']
             ),
@@ -200,8 +249,8 @@ class ConcertCreationService
         };
 
         $status = match ($saleMode) {
-            StoreConcertRequest::SALE_MODE_NOW => Concert::STATUS_ON_SALE,
-            StoreConcertRequest::SALE_MODE_SCHEDULED => Concert::STATUS_SCHEDULED,
+            Concert::SALE_MODE_NOW => Concert::STATUS_ON_SALE,
+            Concert::SALE_MODE_SCHEDULED => Concert::STATUS_ON_SALE,
             default => Concert::STATUS_UNPUBLISHED,
         };
 
@@ -328,7 +377,7 @@ class ConcertCreationService
                 $seatRecords[] = [
                     's_zone_id' => $zone->z_id,
                     'row' => $matrixRow['row'],
-                    'number' => (int) $seat['number'],
+                    'number' => $seat['number'],
                     'seat_booking_status' => Seat::STATUS_AVAILABLE,
                     'seat_status' => ($seat['status'] ?? Seat::SEAT_AVAILABLE) === Seat::SEAT_UNAVAILABLE
                         ? Seat::SEAT_UNAVAILABLE

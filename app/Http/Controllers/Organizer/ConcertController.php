@@ -24,9 +24,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
-use Throwable;
+use RuntimeException;
 
 class ConcertController extends Controller
 {
@@ -87,15 +86,10 @@ class ConcertController extends Controller
                 $request->file('poster'),
                 $request->file('seat_map')
             );
-        } catch (Throwable $exception) {
-            Log::error('ConcertController::store failed', [
-                'organization_id' => $organizationId,
-                'message' => $exception->getMessage(),
-            ]);
-
+        } catch (RuntimeException) {
             return back()
                 ->withInput()
-                ->withErrors(['concert' => 'ไม่สามารถสร้างคอนเสิร์ตได้: ' . $exception->getMessage()]);
+                ->withErrors(['concert' => 'ไม่สามารถสร้างคอนเสิร์ตได้ กรุณาลองใหม่อีกครั้ง']);
         }
 
         return redirect()

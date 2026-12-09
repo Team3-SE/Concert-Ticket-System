@@ -9,7 +9,7 @@ import { initStepper } from '../backoffice/stepper.js';
 import { attachImageDropzone } from '../backoffice/image-dropzone.js';
 import { attachRichTextEditor } from '../backoffice/rich-text-editor.js';
 import { initSeatMatrix } from '../backoffice/seat-matrix.js';
-import { generateSeatRowLabels } from '../backoffice/seat-row-labels.js';
+import { findDuplicateSeatRowLabel, generateSeatRowLabels } from '../backoffice/seat-row-labels.js';
 
 const DEFAULT_ZONE_COLOR = '#1D4ED8';
 const DEFAULT_ROW_START = 'A';
@@ -101,7 +101,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const customPrefixInput = rootElement.querySelector('[data-custom-prefix]');
     const customCountInput = rootElement.querySelector('[data-custom-count]');
     const customLinesTextarea = rootElement.querySelector('[data-custom-lines]');
+    const customRowsErrorElement = rootElement.querySelector('[data-custom-rows-error]');
     const applyCustomRowsButton = rootElement.querySelector('[data-apply-custom-rows]');
+
+    function getDuplicateRowMessage(duplicate) {
+        return `ชื่อแถว "${duplicate.label}" ซ้ำกันที่แถว ${duplicate.firstIndex + 1} และ ${duplicate.duplicateIndex + 1}`;
+    }
+
+    function getZoneDuplicate(zoneItem) {
+        if (zoneItem.zone_type === 'STANDING') {
+            return null;
+        }
+
+        const rowLabels = (zoneItem.matrix_rows || []).map((rowItem) => rowItem.row);
+        return findDuplicateSeatRowLabel(rowLabels);
+    }
 
     function parseRowPattern() {
         const rawPattern = rowPatternSelect?.value || 'ALPHA_SEQUENCE:1';
@@ -136,9 +150,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     patternType: 'CUSTOM_FULL',
                     customItems: customRowConfig.lines,
                 });
-                customRowPreviewElement.textContent = labels.length
-                    ? `แถวที่สร้าง: ${labels.join(', ')}`
-                    : 'ยังไม่ได้กรอกรายชื่อแถว';
+                const duplicate = findDuplicateSeatRowLabel(labels);
+                customRowPreviewElement.textContent = duplicate
+                    ? getDuplicateRowMessage(duplicate)
+                    : (labels.length ? `แถวที่สร้าง: ${labels.join(', ')}` : 'ยังไม่ได้กรอกรายชื่อแถว');
             }
         }
     }
@@ -402,6 +417,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (customPrefixInput) customPrefixInput.value = customRowConfig.prefix;
         if (customCountInput) customCountInput.value = String(customRowConfig.count);
         if (customLinesTextarea) customLinesTextarea.value = customRowConfig.lines.join('\n');
+        if (customRowsErrorElement) {
+            customRowsErrorElement.textContent = '';
+            customRowsErrorElement.hidden = true;
+        }
         syncCustomModalBoxes(activeMode);
         customModalElement.hidden = false;
     });
@@ -416,15 +435,41 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    customLinesTextarea?.addEventListener('input', () => {
+        if (customRowsErrorElement) {
+            customRowsErrorElement.textContent = '';
+            customRowsErrorElement.hidden = true;
+        }
+    });
+
     applyCustomRowsButton?.addEventListener('click', () => {
         const selectedMode = customModeRadios.find((radioElement) => radioElement.checked)?.value || 'PREFIX_AUTO_ALPHA';
-        customRowConfig.mode = selectedMode;
-        customRowConfig.prefix = (customPrefixInput?.value || '').trim();
-        customRowConfig.count = Math.max(1, Number(customCountInput?.value || 1));
-        customRowConfig.lines = (customLinesTextarea?.value || '')
-            .split('\n')
-            .map((lineText) => lineText.trim())
-            .filter(Boolean);
+        const nextConfig = {
+            mode: selectedMode,
+            prefix: (customPrefixInput?.value || '').trim(),
+            count: Math.max(1, Number(customCountInput?.value || 1)),
+            lines: (customLinesTextarea?.value || '')
+                .split('\n')
+                .map((lineText) => lineText.trim())
+                .filter(Boolean),
+        };
+        const labels = selectedMode === 'CUSTOM_FULL'
+            ? generateSeatRowLabels({ patternType: selectedMode, customItems: nextConfig.lines })
+            : generateSeatRowLabels({
+                patternType: selectedMode,
+                prefix: nextConfig.prefix,
+                totalRows: nextConfig.count,
+            });
+        const duplicate = findDuplicateSeatRowLabel(labels);
+        if (duplicate) {
+            if (customRowsErrorElement) {
+                customRowsErrorElement.textContent = getDuplicateRowMessage(duplicate);
+                customRowsErrorElement.hidden = false;
+            }
+            return;
+        }
+
+        customRowConfig = nextConfig;
 
         if (rowPatternSelect) {
             rowPatternSelect.value = selectedMode;
@@ -476,6 +521,11 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             if (!currentMatrixRows.length) {
                 showZoneFormError('กรุณากด "สร้างผัง" ก่อนเพิ่มโซนนั่ง');
+                return;
+            }
+            const duplicate = findDuplicateSeatRowLabel(currentMatrixRows.map((rowItem) => rowItem.row));
+            if (duplicate) {
+                showZoneFormError(getDuplicateRowMessage(duplicate));
                 return;
             }
             const { patternType, width } = parseRowPattern();
@@ -585,6 +635,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (zones.length < 1) {
                 if (zonesErrorElement) {
+                    zonesErrorElement.textContent = 'กรุณาเพิ่มโซนอย่างน้อย 1 โซนก่อนไปขั้นตอนถัดไป';
+                    zonesErrorElement.hidden = false;
+                }
+                return false;
+            }
+            const duplicateZoneIndex = zones.findIndex((zoneItem) => getZoneDuplicate(zoneItem));
+            if (duplicateZoneIndex !== -1) {
+                const duplicate = getZoneDuplicate(zones[duplicateZoneIndex]);
+                if (zonesErrorElement) {
+                    zonesErrorElement.textContent = `โซน "${zones[duplicateZoneIndex].name}" มี${getDuplicateRowMessage(duplicate)}`;
                     zonesErrorElement.hidden = false;
                 }
                 return false;

@@ -10,11 +10,13 @@
 
 namespace App\Http\Requests\Organizer;
 
+use App\Models\Concert;
 use App\Models\Seat;
 use App\Models\Zone;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -54,6 +56,10 @@ class StoreConcertRequest extends FormRequest
 
     private const DEFAULT_MAX_SEATS_PER_ROW = 200;
 
+    private const MAX_SEAT_NUMBER = 2147483647;
+
+    private const MAX_ROW_LABEL_LENGTH = 50;
+
     private const MIN_TICKET_LIMIT = 1;
 
     private const DEFAULT_MAX_TICKET_LIMIT = 4;
@@ -63,11 +69,11 @@ class StoreConcertRequest extends FormRequest
     /**
      * โหมดการเปิดจำหน่ายที่รองรับ
      */
-    public const SALE_MODE_UNPUBLISHED = 'unpublished';
+    public const SALE_MODE_UNPUBLISHED = Concert::SALE_MODE_UNPUBLISHED;
 
-    public const SALE_MODE_NOW = 'now';
+    public const SALE_MODE_NOW = Concert::SALE_MODE_NOW;
 
-    public const SALE_MODE_SCHEDULED = 'scheduled';
+    public const SALE_MODE_SCHEDULED = Concert::SALE_MODE_SCHEDULED;
 
     /**
      * ขอบเขตหมายเลขขั้นตอนของฟอร์ม
@@ -178,6 +184,15 @@ class StoreConcertRequest extends FormRequest
      */
     public function messages(): array
     {
+        $posterMaxSizeMb = (int) config('concert.poster.max_size_mb', self::DEFAULT_MAX_IMAGE_MB);
+        $posterMinWidth = (int) config('concert.poster.min_width', self::DEFAULT_POSTER_MIN_WIDTH);
+        $posterMinHeight = (int) config('concert.poster.min_height', self::DEFAULT_POSTER_MIN_HEIGHT);
+        $seatMapMaxSizeMb = (int) config('concert.seat_map.max_size_mb', self::DEFAULT_MAX_IMAGE_MB);
+        $seatMapMinWidth = (int) config('concert.seat_map.min_width', self::DEFAULT_SEAT_MAP_MIN_WIDTH);
+        $seatMapMinHeight = (int) config('concert.seat_map.min_height', self::DEFAULT_SEAT_MAP_MIN_HEIGHT);
+        $minTicketLimit = (int) config('concert.min_ticket_per_order', self::MIN_TICKET_LIMIT);
+        $maxTicketLimit = (int) config('concert.max_ticket_per_order', self::DEFAULT_MAX_TICKET_LIMIT);
+
         return [
             'name.required' => 'กรุณาระบุชื่อคอนเสิร์ต',
             'artist.required' => 'กรุณาระบุชื่อศิลปิน',
@@ -191,13 +206,13 @@ class StoreConcertRequest extends FormRequest
             'poster.required' => 'กรุณาอัปโหลดรูปภาพโปสเตอร์คอนเสิร์ต',
             'poster.image' => 'ไฟล์โปสเตอร์ต้องเป็นรูปภาพเท่านั้น',
             'poster.mimes' => 'รูปภาพโปสเตอร์รองรับเฉพาะไฟล์ .JPG และ .PNG เท่านั้น',
-            'poster.max' => 'ขนาดไฟล์โปสเตอร์ต้องไม่เกิน 5 MB',
-            'poster.dimensions' => 'ขนาดรูปภาพโปสเตอร์ต้องไม่ต่ำกว่า 500 × 750 px',
+            'poster.max' => "ขนาดไฟล์โปสเตอร์ต้องไม่เกิน {$posterMaxSizeMb} MB",
+            'poster.dimensions' => "ขนาดรูปภาพโปสเตอร์ต้องไม่ต่ำกว่า {$posterMinWidth} × {$posterMinHeight} px",
             'seat_map.required' => 'กรุณาอัปโหลดรูปภาพผังอ้างอิงสำหรับผู้จองตั๋ว',
             'seat_map.image' => 'ไฟล์ผังที่นั่งต้องเป็นรูปภาพเท่านั้น',
             'seat_map.mimes' => 'รูปภาพผังที่นั่งรองรับเฉพาะไฟล์ .JPG และ .PNG เท่านั้น',
-            'seat_map.max' => 'ขนาดไฟล์ผังที่นั่งต้องไม่เกิน 5 MB',
-            'seat_map.dimensions' => 'ขนาดรูปภาพผังที่นั่งต้องไม่ต่ำกว่า 400 × 400 px',
+            'seat_map.max' => "ขนาดไฟล์ผังที่นั่งต้องไม่เกิน {$seatMapMaxSizeMb} MB",
+            'seat_map.dimensions' => "ขนาดรูปภาพผังที่นั่งต้องไม่ต่ำกว่า {$seatMapMinWidth} × {$seatMapMinHeight} px",
             'zones_json.required' => 'กรุณาเพิ่มโซนอย่างน้อย 1 โซน',
             'zones_json.json' => 'รูปแบบข้อมูลโซนไม่ถูกต้อง',
             'sale_mode.required' => 'กรุณาเลือกโหมดการเปิดจำหน่ายตั๋ว',
@@ -212,8 +227,8 @@ class StoreConcertRequest extends FormRequest
             'sale_end_time.date_format' => 'รูปแบบเวลาที่ปิดระบบจำหน่ายตั๋วไม่ถูกต้อง',
             'max_ticket_per_order.required' => 'กรุณาระบุจำนวนตั๋วสูงสุดต่อ 1 การทำรายการ',
             'max_ticket_per_order.integer' => 'จำนวนตั๋วสูงสุดต่อ 1 การทำรายการต้องเป็นตัวเลขจำนวนเต็ม',
-            'max_ticket_per_order.min' => 'จำนวนตั๋วสูงสุดต่อ 1 การทำรายการต้องมีอย่างน้อย 1 ใบ',
-            'max_ticket_per_order.max' => 'จำนวนตั๋วสูงสุดต่อ 1 การทำรายการต้องไม่เกิน 4 ใบ',
+            'max_ticket_per_order.min' => "จำนวนตั๋วสูงสุดต่อ 1 การทำรายการต้องมีอย่างน้อย {$minTicketLimit} ใบ",
+            'max_ticket_per_order.max' => "จำนวนตั๋วสูงสุดต่อ 1 การทำรายการต้องไม่เกิน {$maxTicketLimit} ใบ",
         ];
     }
 
@@ -347,7 +362,10 @@ class StoreConcertRequest extends FormRequest
         $zoneColor = (string) ($zoneInput['color'] ?? config('concert.default_zone_color', '#1D4ED8'));
 
         if ($zoneName === '' || mb_strlen($zoneName) > self::MAX_TEXT_LENGTH) {
-            $validator->errors()->add('zones', "{$zoneLabel}: กรุณาระบุชื่อโซนไม่เกิน 255 ตัวอักษร");
+            $validator->errors()->add(
+                'zones',
+                "{$zoneLabel}: กรุณาระบุชื่อโซนไม่เกิน " . self::MAX_TEXT_LENGTH . ' ตัวอักษร'
+            );
 
             return null;
         }
@@ -401,10 +419,14 @@ class StoreConcertRequest extends FormRequest
         float $zonePrice,
         string $zoneColor
     ): ?array {
-        $capacity = $zoneInput['capacity'] ?? null;
+        $capacity = $this->parseBoundedInteger(
+            $zoneInput['capacity'] ?? null,
+            self::MIN_POSITIVE_INTEGER,
+            self::MAX_STANDING_CAPACITY
+        );
 
-        if (! is_numeric($capacity) || (int) $capacity < self::MIN_POSITIVE_INTEGER || (int) $capacity > self::MAX_STANDING_CAPACITY) {
-            $validator->errors()->add('zones', "โซน {$zoneName}: จำนวนความจุของโซนยืนต้องอยู่ระหว่าง 1 ถึง 100,000 คน");
+        if ($capacity === null) {
+            $validator->errors()->add('zones', "โซน {$zoneName}: ความจุโซนยืนต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 100,000 คน");
 
             return null;
         }
@@ -415,7 +437,7 @@ class StoreConcertRequest extends FormRequest
             'pattern_type' => null,
             'prefix' => null,
             'price' => round($zonePrice, 2),
-            'capacity' => (int) $capacity,
+            'capacity' => $capacity,
             'total_rows' => null,
             'seats_per_row' => null,
             'seat_number_start' => self::MIN_POSITIVE_INTEGER,
@@ -455,33 +477,129 @@ class StoreConcertRequest extends FormRequest
         $maxRows = (int) config('concert.max_total_rows', self::DEFAULT_MAX_ROWS);
         $maxSeatsPerRow = (int) config('concert.max_seats_per_row', self::DEFAULT_MAX_SEATS_PER_ROW);
 
-        if (! is_array($matrixRows) || count($matrixRows) < self::MIN_POSITIVE_INTEGER || count($matrixRows) > $maxRows) {
+        if (! is_array($matrixRows) || ! array_is_list($matrixRows) || count($matrixRows) < self::MIN_POSITIVE_INTEGER || count($matrixRows) > $maxRows) {
             $validator->errors()->add('zones', "โซน {$zoneName}: กรุณาสร้างผังที่นั่งอย่างน้อย 1 แถวและไม่เกิน {$maxRows} แถว");
 
             return null;
         }
 
+        $rawSeatNumberStart = array_key_exists('seat_number_start', $zoneInput)
+            ? $zoneInput['seat_number_start']
+            : self::MIN_POSITIVE_INTEGER;
+        $seatNumberStart = $this->parseBoundedInteger(
+            $rawSeatNumberStart,
+            self::MIN_POSITIVE_INTEGER,
+            self::MAX_SEAT_NUMBER
+        );
+        if ($seatNumberStart === null) {
+            $validator->errors()->add(
+                'zones',
+                "โซน {$zoneName}: หมายเลขที่นั่งเริ่มต้นต้องเป็นจำนวนเต็มระหว่าง 1 ถึง " . number_format(self::MAX_SEAT_NUMBER)
+            );
+
+            return null;
+        }
+
+        $hasSeatsPerRow = array_key_exists('seats_per_row', $zoneInput);
+        $seatsPerRow = $hasSeatsPerRow
+            ? $this->parseBoundedInteger($zoneInput['seats_per_row'], self::MIN_POSITIVE_INTEGER, $maxSeatsPerRow)
+            : null;
+        if ($hasSeatsPerRow && $seatsPerRow === null) {
+            $validator->errors()->add(
+                'zones',
+                "โซน {$zoneName}: จำนวนที่นั่งต่อแถวต้องเป็นจำนวนเต็มระหว่าง 1 ถึง {$maxSeatsPerRow}"
+            );
+
+            return null;
+        }
+
+        $declaredCapacity = null;
+        if (array_key_exists('capacity', $zoneInput)) {
+            $declaredCapacity = $this->parseBoundedInteger(
+                $zoneInput['capacity'],
+                0,
+                $maxRows * $maxSeatsPerRow
+            );
+            if ($declaredCapacity === null) {
+                $validator->errors()->add(
+                    'zones',
+                    "โซน {$zoneName}: ความจุโซนนั่งต้องเป็นจำนวนเต็มระหว่าง 0 ถึง " . ($maxRows * $maxSeatsPerRow) . ' ที่นั่ง'
+                );
+
+                return null;
+            }
+        }
+
         $normalizedRows = [];
+        $usedRowLabels = [];
         $availableSeatCount = 0;
-        $highestSeatsInRow = 0;
 
         foreach ($matrixRows as $rowIndex => $rowInput) {
             $rowNumber = $rowIndex + 1;
             $rowLabel = is_array($rowInput) ? trim((string) ($rowInput['row'] ?? '')) : '';
             $seats = is_array($rowInput) ? ($rowInput['seats'] ?? null) : null;
 
-            if ($rowLabel === '' || ! is_array($seats) || count($seats) < self::MIN_POSITIVE_INTEGER || count($seats) > $maxSeatsPerRow) {
+            if ($rowLabel === '' || mb_strlen($rowLabel, 'UTF-8') > self::MAX_ROW_LABEL_LENGTH) {
+                $validator->errors()->add(
+                    'zones',
+                    "โซน {$zoneName} แถวที่ {$rowNumber}: ชื่อแถวต้องมีความยาวไม่เกิน " . self::MAX_ROW_LABEL_LENGTH . ' ตัวอักษร'
+                );
+
+                return null;
+            }
+
+            if (! is_array($seats) || ! array_is_list($seats) || count($seats) < self::MIN_POSITIVE_INTEGER || count($seats) > $maxSeatsPerRow) {
                 $validator->errors()->add('zones', "โซน {$zoneName} แถวที่ {$rowNumber}: ข้อมูลแถวหรือจำนวนที่นั่งไม่ถูกต้อง");
 
                 return null;
             }
 
-            $highestSeatsInRow = max($highestSeatsInRow, count($seats));
+            $seatsPerRow ??= count($seats);
+            if ($seatsPerRow !== null && count($seats) !== $seatsPerRow) {
+                $validator->errors()->add(
+                    'zones',
+                    "โซน {$zoneName} แถวที่ {$rowNumber}: ต้องมีที่นั่ง {$seatsPerRow} ที่ ตามจำนวนที่นั่งต่อแถวที่กำหนด"
+                );
+
+                return null;
+            }
+
+            $normalizedRowLabel = mb_strtolower($rowLabel, 'UTF-8');
+            if (isset($usedRowLabels[$normalizedRowLabel])) {
+                $firstRow = $usedRowLabels[$normalizedRowLabel];
+                $validator->errors()->add(
+                    'zones',
+                    "โซน {$zoneName} แถวที่ {$rowNumber} (\"{$rowLabel}\"): ชื่อแถวซ้ำกับแถวที่ {$firstRow['rowNumber']} (\"{$firstRow['label']}\")"
+                );
+
+                return null;
+            }
+            $usedRowLabels[$normalizedRowLabel] = [
+                'rowNumber' => $rowNumber,
+                'label' => $rowLabel,
+            ];
+
             $normalizedSeats = [];
+            $seatOffset = 0;
 
             foreach ($seats as $seatInput) {
-                if (! is_array($seatInput) || ! is_numeric($seatInput['number'] ?? null) || (int) $seatInput['number'] < self::MIN_POSITIVE_INTEGER) {
-                    $validator->errors()->add('zones', "โซน {$zoneName} แถว {$rowLabel}: หมายเลขที่นั่งต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป");
+                $seatNumber = is_array($seatInput)
+                    ? $this->parseBoundedInteger($seatInput['number'] ?? null, self::MIN_POSITIVE_INTEGER, self::MAX_SEAT_NUMBER)
+                    : null;
+                if ($seatNumber === null) {
+                    $validator->errors()->add(
+                        'zones',
+                        "โซน {$zoneName} แถว {$rowLabel}: หมายเลขที่นั่งต้องเป็นจำนวนเต็มระหว่าง 1 ถึง " . number_format(self::MAX_SEAT_NUMBER)
+                    );
+
+                    return null;
+                }
+
+                if ($seatNumber !== $seatNumberStart + $seatOffset) {
+                    $validator->errors()->add(
+                        'zones',
+                        "โซน {$zoneName} แถว {$rowLabel}: หมายเลขที่นั่งต้องเรียงต่อเนื่องโดยเริ่มจาก {$seatNumberStart}"
+                    );
 
                     return null;
                 }
@@ -496,9 +614,10 @@ class StoreConcertRequest extends FormRequest
                 }
 
                 $normalizedSeats[] = [
-                    'number' => (int) $seatInput['number'],
+                    'number' => $seatNumber,
                     'status' => $seatStatus,
                 ];
+                $seatOffset += 1;
             }
 
             $normalizedRows[] = [
@@ -507,13 +626,46 @@ class StoreConcertRequest extends FormRequest
             ];
         }
 
+        $databaseDuplicate = $this->findDatabaseEquivalentDuplicateRow($normalizedRows);
+        if ($databaseDuplicate !== null) {
+            $firstRowIndex = (int) $databaseDuplicate->first_row_number - 1;
+            $duplicateRowIndex = (int) $databaseDuplicate->duplicate_row_number - 1;
+            $firstRowLabel = $normalizedRows[$firstRowIndex]['row'];
+            $duplicateRowLabel = $normalizedRows[$duplicateRowIndex]['row'];
+
+            $validator->errors()->add(
+                'zones',
+                "โซน {$zoneName} แถวที่ " . ($duplicateRowIndex + 1) . " (\"{$duplicateRowLabel}\"): "
+                . 'ชื่อแถวซ้ำกับแถวที่ ' . ($firstRowIndex + 1) . " (\"{$firstRowLabel}\")"
+            );
+
+            return null;
+        }
+
         if ($availableSeatCount < self::MIN_POSITIVE_INTEGER) {
             $validator->errors()->add('zones', "โซน {$zoneName}: ต้องมีที่นั่งที่เปิดให้บริการอย่างน้อย 1 ที่นั่ง");
 
             return null;
         }
 
-        $seatNumberStart = max(self::MIN_POSITIVE_INTEGER, (int) ($zoneInput['seat_number_start'] ?? self::MIN_POSITIVE_INTEGER));
+        if ($seatNumberStart > self::MAX_SEAT_NUMBER - ($seatsPerRow - 1)) {
+            $validator->errors()->add(
+                'zones',
+                "โซน {$zoneName}: ช่วงหมายเลขที่นั่งเกินขอบเขตจำนวนเต็มของฐานข้อมูล"
+            );
+
+            return null;
+        }
+
+        if ($declaredCapacity !== null && $declaredCapacity !== $availableSeatCount) {
+            $validator->errors()->add(
+                'zones',
+                "โซน {$zoneName}: ความจุที่ระบุต้องตรงกับจำนวนที่นั่งที่เปิดให้บริการ ({$availableSeatCount} ที่นั่ง)"
+            );
+
+            return null;
+        }
+
         $rowAlphabetStart = trim((string) ($zoneInput['row_alphabet_start'] ?? 'A'));
         $customItems = is_array($zoneInput['custom_items'] ?? null)
             ? array_values(array_filter(array_map('strval', $zoneInput['custom_items']), static fn (string $item): bool => trim($item) !== ''))
@@ -527,13 +679,75 @@ class StoreConcertRequest extends FormRequest
             'price' => round($zonePrice, 2),
             'capacity' => $availableSeatCount,
             'total_rows' => count($normalizedRows),
-            'seats_per_row' => (int) ($zoneInput['seats_per_row'] ?? $highestSeatsInRow),
+            'seats_per_row' => $seatsPerRow,
             'seat_number_start' => $seatNumberStart,
             'row_alphabet_start' => $rowAlphabetStart !== '' ? strtoupper($rowAlphabetStart) : 'A',
             'color' => strtoupper($zoneColor),
             'custom_items' => $customItems,
             'matrix_rows' => $normalizedRows,
         ];
+    }
+
+    /**
+     * parseBoundedInteger($value, $minimum, $maximum)
+     * ตรวจรูปแบบจำนวนเต็มและขอบเขตก่อนนำค่าไป normalize หรือบันทึก
+     *
+     * @param  mixed  $value  ค่าที่รับจากคำขอ
+     * @param  int  $minimum  ค่าต่ำสุดที่อนุญาต
+     * @param  int  $maximum  ค่าสูงสุดที่อนุญาต
+     * @return int|null จำนวนเต็มที่ผ่านการตรวจสอบ หรือ null เมื่อไม่ถูกต้อง
+     */
+    private function parseBoundedInteger(mixed $value, int $minimum, int $maximum): ?int
+    {
+        if (is_int($value)) {
+            return $value >= $minimum && $value <= $maximum ? $value : null;
+        }
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $integerValue = filter_var($value, FILTER_VALIDATE_INT);
+
+        return $integerValue !== false && $integerValue >= $minimum && $integerValue <= $maximum
+            ? $integerValue
+            : null;
+    }
+
+    /**
+     * findDatabaseEquivalentDuplicateRow($rows)
+     * ตรวจชื่อแถวซ้ำตาม collation เดียวกับ unique index ของฐานข้อมูล
+     *
+     * @param  array<int, array{row: string, seats: array<int, array{number: int, status: string}>}>  $rows  แถวที่ผ่าน validation เบื้องต้น
+     * @return object|null ข้อมูลลำดับแถวที่ซ้ำ หรือ null เมื่อไม่ซ้ำ
+     */
+    private function findDatabaseEquivalentDuplicateRow(array $rows): ?object
+    {
+        if (DB::connection()->getDriverName() !== 'mysql' || count($rows) < 2) {
+            return null;
+        }
+
+        $rowLabelsQuery = DB::query()->selectRaw('? AS row_label, ? AS row_number', [
+            $rows[0]['row'],
+            1,
+        ]);
+
+        foreach (array_slice($rows, 1, null, true) as $rowIndex => $rowData) {
+            $rowLabelsQuery->unionAll(
+                DB::query()->selectRaw('? AS row_label, ? AS row_number', [
+                    $rowData['row'],
+                    $rowIndex + 1,
+                ])
+            );
+        }
+
+        return DB::query()
+            ->fromSub($rowLabelsQuery, 'seat_rows')
+            ->selectRaw('MIN(row_number) AS first_row_number, MAX(row_number) AS duplicate_row_number')
+            ->groupByRaw('row_label COLLATE utf8mb4_0900_ai_ci')
+            ->havingRaw('COUNT(*) > 1')
+            ->orderBy('duplicate_row_number')
+            ->first();
     }
 
     /**
@@ -546,26 +760,42 @@ class StoreConcertRequest extends FormRequest
     private function validateSaleWindow(Validator $validator): void
     {
         /* --- Start: ตรวจสอบความสัมพันธ์ของช่วงเวลาเปิด-ปิดการจำหน่ายและวันแสดง --- */
-        $eventDatetime = $this->parseDateTimePair($this->input('event_date'), $this->input('event_time'));
-        $saleEndDatetime = $this->parseDateTimePair($this->input('sale_end_date'), $this->input('sale_end_time'));
+        $eventDatetime = $validator->errors()->has('event_date') || $validator->errors()->has('event_time')
+            ? null
+            : $this->parseDateTimePair($this->input('event_date'), $this->input('event_time'));
+        $saleEndDatetime = $validator->errors()->has('sale_end_date') || $validator->errors()->has('sale_end_time')
+            ? null
+            : $this->parseDateTimePair($this->input('sale_end_date'), $this->input('sale_end_time'));
+        $currentDatetime = Carbon::now(config('app.timezone'));
 
-        if ($eventDatetime === null || $saleEndDatetime === null) {
-            return;
+        if ($eventDatetime !== null && $eventDatetime->lessThanOrEqualTo($currentDatetime)) {
+            $validator->errors()->add('event_date', 'วันและเวลาเริ่มแสดงต้องอยู่หลังเวลาปัจจุบัน');
         }
 
-        if ($saleEndDatetime->greaterThan($eventDatetime)) {
+        if ($eventDatetime !== null && $saleEndDatetime !== null && $saleEndDatetime->greaterThan($eventDatetime)) {
             $validator->errors()->add('sale_end_date', 'วันและเวลาปิดจำหน่ายต้องไม่เกินวันและเวลาเริ่มแสดง');
         }
 
         $saleMode = (string) $this->input('sale_mode');
 
-        if ($saleMode === self::SALE_MODE_NOW && $saleEndDatetime->lessThanOrEqualTo(now())) {
+        if (
+            $saleMode === self::SALE_MODE_NOW
+            && $saleEndDatetime !== null
+            && $saleEndDatetime->lessThanOrEqualTo($currentDatetime)
+        ) {
             $validator->errors()->add('sale_end_date', 'เมื่อเปิดจำหน่ายทันที วันและเวลาปิดจำหน่ายต้องอยู่ในอนาคต');
         }
 
         if ($saleMode === self::SALE_MODE_SCHEDULED) {
-            $saleStartDatetime = $this->parseDateTimePair($this->input('sale_start_date'), $this->input('sale_start_time'));
-            if ($saleStartDatetime !== null && $saleEndDatetime->lessThan($saleStartDatetime)) {
+            $saleStartDatetime = $validator->errors()->has('sale_start_date') || $validator->errors()->has('sale_start_time')
+                ? null
+                : $this->parseDateTimePair($this->input('sale_start_date'), $this->input('sale_start_time'));
+
+            if ($saleStartDatetime !== null && $saleStartDatetime->lessThan($currentDatetime)) {
+                $validator->errors()->add('sale_start_date', 'วันและเวลาเริ่มเปิดขายต้องไม่อยู่ก่อนเวลาปัจจุบัน');
+            }
+
+            if ($saleStartDatetime !== null && $saleEndDatetime !== null && $saleEndDatetime->lessThan($saleStartDatetime)) {
                 $validator->errors()->add('sale_end_date', 'วันและเวลาปิดจำหน่ายต้องไม่ก่อนวันและเวลาเริ่มเปิดขาย');
             }
         }

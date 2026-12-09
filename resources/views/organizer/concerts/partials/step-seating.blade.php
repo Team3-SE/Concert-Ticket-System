@@ -105,9 +105,9 @@
             <div class="bo-field">
                 <label for="row_pattern" class="bo-label">เลือกรูปแบบแถว</label>
                 <select id="row_pattern" class="bo-select" data-row-pattern>
-                    <option value="ALPHA_SEQUENCE:1">(A - Z) A , B , C</option>
-                    <option value="ALPHA_SEQUENCE:2">AA-ZZ</option>
-                    <option value="ALPHA_SEQUENCE:3">AAA-ZZZ</option>
+                    <option value="ALPHA_SEQUENCE:1">(A - Z) A, B, C...</option>
+                    <option value="ALPHA_SEQUENCE:2">(AA - ZZ) AA, AB, AC...</option>
+                    <option value="ALPHA_SEQUENCE:3">(AAA - ZZZ) AAA, AAB, AAC...</option>
                     <option value="PREFIX_AUTO_ALPHA">กำหนดตัวหน้าเอง</option>
                     <option value="CUSTOM_FULL">กำหนดเองทั้งหมด</option>
                 </select>
@@ -221,6 +221,7 @@
                     <label for="custom_row_lines" class="bo-label">กรอก 1 บรรทัดต่อ 1 แถว</label>
                     <textarea id="custom_row_lines" class="bo-textarea" rows="4" placeholder="กรอกชื่อแถวที่คุณต้องการ" data-custom-lines></textarea>
                 </div>
+                <span class="bo-error" data-custom-rows-error hidden></span>
             </div>
         </div>
 

@@ -1,12 +1,13 @@
 {{--
  * form.blade.php
- * ส่วนแบบฟอร์มสร้างและแก้ไขคอนเสิร์ต 3 ขั้นตอนที่ใช้ร่วมกันฝั่ง Organizer
+ * ส่วนแบบฟอร์มสร้างคอนเสิร์ต 3 ขั้นตอนฝั่ง Organizer
  * @Author 67160308 สิรวิชญ์ สุภาผล
  * @Create Date 07/12/2569
  * @Update Date 07/12/2569 67160308 สิรวิชญ์ สุภาผล
 --}}
 @php
     $mode = $mode ?? 'create';
+    abort_unless($mode === 'create', 404, 'แบบฟอร์มนี้รองรับการสร้างคอนเสิร์ตเท่านั้น');
     $concert = $concert ?? null;
     $steps = $steps ?? [
         ['step' => 1, 'label' => 'สร้างคอนเสิร์ตใหม่'],
@@ -25,7 +26,7 @@
 
     <div class="bo-page-header">
         <h1 class="bo-title">
-            {{ $mode === 'edit' ? 'แก้ไขคอนเสิร์ต' : 'สร้างคอนเสิร์ตใหม่' }}
+            สร้างคอนเสิร์ตใหม่
         </h1>
     </div>
 
@@ -49,14 +50,11 @@
     <form
         id="concertForm"
         method="POST"
-        action="{{ $mode === 'edit' && isset($concert->c_id) ? route('organizer.concerts.update', $concert->c_id) : route('organizer.concerts.store') }}"
+        action="{{ route('organizer.concerts.store') }}"
         enctype="multipart/form-data"
         novalidate
     >
         @csrf
-        @if ($mode === 'edit')
-            @method('PUT')
-        @endif
 
         <input type="hidden" name="_active_step" value="{{ $initialStep }}" data-active-step-input>
         <input type="hidden" name="zones_json" value="{{ $initialZones }}" data-zones-json>

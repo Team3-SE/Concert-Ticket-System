@@ -50,7 +50,6 @@ Route::prefix('organizer')
         Route::get('/concerts', [ConcertManagementController::class, 'index'])->name('concerts.index');
         Route::get('/concerts/create', [ConcertController::class, 'create'])->name('concerts.create');
         Route::post('/concerts', [ConcertController::class, 'store'])->name('concerts.store');
-        Route::put('/concerts/{concertId}', [ConcertController::class, 'update'])->whereNumber('concertId')->name('concerts.update');
         Route::get('/concerts/suggest', [ConcertManagementController::class, 'suggest'])->name('concerts.suggest');
         Route::get('/concerts/{concertId}/edit', [ConcertManagementController::class, 'edit'])
             ->whereNumber('concertId')
