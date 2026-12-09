@@ -12,7 +12,7 @@
 namespace App\Http\Controllers\Organizer;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Organizer\Concerns\OwnsConcerts;
+use App\Traits\OwnsConcerts;
 use App\Models\Concert;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;

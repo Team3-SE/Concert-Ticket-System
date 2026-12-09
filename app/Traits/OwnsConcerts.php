@@ -2,13 +2,14 @@
 
 /**
  * OwnsConcerts
- * trait กลางของ controller ฝั่ง Organizer: จำกัดการค้นหาคอนเสิร์ตให้อยู่ในองค์กรของผู้ใช้ที่เข้าสู่ระบบ
+ * trait กลางสำหรับ controller ฝั่ง Organizer: จำกัดการค้นหาคอนเสิร์ตให้อยู่ในองค์กรของผู้ใช้ที่เข้าสู่ระบบ
  * ใช้แทน buildOwnedConcertQuery() ที่เคยเขียนซ้ำใน ConcertController และ ConcertManagementController
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ย้ายจาก Controllers/Organizer/Concerns มา app/Traits)
  */
 
-namespace App\Http\Controllers\Organizer\Concerns;
+namespace App\Traits;
 
 use App\Models\Concert;
 use Illuminate\Database\Eloquent\Builder;
