@@ -7,6 +7,7 @@
  * Created :
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt)
+ * Updated : 09/12/2569 67160141 (เพิ่ม paymentStatus() และ scope wherePaymentStatus)
  */
 
 /*
@@ -18,6 +19,7 @@ namespace App\Models;
 
 use App\Services\SeatLockService;
 use App\Services\SeatRealtime;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -40,6 +42,19 @@ class Booking extends Model
     public const STATUS_PENDING_PAYMENT = 'PENDING_PAYMENT';
     public const STATUS_CONFIRMED       = 'CONFIRMED';
     public const STATUS_CANCELLED       = 'CANCELLED';
+
+    // สถานะการชำระเงินที่แสดงผล (คำนวณจาก status + expiry_time ดู paymentStatus())
+    public const PAYMENT_PENDING = 'pending';
+    public const PAYMENT_PAID    = 'paid';
+    public const PAYMENT_FAILED  = 'failed';
+    public const PAYMENT_EXPIRED = 'expired';
+
+    public const PAYMENT_STATUS_LABELS = [
+        self::PAYMENT_PENDING => 'รอชำระเงิน',
+        self::PAYMENT_PAID    => 'ชำระเงินแล้ว',
+        self::PAYMENT_FAILED  => 'ชำระเงินไม่สำเร็จ',
+        self::PAYMENT_EXPIRED => 'หมดอายุ',
+    ];
 
     protected $table = 'booking';
 
@@ -202,6 +217,60 @@ class Booking extends Model
         return $this->status === self::STATUS_PENDING_PAYMENT
             && $this->expiry_time !== null
             && $this->expiry_time->isPast();
+    }
+
+    /**
+     * paymentStatus()
+     * สถานะการชำระเงินสำหรับแสดงผล: CONFIRMED = paid, PENDING_PAYMENT ที่ยังไม่หมดเวลา = pending,
+     * หมดเวลาแล้ว (CANCELLED หรือ PENDING_PAYMENT ที่เลย expiry_time) = expired, CANCELLED ก่อนหมดเวลา = failed
+     *
+     * @return string ค่าใดค่าหนึ่งของ PAYMENT_* (pending / paid / failed / expired)
+     */
+    public function paymentStatus(): string
+    {
+        $isExpired = $this->expiry_time !== null && $this->expiry_time->isPast();
+
+        return match ($this->status) {
+            self::STATUS_CONFIRMED       => self::PAYMENT_PAID,
+            self::STATUS_PENDING_PAYMENT => $isExpired ? self::PAYMENT_EXPIRED : self::PAYMENT_PENDING,
+            default                      => $isExpired ? self::PAYMENT_EXPIRED : self::PAYMENT_FAILED,
+        };
+    }
+
+    /**
+     * paymentStatusLabel()
+     * ข้อความภาษาไทยของ paymentStatus()
+     *
+     * @return string เช่น ชำระเงินแล้ว
+     */
+    public function paymentStatusLabel(): string
+    {
+        return self::PAYMENT_STATUS_LABELS[$this->paymentStatus()];
+    }
+
+    /**
+     * scopeWherePaymentStatus($query, $paymentStatus)
+     * กรองการจองตามสถานะการชำระเงินด้วยเงื่อนไขเดียวกับ paymentStatus() (ใช้ใน SQL ได้)
+     *
+     * @param Builder $query query ของ booking
+     * @param string $paymentStatus pending / paid / failed / expired
+     * @return Builder query ที่กรองแล้ว
+     */
+    public function scopeWherePaymentStatus(Builder $query, string $paymentStatus): Builder
+    {
+        $table = $this->getTable();
+        $now = now();
+
+        return match ($paymentStatus) {
+            self::PAYMENT_PAID    => $query->where("{$table}.status", self::STATUS_CONFIRMED),
+            self::PAYMENT_PENDING => $query->where("{$table}.status", self::STATUS_PENDING_PAYMENT)
+                ->where(fn (Builder $q) => $q->whereNull("{$table}.expiry_time")->orWhere("{$table}.expiry_time", '>', $now)),
+            self::PAYMENT_EXPIRED => $query->where("{$table}.status", '!=', self::STATUS_CONFIRMED)
+                ->whereNotNull("{$table}.expiry_time")->where("{$table}.expiry_time", '<=', $now),
+            self::PAYMENT_FAILED  => $query->whereNotIn("{$table}.status", [self::STATUS_CONFIRMED, self::STATUS_PENDING_PAYMENT])
+                ->where(fn (Builder $q) => $q->whereNull("{$table}.expiry_time")->orWhere("{$table}.expiry_time", '>', $now)),
+            default               => $query,
+        };
     }
 
     /**

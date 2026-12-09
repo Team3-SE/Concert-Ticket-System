@@ -7,27 +7,30 @@
  * Created : 25/11/2569
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
+ * Updated : 09/12/2569 67160141 (ใช้ OwnsConcerts และ SeatMapService แทน method ที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\Organizer;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Organizer\Concerns\OwnsConcerts;
 use App\Models\Concert;
 use App\Models\Seat;
 use App\Models\Ticket;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
+use App\Services\SeatMapService;
 use App\Services\SeatRealtime;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class ConcertController extends Controller
 {
+    use OwnsConcerts;
+
     /**
      * จำนวนที่นั่งสูงสุดต่อแถวก่อนสลับการแสดงผลเป็นแบบเรียงซ้อน (Stacked Layout)
      */
@@ -53,9 +56,9 @@ class ConcertController extends Controller
      */
     public function checkConcert(int $concertId): View
     {
-        $concert = $this->buildOwnedConcertQuery()->with('zones')->findOrFail($concertId);
+        $concert = $this->findOwnedConcert($concertId, ['zones']);
         $summary = $this->buildSummary($concert);
-        $seatMapData = $this->buildSeatMapData($concert);
+        $seatMapData = SeatMapService::forConcert($concert);
         $firstZoneId = $summary['zoneReports']->first()['id'] ?? null;
         $firstZoneColumns = $firstZoneId === null
             ? 0
@@ -91,7 +94,7 @@ class ConcertController extends Controller
      */
     public function updateStatus(Request $request, int $concertId): RedirectResponse
     {
-        $concert = $this->buildOwnedConcertQuery()->findOrFail($concertId);
+        $concert = $this->findOwnedConcert($concertId);
         $targetStatus = strtoupper((string) $request->input('target_status', ''));
         $statusConfig = $this->getConcertStatusConfig(
             $concert->displayStatus(),
@@ -136,9 +139,9 @@ class ConcertController extends Controller
      */
     public function getRealtimeConcertStatus(int $concertId): JsonResponse
     {
-        $concert = $this->buildOwnedConcertQuery()->with('zones')->findOrFail($concertId);
+        $concert = $this->findOwnedConcert($concertId, ['zones']);
         $summary = $this->buildSummary($concert);
-        $seatMapData = $this->buildSeatMapData($concert);
+        $seatMapData = SeatMapService::forConcert($concert);
         $statusConfig = $this->getConcertStatusConfig(
             $concert->displayStatus(),
             $concert->event_datetime?->isToday() ?? false
@@ -160,21 +163,6 @@ class ConcertController extends Controller
             'seatRows' => $seatMapData['rows'],
             'seatMapsByZone' => $seatMapData['seatMapsByZone'],
         ]);
-    }
-
-    /**
-     * buildOwnedConcertQuery()
-     * สร้างชุดคำสั่งค้นหาคอนเสิร์ตที่เป็นขององค์กรผู้ใช้ปัจจุบัน
-     *
-     * @return Builder ชุดคำสั่งค้นหาคอนเสิร์ตในองค์กรผู้ใช้
-     */
-    private function buildOwnedConcertQuery(): Builder
-    {
-        $organizationId = Auth::user()->u_organization_id;
-
-        abort_if(! $organizationId, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
-
-        return Concert::query()->where('c_organization_id', $organizationId);
     }
 
     /**
@@ -288,86 +276,6 @@ class ConcertController extends Controller
                 'zoneRevenue' => $revenue,
             ];
         });
-    }
-
-    /**
-     * buildSeatMapData($concert)
-     * จัดกลุ่มที่นั่งรายแถวและรายโซนสำหรับแสดงผลบนผังที่นั่งจำลอง
-     *
-     * @param Concert $concert ข้อมูลคอนเสิร์ตพร้อมความสัมพันธ์โซน
-     * @return array ข้อมูลแถวที่นั่งและจำนวนที่นั่งสูงสุดต่อแถว
-     */
-    private function buildSeatMapData(Concert $concert): array
-    {
-        $zonesById = $concert->zones->keyBy('z_id');
-        $zoneIds = $zonesById->keys();
-
-        if ($zoneIds->isEmpty()) {
-            return [
-                'rows' => [],
-                'seatMapsByZone' => [],
-                'seatColumnsByZone' => [],
-            ];
-        }
-
-        $seats = Seat::query()
-            ->with('ticket')
-            ->whereIn('s_zone_id', $zoneIds)
-            ->orderBy('row')
-            ->orderBy('number')
-            ->get();
-
-        /* Start: จัดกลุ่มรายการที่นั่งตามชื่อแถวให้ตรงกับโครงสร้างหน้าผังที่นั่ง */
-        $groupedRows = [];
-        $seatMapsByZone = [];
-        $seatColumnsByZone = $zoneIds
-            ->mapWithKeys(fn ($zoneId) => [(string) $zoneId => 0])
-            ->all();
-
-        foreach ($seats as $seat) {
-            $zone = $zonesById->get($seat->s_zone_id);
-            $rowLabel = (string) ($seat->row ?? '-');
-            $seatNumber = (string) ($seat->number ?? '');
-            $zoneColor = $zone?->color ?: self::DEFAULT_ZONE_COLOR;
-
-            $zoneKey = (string) $seat->s_zone_id;
-            if (! isset($seatMapsByZone[$zoneKey])) {
-                $seatMapsByZone[$zoneKey] = [];
-            }
-
-            if (! isset($seatMapsByZone[$zoneKey][$rowLabel])) {
-                $seatMapsByZone[$zoneKey][$rowLabel] = [];
-            }
-
-            $seatData = [
-                'id' => $seat->s_id,
-                's_id' => $seat->s_id,
-                'zoneId' => $seat->s_zone_id,
-                'zoneName' => $zone?->name ?? '-',
-                'zoneColor' => $zoneColor,
-                'rowLabel' => $rowLabel,
-                'number' => $seatNumber,
-                'seatNumber' => $seatNumber,
-                'label' => $rowLabel . $seatNumber,
-                'status' => $seat->displayStatus(),
-                'isCheckedIn' => (bool) ($seat->ticket?->is_used ?? false),
-            ];
-
-            $seatMapsByZone[$zoneKey][$rowLabel][] = $seatData;
-            $seatColumnsByZone[$zoneKey] = max(
-                $seatColumnsByZone[$zoneKey],
-                (int) $seatNumber
-            );
-        }
-
-        /* End: จัดกลุ่มรายการที่นั่งตามชื่อแถวให้ตรงกับโครงสร้างหน้าผังที่นั่ง */
-        $groupedRows = $seatMapsByZone;
-
-        return [
-            'rows' => $groupedRows,
-            'seatMapsByZone' => $seatMapsByZone,
-            'seatColumnsByZone' => $seatColumnsByZone,
-        ];
     }
 
     /**

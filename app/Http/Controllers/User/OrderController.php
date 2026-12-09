@@ -6,6 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 16/10/2569
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160141 (ใช้ macro thDateShort แทนรายชื่อเดือนที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\User;
@@ -86,9 +87,6 @@ class OrderController extends Controller
 
         $date = Carbon::parse($value);
 
-        $months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-            'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
-        return $date->day.' '.$months[$date->month - 1].' '.($date->year + 543).' '.$date->format('H:i');
+        return $date->thDateShort().' '.$date->format('H:i');
     }
 }
