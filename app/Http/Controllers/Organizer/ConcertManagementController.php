@@ -6,7 +6,6 @@
  * Author : 67160279 กนกพล แซ่ตั๊น
  * Created : 26/11/2569
  * Updated : 26/11/2569 67160279 กนกพล แซ่ตั๊น
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ macro thDateShort แทน method ที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -31,6 +30,8 @@ class ConcertManagementController extends Controller
     private const MAX_SEARCH_LENGTH = 120;
 
     private const MAX_SEARCH_TERMS = 5;
+
+    private const BUDDHIST_ERA_OFFSET = 543;
 
     private const STATUS_FILTERS = [
         'SCHEDULED' => 'รอเปิดจำหน่าย',
@@ -280,7 +281,7 @@ class ConcertManagementController extends Controller
 
         $date = Carbon::parse($value)->timezone(config('app.timezone'));
 
-        return $date->thDateShort(true).' ('.$date->format('H:i').')';
+        return $this->formatThaiDate($date).' ('.$date->format('H:i').')';
     }
 
     /**
@@ -293,7 +294,23 @@ class ConcertManagementController extends Controller
     private function formatDate(mixed $value): string
     {
         return $value
-            ? Carbon::parse($value)->timezone(config('app.timezone'))->thDateShort(true)
+            ? $this->formatThaiDate(Carbon::parse($value)->timezone(config('app.timezone')))
             : '–';
+    }
+
+    /**
+     * formatThaiDate(date)
+     * แสดงวันที่ด้วยชื่อเดือนย่อภาษาไทยและปีพุทธศักราช
+     *
+     * @param  Carbon  $date  วันที่ที่แปลง timezone แล้ว
+     * @return string วันที่ภาษาไทยแบบย่อ
+     */
+    private function formatThaiDate(Carbon $date): string
+    {
+        $months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+            'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        $day = str_pad((string) $date->day, 2, '0', STR_PAD_LEFT);
+
+        return $day.' '.$months[$date->month - 1].' '.($date->year + self::BUDDHIST_ERA_OFFSET);
     }
 }
