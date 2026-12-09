@@ -1,0 +1,132 @@
+/*
+ * resources/css/organizer/buyers.css
+ * หน้ารายการผู้ซื้อตั๋วของ Organizer: แถวหัวข้อ + เลือกคอนเสิร์ต, ความกว้าง/สีคอลัมน์ตาราง, ปุ่มออกตั๋วใหม่
+ * และเนื้อหาใน popup ออกตั๋วใหม่ (กล่องข้อมูลผู้ซื้อ 4 ช่อง, กล่องสรุปที่นั่ง)
+ * ตาราง ป้ายสถานะ dropdown popup และผังที่นั่งใช้ไฟล์กลางใน css/backoffice/*
+ * Author : 67160141 พรไพลิน ศรีภา
+ * Created : 09/12/2569
+ */
+
+.page-organizer-buyers .buyers-page{
+  display:flex;flex-direction:column;gap:16px;max-width:1600px;margin:0 auto;
+}
+
+/* ---------- หัวข้อ + เลือกคอนเสิร์ต ---------- */
+.page-organizer-buyers .buyers-heading{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;
+}
+.page-organizer-buyers .buyers-heading .bo-title{margin:0;}
+
+.page-organizer-buyers .buyers-concert-picker{display:flex;align-items:center;gap:12px;min-width:0;}
+.page-organizer-buyers .buyers-concert-picker__caption{color:var(--bo-muted);font-size:16px;white-space:nowrap;}
+.page-organizer-buyers .buyers-concert-picker__select{min-width:0;}
+.page-organizer-buyers .buyers-concert-picker__toggle{min-width:min(430px,60vw);max-width:560px;color:var(--bo-ink);font-weight:600;}
+.page-organizer-buyers .buyers-concert-picker__toggle.is-empty{color:var(--bo-placeholder);font-weight:500;cursor:default;}
+.page-organizer-buyers .buyers-concert-picker__menu{width:max(100%,360px);}
+.page-organizer-buyers .buyers-concert-picker__option{display:flex;flex-direction:column;gap:0;white-space:normal;}
+.page-organizer-buyers .buyers-concert-picker__option strong{color:var(--bo-ink);font-size:15px;font-weight:600;line-height:1.4;text-transform:uppercase;}
+.page-organizer-buyers .buyers-concert-picker__option span{color:#788194;font-size:14px;font-weight:400;}
+.page-organizer-buyers .buyers-concert-picker__option.is-selected strong{color:var(--bo-selected-text);}
+
+/* ---------- ตาราง ---------- */
+/* ลด padding ซ้ายขวา และให้ชื่อ ที่นั่ง วันที่ ขึ้นบรรทัดใหม่ได้ ตารางจะได้พอดีจอโน้ตบุ๊กโดยไม่ต้องเลื่อนซ้ายขวา */
+.page-organizer-buyers .buyers-table th,
+.page-organizer-buyers .buyers-table td{padding-right:10px;padding-left:10px;}
+.page-organizer-buyers .buyers-table td{padding-top:10px;padding-bottom:10px;}
+.page-organizer-buyers .buyers-order-id{color:#1a3a8f;font-weight:700;}
+.page-organizer-buyers .buyers-no-ticket{color:var(--bo-table-text);}
+.page-organizer-buyers .buyers-table td.buyers-table__name{min-width:140px;color:var(--bo-ink);font-weight:500;text-align:left;white-space:normal;}
+.page-organizer-buyers .buyers-table td.buyers-table__seat{min-width:120px;color:var(--bo-muted);text-align:left;white-space:normal;}
+.page-organizer-buyers .buyers-table td.buyers-table__date{min-width:110px;white-space:normal;}
+
+.page-organizer-buyers .buyers-reissue-btn{
+  display:inline-flex;align-items:center;justify-content:center;min-width:104px;height:42px;padding:0 16px;
+  border:0;border-radius:6px;background:var(--bo-button-dark);color:var(--bo-white);font:inherit;font-size:16px;font-weight:500;white-space:nowrap;
+  cursor:pointer;transition:background .15s;
+}
+.page-organizer-buyers .buyers-reissue-btn:hover{background:#2b3b5d;}
+.page-organizer-buyers .buyers-reissue-btn:focus-visible{outline:2px solid var(--bo-focus);outline-offset:2px;}
+.page-organizer-buyers .buyers-reissue-btn:disabled{background:var(--bo-disabled);cursor:not-allowed;}
+
+
+/* ---------- popup ออกตั๋วใหม่ (Figma: Popup New Ticket) ---------- */
+.page-organizer-buyers .buyers-reissue{width:min(1280px,calc(100% - 32px));}
+.page-organizer-buyers .buyers-reissue .bo-modal__header{align-items:flex-start;padding:28px 24px 18px;}
+.page-organizer-buyers .buyers-reissue .bo-modal__body{padding:8px 40px 20px;}
+.page-organizer-buyers .buyers-reissue .bo-modal__footer{justify-content:center;gap:10px;margin:0 40px;padding:16px 0 24px;border-top:1px solid var(--bo-line-soft);}
+.page-organizer-buyers .buyers-reissue .bo-modal__footer .bo-btn{min-width:160px;height:52px;font-weight:600;}
+.page-organizer-buyers .buyers-reissue .bo-btn--secondary{background:#e6eaf4;color:var(--bo-button-dark);}
+
+.page-organizer-buyers .buyers-reissue__heading{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.page-organizer-buyers .buyers-reissue__codes{margin:0;color:var(--bo-muted);font-size:14px;}
+.page-organizer-buyers .buyers-reissue__codes span[aria-hidden]{margin:0 2px;}
+
+/* dropdown โซน มีกล่องสีโซนนำหน้า */
+.page-organizer-buyers .buyers-reissue__zone .bo-select__toggle{min-width:110px;height:40px;font-size:14px;font-weight:600;}
+.page-organizer-buyers .buyers-reissue__zone .bo-select__toggle:disabled{color:var(--bo-text-strong);cursor:default;}
+.page-organizer-buyers .buyers-reissue__zone .bo-select__toggle:disabled svg{display:none;}
+.page-organizer-buyers .buyers-reissue__zone-label{display:inline-flex;align-items:center;gap:8px;min-width:0;}
+.page-organizer-buyers .buyers-reissue__zone-option{display:flex;align-items:center;gap:8px;font-size:14px;}
+.page-organizer-buyers .buyers-reissue__swatch{flex:none;width:14px;height:14px;border-radius:3px;background:var(--bo-zone-default);}
+
+/* กล่องข้อมูลผู้ซื้อ: กล่องเทาเดียว 4 คอลัมน์ */
+.page-organizer-buyers .buyers-reissue__info{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 24px;padding:14px 16px;
+  background:var(--bo-surface-soft);border:1px solid var(--bo-line-soft);border-radius:6px;
+}
+.page-organizer-buyers .buyers-reissue__info-item{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.page-organizer-buyers .buyers-reissue__info-item dt{color:var(--bo-muted);font-size:13px;}
+.page-organizer-buyers .buyers-reissue__info-item dd{margin:0;color:var(--bo-ink);font-size:16px;font-weight:600;overflow-wrap:anywhere;}
+.page-organizer-buyers .buyers-reissue__current-seat{display:flex;align-items:center;gap:8px;}
+.page-organizer-buyers .buyers-reissue__zone-tag{padding:3px 8px;border-radius:3px;background:var(--bo-accent-navy);color:var(--bo-white);font-size:13px;font-weight:600;}
+.page-organizer-buyers .buyers-reissue__info-item dd.buyers-reissue__paid{color:var(--bo-success);}
+
+.page-organizer-buyers .buyers-reissue__map .bo-seat-map{gap:20px;}
+.page-organizer-buyers .buyers-reissue__map .bo-seat-map__legend-item{font-size:15px;}
+
+/* ตั๋วโซนยืน: กล่องคำอธิบายแทนผังที่นั่ง */
+.page-organizer-buyers .buyers-reissue__standing{
+  display:flex;align-items:flex-start;gap:14px;padding:20px 24px;border:1px dashed #b9c6e0;border-radius:6px;background:#f5f8fe;
+}
+.page-organizer-buyers .buyers-reissue__standing[hidden]{display:none;}
+.page-organizer-buyers .buyers-reissue__standing-icon{
+  display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--bo-accent-navy);color:var(--bo-white);
+  font-size:15px;font-weight:700;font-style:italic;
+}
+.page-organizer-buyers .buyers-reissue__standing strong{color:var(--bo-ink);font-size:16px;font-weight:700;}
+.page-organizer-buyers .buyers-reissue__standing p{margin:4px 0 0;color:var(--bo-text-secondary);font-size:15px;line-height:1.6;}
+.page-organizer-buyers .buyers-reissue__map[hidden],
+.page-organizer-buyers .buyers-reissue__zone[hidden]{display:none;}
+
+.page-organizer-buyers .buyers-reissue__error{
+  margin:16px 0 0;padding:12px 16px;border-radius:8px;background:#fdecea;color:#c23b2a;font-size:15px;
+}
+.page-organizer-buyers .buyers-reissue__error[hidden]{display:none;}
+
+/* กล่องสรุปการเลือกที่นั่ง */
+.page-organizer-buyers .buyers-reissue__summary{
+  margin-top:24px;padding:18px 20px 20px;background:var(--bo-surface-soft);border:1px solid var(--bo-line-soft);border-radius:6px;
+}
+.page-organizer-buyers .buyers-reissue__summary h3{margin:0 0 12px;color:var(--bo-ink);font-size:15px;font-weight:700;}
+.page-organizer-buyers .buyers-reissue__summary-row{display:flex;align-items:center;gap:12px;}
+.page-organizer-buyers .buyers-reissue__seat{
+  display:flex;align-items:center;justify-content:center;gap:4px;flex:1;min-height:56px;padding:12px 16px;
+  border:1px solid var(--bo-line-soft);border-radius:6px;background:var(--bo-white);color:var(--bo-text-strong);font-size:15px;font-weight:500;text-align:center;
+}
+.page-organizer-buyers .buyers-reissue__seat--new{border-color:#f5a35c;background:#fff6ee;color:#e8730c;}
+.page-organizer-buyers .buyers-reissue__seat--new:not(.is-picked){border-style:dashed;color:#e0a06a;}
+.page-organizer-buyers .buyers-reissue__arrow{color:var(--bo-icon-muted);font-size:22px;}
+
+@media(max-width:900px){
+  .page-organizer-buyers .buyers-reissue__info{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .page-organizer-buyers .buyers-reissue .bo-modal__body{padding:8px 20px 20px;}
+  .page-organizer-buyers .buyers-reissue .bo-modal__footer{margin:0 20px;}
+}
+@media(max-width:600px){
+  .page-organizer-buyers .buyers-heading{align-items:stretch;flex-direction:column;}
+  .page-organizer-buyers .buyers-concert-picker{flex-direction:column;align-items:stretch;gap:6px;}
+  .page-organizer-buyers .buyers-concert-picker__toggle{min-width:0;max-width:none;}
+  .page-organizer-buyers .bo-modal__header{flex-direction:column;}
+  .page-organizer-buyers .buyers-reissue__summary-row{flex-direction:column;}
+  .page-organizer-buyers .buyers-reissue__arrow{transform:rotate(90deg);}
+}

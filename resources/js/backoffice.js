@@ -6,6 +6,7 @@
  * Created : 27/10/2569
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่มไฟล์กลาง backoffice/*)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่มหน้ารายการผู้ซื้อตั๋ว organizer/buyers.js)
  */
 
 import './backoffice/layout.js';      // เปิด/ปิด sidebar บนมือถือ/แท็บเล็ต
@@ -23,6 +24,7 @@ import './user/concert-search.js';   // ช่องค้นหาและร�
 // organizer/   views/organizer/*   (เพิ่ม import ของหน้า Organizer ตรงนี้)
 import './organizer/dashboard.js';   // แผงควบคุม
 import './organizer/concert-management.js';
+import './organizer/buyers.js';      // รายการผู้ซื้อตั๋ว + ออกตั๋วใหม่
 
 // admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
 import './admin/users.js';           // จัดการผู้ใช้
