@@ -1,0 +1,21 @@
+/**
+ * user-management.css
+ * สไตล์เฉพาะหน้าจัดการผู้ใช้ (ของกลางอยู่ใน css/backoffice/*)
+ * Author : 67160124 จิราณุ วรรณารักษ์
+ * Created : 09/12/2569
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
+ */
+
+/* หัวข้อหน้า มีแถบส้มด้านซ้ายตาม Figma */
+.user-management__title {
+    margin: 0 0 16px;
+    padding-left: 12px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.4;
+    border-left: 4px solid var(--color-accent, #f47b20);
+}
+
+.user-management__name {
+    font-weight: 500;
+}

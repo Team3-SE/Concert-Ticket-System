@@ -1,0 +1,77 @@
+/**
+ * select.css
+ * dropdown ตัวกรองกลาง .bo-select* ใช้แทน .cm-status-* และ .anomaly-filter__*
+ * Author : 67160124 จิราณุ วรรณารักษ์
+ * Created : 09/12/2569
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
+ */
+
+.bo-select {
+    position: relative;
+    flex: 0 0 auto;
+    min-width: 120px;
+}
+
+.bo-select__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    font: inherit;
+    color: #111827;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.bo-select__chevron {
+    width: 16px;
+    height: 16px;
+    color: #6b7280;
+}
+
+.bo-select__menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+.bo-select__menu[hidden] {
+    display: none;
+}
+
+.bo-select__option {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    font: inherit;
+    text-align: left;
+    color: #111827;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.bo-select__option:hover,
+.bo-select__option.is-selected {
+    background: #f3f4f6;
+}
+
+.bo-select__option.is-selected {
+    font-weight: 600;
+    color: var(--color-primary, #1e2a46);
+}

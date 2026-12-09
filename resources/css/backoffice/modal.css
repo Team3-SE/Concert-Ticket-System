@@ -1,0 +1,169 @@
+/**
+ * modal.css
+ * กรอบ popup กลาง .bo-modal และปุ่มกลาง .bo-btn ที่ใช้ใน popup
+ * Author : 67160124 จิราณุ วรรณารักษ์
+ * Created : 09/12/2569
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
+ */
+
+.bo-modal {
+    width: min(520px, calc(100vw - 32px));
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 20px 48px rgb(0 0 0 / 0.2);
+}
+
+.bo-modal::backdrop {
+    background: rgb(17 24 39 / 0.5);
+}
+
+.bo-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.bo-modal__title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.bo-modal__close {
+    width: 32px;
+    height: 32px;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: #6b7280;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.bo-modal__close:hover {
+    background: #f3f4f6;
+}
+
+.bo-modal__body {
+    padding: 20px;
+}
+
+/* แถบปุ่มล่างพื้นเทา */
+.bo-modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px;
+    background: #f9fafb;
+    border-top: 1px solid #e5e7eb;
+}
+
+/* ช่องกรอกใน popup */
+.bo-field__label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 500;
+}
+
+.bo-field__required {
+    color: #dc2626;
+}
+
+.bo-field__textarea {
+    width: 100%;
+    padding: 10px 12px;
+    font: inherit;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    resize: vertical;
+}
+
+.bo-field__error {
+    margin: 6px 0 0;
+    font-size: 0.875rem;
+    color: #dc2626;
+}
+
+.bo-field__error[hidden] {
+    display: none;
+}
+
+/* ปุ่มกลาง */
+.bo-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 18px;
+    font: inherit;
+    font-weight: 500;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.bo-btn--sm {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 0.875rem;
+}
+
+.bo-btn--primary {
+    color: #fff;
+    background: var(--color-primary, #1e2a46);
+}
+
+.bo-btn--danger {
+    color: #fff;
+    background: #dc2626;
+}
+
+.bo-btn--success {
+    color: #fff;
+    background: #059669;
+}
+
+.bo-btn--ghost {
+    color: #374151;
+    background: #fff;
+    border-color: #d1d5db;
+}
+
+.bo-btn--outline {
+    color: var(--color-primary, #1e2a46);
+    background: #fff;
+    border-color: currentColor;
+}
+
+.bo-btn--disabled,
+.bo-btn:disabled {
+    color: #fff;
+    background: #c5cad3;
+    border-color: #c5cad3;
+    cursor: not-allowed;
+}
+
+/* ชื่อและช่องทางติดต่อของผู้ใช้ใน popup ระงับ/ปลดระงับ */
+.bo-account-status__user {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background: #f9fafb;
+    border-radius: 8px;
+}
+
+.bo-account-status__name {
+    font-weight: 600;
+}
+
+.bo-account-status__contact {
+    font-size: 0.875rem;
+    color: #6b7280;
+}
