@@ -6,26 +6,24 @@
  * Author : 67160279 กนกพล แซ่ตั๊น
  * Created : 26/11/2569
  * Updated : 26/11/2569 67160279 กนกพล แซ่ตั๊น
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ OwnsConcerts และ macro thDateShort แทน method ที่เขียนซ้ำ)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ macro thDateShort แทน method ที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\Organizer;
 
 use App\Http\Controllers\Controller;
-use App\Traits\OwnsConcerts;
 use App\Models\Concert;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ConcertManagementController extends Controller
 {
-    use OwnsConcerts;
-
     private const PER_PAGE = 10;
 
     private const SUGGEST_LIMIT = 6;
@@ -56,10 +54,16 @@ class ConcertManagementController extends Controller
             'q' => ['nullable', 'string', 'max:'.self::MAX_SEARCH_LENGTH],
             'status' => ['nullable', Rule::in(array_merge(['ALL'], array_keys(self::STATUS_FILTERS)))],
         ]);
+        $organizationId = Auth::user()->u_organization_id;
+
+        abort_if(! $organizationId, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? 'ALL';
 
-        $query = $this->ownedConcertQuery()->withAvailability();
+        $query = Concert::query()
+            ->where('c_organization_id', $organizationId)
+            ->withAvailability();
 
         if ($search !== '') {
             $query->where(function ($concerts) use ($search) {
@@ -107,7 +111,7 @@ class ConcertManagementController extends Controller
 
         $terms = array_slice(array_values(array_unique(explode(' ', $query))), 0, self::MAX_SEARCH_TERMS);
         $prefix = addcslashes($query, '\\%_').'%';
-        $concerts = $this->ownedConcertQuery()
+        $concerts = $this->buildOwnedConcertQuery()
             ->withAvailability()
             ->where(function (Builder $matches) use ($terms) {
                 foreach ($terms as $term) {
@@ -159,7 +163,7 @@ class ConcertManagementController extends Controller
      */
     public function edit(int $concertId): RedirectResponse
     {
-        $concert = $this->ownedConcertQuery()->findOrFail($concertId);
+        $concert = $this->buildOwnedConcertQuery()->findOrFail($concertId);
 
         return redirect()->route('manage.images', ['concert' => $concert->c_id]);
     }
@@ -174,7 +178,7 @@ class ConcertManagementController extends Controller
      */
     public function destroy(Request $request, int $concertId): RedirectResponse
     {
-        $concert = $this->ownedConcertQuery()->withAvailability()->findOrFail($concertId);
+        $concert = $this->buildOwnedConcertQuery()->withAvailability()->findOrFail($concertId);
         abort_unless(
             in_array($concert->displayStatus(), [Concert::STATUS_SCHEDULED, Concert::STATUS_UNPUBLISHED], true),
             403,
@@ -191,6 +195,21 @@ class ConcertManagementController extends Controller
         return redirect()
             ->route('organizer.concerts.index', array_filter($filters, fn ($value) => $value !== null))
             ->with('status', 'ลบคอนเสิร์ตเรียบร้อยแล้ว');
+    }
+
+    /**
+     * buildOwnedConcertQuery()
+     * สร้าง query คอนเสิร์ตที่เป็นขององค์กรผู้ใช้ปัจจุบัน
+     *
+     * @return Builder Query ของคอนเสิร์ตในองค์กรผู้ใช้
+     */
+    private function buildOwnedConcertQuery(): Builder
+    {
+        $organizationId = Auth::user()->u_organization_id;
+
+        abort_if(! $organizationId, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        return Concert::query()->where('c_organization_id', $organizationId);
     }
 
     /**

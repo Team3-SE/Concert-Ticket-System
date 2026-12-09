@@ -7,13 +7,12 @@
  * Created : 25/11/2569
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ OwnsConcerts และ SeatMapService แทน method ที่เขียนซ้ำ)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ SeatMapService แทน method ที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\Organizer;
 
 use App\Http\Controllers\Controller;
-use App\Traits\OwnsConcerts;
 use App\Models\Concert;
 use App\Models\Seat;
 use App\Models\Ticket;
@@ -21,16 +20,16 @@ use App\Models\Zone;
 use App\Models\ZoneInventory;
 use App\Services\SeatMapService;
 use App\Services\SeatRealtime;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class ConcertController extends Controller
 {
-    use OwnsConcerts;
-
     /**
      * จำนวนที่นั่งสูงสุดต่อแถวก่อนสลับการแสดงผลเป็นแบบเรียงซ้อน (Stacked Layout)
      */
@@ -56,7 +55,7 @@ class ConcertController extends Controller
      */
     public function checkConcert(int $concertId): View
     {
-        $concert = $this->findOwnedConcert($concertId, ['zones']);
+        $concert = $this->buildOwnedConcertQuery()->with('zones')->findOrFail($concertId);
         $summary = $this->buildSummary($concert);
         $seatMapData = SeatMapService::forConcert($concert);
         $firstZoneId = $summary['zoneReports']->first()['id'] ?? null;
@@ -94,7 +93,7 @@ class ConcertController extends Controller
      */
     public function updateStatus(Request $request, int $concertId): RedirectResponse
     {
-        $concert = $this->findOwnedConcert($concertId);
+        $concert = $this->buildOwnedConcertQuery()->findOrFail($concertId);
         $targetStatus = strtoupper((string) $request->input('target_status', ''));
         $statusConfig = $this->getConcertStatusConfig(
             $concert->displayStatus(),
@@ -139,7 +138,7 @@ class ConcertController extends Controller
      */
     public function getRealtimeConcertStatus(int $concertId): JsonResponse
     {
-        $concert = $this->findOwnedConcert($concertId, ['zones']);
+        $concert = $this->buildOwnedConcertQuery()->with('zones')->findOrFail($concertId);
         $summary = $this->buildSummary($concert);
         $seatMapData = SeatMapService::forConcert($concert);
         $statusConfig = $this->getConcertStatusConfig(
@@ -163,6 +162,21 @@ class ConcertController extends Controller
             'seatRows' => $seatMapData['rows'],
             'seatMapsByZone' => $seatMapData['seatMapsByZone'],
         ]);
+    }
+
+    /**
+     * buildOwnedConcertQuery()
+     * สร้างชุดคำสั่งค้นหาคอนเสิร์ตที่เป็นขององค์กรผู้ใช้ปัจจุบัน
+     *
+     * @return Builder ชุดคำสั่งค้นหาคอนเสิร์ตในองค์กรผู้ใช้
+     */
+    private function buildOwnedConcertQuery(): Builder
+    {
+        $organizationId = Auth::user()->u_organization_id;
+
+        abort_if(! $organizationId, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        return Concert::query()->where('c_organization_id', $organizationId);
     }
 
     /**
