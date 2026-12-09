@@ -1,8 +1,9 @@
 /**
  * confirm-dialog.js
  * เปิด popup ยืนยัน/แจ้งผล (partials/backoffice/confirm-dialog) แล้วรอผู้ใช้กดปุ่ม
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 /*

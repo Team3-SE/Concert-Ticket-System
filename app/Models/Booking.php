@@ -7,7 +7,7 @@
  * Created :
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt)
- * Updated : 09/12/2569 67160141 (เพิ่ม paymentStatus() และ scope wherePaymentStatus)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม paymentStatus() และ scope wherePaymentStatus)
  */
 
 /*

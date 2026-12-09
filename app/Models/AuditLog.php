@@ -6,7 +6,7 @@
  * Author :
  * Created :
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 09/12/2569 67160141 (เพิ่ม AuditLog::record())
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม AuditLog::record())
  */
 
 namespace App\Models;

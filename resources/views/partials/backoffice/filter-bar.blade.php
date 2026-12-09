@@ -1,8 +1,9 @@
 {{--
- * filter-bar.blade.php (backoffice)
+ * filter-bar.blade.php
  * แถบค้นหา + ตัวกรอง dropdown ในกรอบขาว (form method=GET) ใช้ร่วมกันทุกหน้าหลังบ้านที่มีตาราง
- * @Author 67160141
+ * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
+ * @Update Date 09/12/2569 67160141 พรไพลิน ศรีภา
 --}}
 {{--
  * @include('partials.backoffice.filter-bar', [

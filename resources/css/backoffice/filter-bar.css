@@ -2,25 +2,25 @@
  * resources/css/backoffice/filter-bar.css
  * หน้าที่ : แถบค้นหา + ตัวกรองในกรอบขาว (.bo-filter-bar) ด้านบนตารางของหน้าหลังบ้าน
  * ใช้กับ : partials/backoffice/filter-bar.blade.php
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
  */
 
 .bo .bo-filter-bar{
   display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;margin:0;padding:16px;
-  background:#fff;border-radius:12px;outline:1px solid #e2e8f0;outline-offset:-1px;
+  background:var(--bo-white);border-radius:12px;outline:1px solid #e2e8f0;outline-offset:-1px;
 }
 
 .bo .bo-filter-bar__search{
   display:flex;align-items:center;gap:10px;flex:1;min-width:220px;height:44px;padding:0 14px;
-  background:#fff;border:1px solid #dfe4ec;border-radius:8px;
+  background:var(--bo-white);border:1px solid var(--bo-input-border);border-radius:8px;
 }
-.bo .bo-filter-bar__search:focus-within{border-color:#315da8;box-shadow:0 0 0 3px rgba(49,93,168,.1);}
+.bo .bo-filter-bar__search:focus-within{border-color:var(--bo-input-focus);box-shadow:0 0 0 3px rgba(49,93,168,.1);}
 .bo .bo-filter-bar__search svg{width:18px;height:18px;flex:none;fill:none;stroke:#7b8495;stroke-width:1.8;stroke-linecap:round;}
 .bo .bo-filter-bar__search input{
   width:100%;min-width:0;border:0;outline:0;background:transparent;color:#20283a;font:inherit;font-size:16px;
 }
-.bo .bo-filter-bar__search input::placeholder{color:#8b93a1;}
+.bo .bo-filter-bar__search input::placeholder{color:var(--bo-placeholder);}
 
 @media(max-width:600px){
   .bo .bo-filter-bar{align-items:stretch;flex-direction:column;}

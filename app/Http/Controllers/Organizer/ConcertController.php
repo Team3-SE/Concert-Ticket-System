@@ -7,7 +7,7 @@
  * Created : 25/11/2569
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
- * Updated : 09/12/2569 67160141 (ใช้ OwnsConcerts และ SeatMapService แทน method ที่เขียนซ้ำ)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ OwnsConcerts และ SeatMapService แทน method ที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\Organizer;

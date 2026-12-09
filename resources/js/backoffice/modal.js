@@ -1,10 +1,14 @@
 /**
  * modal.js
  * เปิด/ปิด popup ใหญ่กลาง (partials/backoffice/modal) ที่เป็น <dialog class="bo-modal">
+ * Author : 67160141 พรไพลิน ศรีภา
+ * Created : 09/12/2569
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
+ */
+
+/*
  * - ปุ่มที่มี data-modal-open="{id}" เปิด popup นั้น, ปุ่มที่มี data-modal-close ปิด popup ที่ครอบอยู่
  * - หน้าอื่นเรียกผ่าน JS ได้: import { openModal, closeModal } from '../backoffice/modal.js'
- * Author : 67160141
- * Created : 09/12/2569
  */
 
 /**

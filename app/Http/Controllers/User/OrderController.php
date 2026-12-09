@@ -6,7 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 16/10/2569
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 09/12/2569 67160141 (ใช้ macro thDateShort แทนรายชื่อเดือนที่เขียนซ้ำ)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ macro thDateShort แทนรายชื่อเดือนที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\User;

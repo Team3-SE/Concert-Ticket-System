@@ -1,8 +1,9 @@
 {{--
- * modal.blade.php (backoffice)
+ * modal.blade.php
  * กรอบ popup ใหญ่กลางของหลังบ้าน: หัวข้อ, เนื้อหา, ปุ่มด้านล่าง ใช้ <dialog> เปิด/ปิดด้วย js/backoffice/modal.js
- * @Author 67160141
+ * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
+ * @Update Date 09/12/2569 67160141 พรไพลิน ศรีภา
 --}}
 {{--
  * @component('partials.backoffice.modal', ['id' => 'reissueModal', 'title' => 'ออกตั๋วใหม่', 'class' => 'bo-modal--wide'])

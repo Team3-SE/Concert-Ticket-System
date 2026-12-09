@@ -1,11 +1,12 @@
 {{--
- * confirm-dialog.blade.php (backoffice)
+ * confirm-dialog.blade.php
  * popup เล็กกลางจอ: ไอคอน + หัวข้อ + ข้อความ + ปุ่ม ใช้ทั้ง popup ยืนยัน (?) และ popup แจ้งผลสำเร็จ (✓)
- * เปิดด้วย js/backoffice/confirm-dialog.js
- * @Author 67160141
+ * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
+ * @Update Date 09/12/2569 67160141 พรไพลิน ศรีภา
 --}}
 {{--
+ * เปิดด้วย js/backoffice/confirm-dialog.js
  * @include('partials.backoffice.confirm-dialog', [
  *     'id' => 'reissueConfirm', 'icon' => '?',          // icon: '?' = ยืนยัน (เทา), '✓' = สำเร็จ (เขียว), '!' = เตือน (แดง)
  *     'title' => 'ยืนยันการเปลี่ยนตั๋ว', 'message' => 'ข้อมูลของตั๋วจะถูกบันทึก',

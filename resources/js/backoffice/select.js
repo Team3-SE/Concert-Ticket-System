@@ -1,13 +1,15 @@
 /**
  * select.js
  * ช่องเลือกแบบ dropdown กลาง (.bo-select): กดตัวเลือกแล้วใส่ค่าใน hidden input เปลี่ยนข้อความบนปุ่ม
- * ถ้ามี data-select-submit จะ submit ฟอร์มทันที (ตัวกรอง) ถ้าไม่มีจะส่ง event "change" ที่ hidden input ให้หน้านั้นจัดการเอง
- * การเปิด/ปิดเมนูใช้ js/shared/dropdown.js (data-dropdown)
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 /*
+ * ถ้ามี data-select-submit จะ submit ฟอร์มทันที (ตัวกรอง) ถ้าไม่มีจะส่ง event "change" ที่ hidden input ให้หน้านั้นจัดการเอง
+ * การเปิด/ปิดเมนูใช้ js/shared/dropdown.js (data-dropdown)
+ *
  * วิธีใช้ :
  * <div class="bo-select" data-dropdown data-select [data-select-submit]>
  *   <input type="hidden" name="status" value="" data-select-input>

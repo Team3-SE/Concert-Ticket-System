@@ -3,7 +3,7 @@
  * หน้าที่ : ช่องเลือกแบบ dropdown กลางของหลังบ้าน (.bo-select*) ใช้คู่กับ js/backoffice/select.js และ js/shared/dropdown.js
  *          ใช้กับตัวกรองทุกหน้า (โซน/สถานะ) และ dropdown ในฟอร์ม/popup
  * ใช้กับ : partials/backoffice/filter-bar.blade.php, organizer/buyers/*
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
  */
 
@@ -12,19 +12,19 @@
 
 .bo .bo-select__toggle{
   display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:170px;height:44px;padding:0 14px;
-  border:1px solid #dfe4ec;border-radius:8px;background:#fff;color:#2d3547;
+  border:1px solid var(--bo-input-border);border-radius:8px;background:var(--bo-white);color:var(--bo-text-strong);
   font:inherit;font-size:16px;font-weight:500;white-space:nowrap;cursor:pointer;
 }
 .bo .bo-select__toggle:hover,
-.bo .bo-select.is-open .bo-select__toggle{border-color:#315da8;}
-.bo .bo-select__toggle:focus-visible{outline:2px solid #3b5bdb;outline-offset:2px;}
+.bo .bo-select.is-open .bo-select__toggle{border-color:var(--bo-input-focus);}
+.bo .bo-select__toggle:focus-visible{outline:2px solid var(--bo-focus);outline-offset:2px;}
 .bo .bo-select__toggle svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s;}
 .bo .bo-select.is-open .bo-select__toggle svg{transform:rotate(180deg);}
 .bo .bo-select__label{overflow:hidden;text-overflow:ellipsis;}
 
 .bo .bo-select__menu{
   position:absolute;top:calc(100% + 6px);right:0;min-width:100%;max-height:min(360px,60vh);padding:6px 0;overflow-y:auto;
-  background:#fff;border:1px solid #e0e5ed;border-radius:10px;box-shadow:0 12px 30px rgba(22,34,74,.15);
+  background:var(--bo-white);border:1px solid #e0e5ed;border-radius:10px;box-shadow:0 12px 30px rgba(22,34,74,.15);
 }
 .bo .bo-select__menu[hidden]{display:none;}
 
@@ -36,7 +36,7 @@
 .bo .bo-select__option + .bo-select__option{border-top:1px solid #eef1f6;}
 .bo .bo-select__option:hover,
 .bo .bo-select__option:focus-visible,
-.bo .bo-select__option.is-selected{background:#f0f4fb;color:#204b95;outline:0;}
+.bo .bo-select__option.is-selected{background:#f0f4fb;color:var(--bo-selected-text);outline:0;}
 
 @media(max-width:600px){
   .bo .bo-select,.bo .bo-select__toggle{width:100%;}

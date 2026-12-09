@@ -5,7 +5,7 @@
  * สร้างข้อมูลผังที่นั่งจากตาราง seat (สถานะตาม Seat::displayStatus()) ให้หน้าต่าง ๆ ฝั่ง Organizer ใช้ร่วมกัน
  *   forConcert() : ทุกโซนของคอนเสิร์ต รูปแบบเดิมของหน้าตรวจสอบคอนเสิร์ต (ย้ายมาจาก ConcertController::buildSeatMapData)
  *   forZone()    : โซนเดียว รูปแบบของ partials/backoffice/seat-map (ใช้ใน popup ออกตั๋วใหม่)
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
  */
 

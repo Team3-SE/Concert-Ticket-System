@@ -1,12 +1,13 @@
 {{--
- * seat-map.blade.php (backoffice)
+ * seat-map.blade.php
  * ผังที่นั่งแสดงสถานะ: ป้าย STAGE, เลขคอลัมน์ด้านบน, ตัวอักษรแถวซ้าย-ขวา, ช่องสีตามสถานะ และแถบ legend
- * ช่องที่นั่งวาดด้วย js/backoffice/seat-map.js (ข้อมูลจาก $seatMap ตอนโหลดหน้า หรือจาก JSON ที่ fetch มาทีหลัง)
- * (คนละอย่างกับ seat-matrix ของหน้าสร้างคอนเสิร์ต ซึ่งใช้ตั้งผังตอนสร้างโซน)
- * @Author 67160141
+ * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
+ * @Update Date 09/12/2569 67160141 พรไพลิน ศรีภา
 --}}
 {{--
+ * ช่องที่นั่งวาดด้วย js/backoffice/seat-map.js (ข้อมูลจาก $seatMap ตอนโหลดหน้า หรือจาก JSON ที่ fetch มาทีหลัง)
+ * (คนละอย่างกับ seat-matrix ของหน้าสร้างคอนเสิร์ต ซึ่งใช้ตั้งผังตอนสร้างโซน)
  * @include('partials.backoffice.seat-map', [
  *     'id'         => 'reissueSeatMap',
  *     'seatMap'    => $seatMap,     // ไม่ส่ง = กล่องว่าง รอ JS เรียก renderSeatMap()

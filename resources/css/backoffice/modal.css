@@ -2,13 +2,13 @@
  * resources/css/backoffice/modal.css
  * หน้าที่ : กรอบ popup ใหญ่กลางของหลังบ้าน (.bo-modal) หัวข้อ เนื้อหา ปุ่มด้านล่าง และปุ่มมาตรฐานใน popup (.bo-btn)
  * ใช้กับ : partials/backoffice/modal.blade.php, partials/backoffice/confirm-dialog.blade.php
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
  */
 
 .bo .bo-modal{
   width:min(760px,calc(100% - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:12px;
-  background:#fff;color:#1c2138;box-shadow:0 20px 60px rgba(15,23,42,.25);
+  background:var(--bo-white);color:var(--bo-ink);box-shadow:0 20px 60px rgba(15,23,42,.25);
 }
 .bo .bo-modal--wide{width:min(1040px,calc(100% - 32px));}
 .bo .bo-modal::backdrop{background:rgba(15,23,42,.48);}
@@ -16,12 +16,12 @@
 
 .bo .bo-modal__panel{display:flex;flex-direction:column;width:100%;max-height:calc(100vh - 48px);}
 .bo .bo-modal__header{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:24px 28px 16px;border-bottom:1px solid #edf0f4;
+  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:24px 28px 16px;border-bottom:1px solid var(--bo-line-soft);
 }
-.bo .bo-modal__title{margin:0;color:#1c2138;font-size:20px;font-weight:700;line-height:1.4;}
+.bo .bo-modal__title{margin:0;color:var(--bo-ink);font-size:20px;font-weight:700;line-height:1.4;}
 .bo .bo-modal__body{flex:1;min-height:0;padding:20px 28px;overflow-y:auto;}
 .bo .bo-modal__footer{
-  display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:16px 28px 24px;border-top:1px solid #edf0f4;
+  display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:16px 28px 24px;border-top:1px solid var(--bo-line-soft);
 }
 
 /* ปุ่มมาตรฐานใน popup */
@@ -30,12 +30,12 @@
   border:1px solid transparent;border-radius:8px;font:inherit;font-size:16px;font-weight:500;white-space:nowrap;
   text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,color .15s;
 }
-.bo .bo-btn:focus-visible{outline:2px solid #3b5bdb;outline-offset:2px;}
-.bo .bo-btn--secondary{background:#e4e9f4;color:#5b6580;}
+.bo .bo-btn:focus-visible{outline:2px solid var(--bo-focus);outline-offset:2px;}
+.bo .bo-btn--secondary{background:#e4e9f4;color:var(--bo-text-secondary);}
 .bo .bo-btn--secondary:hover{background:#d7deec;}
-.bo .bo-btn--primary{background:#153c7a;color:#fff;}
+.bo .bo-btn--primary{background:#153c7a;color:var(--bo-white);}
 .bo .bo-btn--primary:hover{background:#103365;}
-.bo .bo-btn:disabled{background:#cbd5e1;color:#fff;cursor:not-allowed;}
+.bo .bo-btn:disabled{background:var(--bo-disabled);color:var(--bo-white);cursor:not-allowed;}
 
 @media(max-width:600px){
   .bo .bo-modal__header,.bo .bo-modal__body,.bo .bo-modal__footer{padding-left:16px;padding-right:16px;}

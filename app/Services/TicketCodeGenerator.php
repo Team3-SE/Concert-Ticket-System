@@ -5,7 +5,7 @@
  * ออกเลขตั๋ว TKT-{รหัสคอนเสิร์ต 7 ตัว}-{ลำดับ 6 หลัก} เช่น TKT-C000024-000187 และค่า qr_code ของตั๋ว
  * ใช้ร่วมกันระหว่างการออกตั๋วหลังชำระเงิน (User/TicketController) และการออกตั๋วใหม่ฝั่ง Organizer
  * ย้ายมาจาก TicketController::findLastTicketSequence()
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
  */
 

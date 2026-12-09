@@ -2,7 +2,7 @@
  * resources/css/backoffice/badge.css
  * หน้าที่ : ป้ายสถานะทรงแคปซูลกลางของหลังบ้าน (.bo-badge) เช่น สถานะการชำระเงิน สถานะบัญชี สถานะคอนเสิร์ต
  * ใช้กับ : organizer/buyers/index.blade.php (และหน้าอื่นที่แสดงสถานะ)
- * Author : 67160141
+ * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
  */
 
@@ -13,9 +13,9 @@
 
 .bo .bo-badge{
   display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:4px 12px;border-radius:999px;
-  background:#f1f5f9;color:#475569;font-size:14px;font-weight:500;line-height:1.4;white-space:nowrap;
+  background:var(--bo-surface-muted);color:var(--bo-neutral-text);font-size:14px;font-weight:500;line-height:1.4;white-space:nowrap;
 }
-.bo .bo-badge--success{background:#dcfce7;color:#16a34a;}
+.bo .bo-badge--success{background:#dcfce7;color:var(--bo-success);}
 .bo .bo-badge--warning{background:#fffbeb;color:#d97706;}
-.bo .bo-badge--danger{background:#fee2e2;color:#ef4444;}
-.bo .bo-badge--muted{background:#f1f5f9;color:#475569;}
+.bo .bo-badge--danger{background:#fee2e2;color:var(--bo-error);}
+.bo .bo-badge--muted{background:var(--bo-surface-muted);color:var(--bo-neutral-text);}

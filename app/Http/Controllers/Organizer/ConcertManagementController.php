@@ -6,7 +6,7 @@
  * Author : 67160279 กนกพล แซ่ตั๊น
  * Created : 26/11/2569
  * Updated : 26/11/2569 67160279 กนกพล แซ่ตั๊น
- * Updated : 09/12/2569 67160141 (ใช้ OwnsConcerts และ macro thDateShort แทน method ที่เขียนซ้ำ)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (ใช้ OwnsConcerts และ macro thDateShort แทน method ที่เขียนซ้ำ)
  */
 
 namespace App\Http\Controllers\Organizer;
