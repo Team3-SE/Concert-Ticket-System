@@ -5,6 +5,7 @@
  * ตาราง ป้ายสถานะ dropdown popup และผังที่นั่งใช้ไฟล์กลางใน css/backoffice/*
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 .page-organizer-buyers .buyers-page{
@@ -46,7 +47,7 @@
 }
 .page-organizer-buyers .buyers-reissue-btn:hover{background:#2b3b5d;}
 .page-organizer-buyers .buyers-reissue-btn:focus-visible{outline:2px solid var(--bo-focus);outline-offset:2px;}
-.page-organizer-buyers .buyers-reissue-btn:disabled{background:var(--bo-disabled);cursor:not-allowed;}
+.page-organizer-buyers .buyers-reissue-btn:disabled{background:#bcbfc7;cursor:not-allowed;}
 
 
 /* ---------- popup ออกตั๋วใหม่ (Figma: Popup New Ticket) ---------- */
@@ -65,9 +66,9 @@
 .page-organizer-buyers .buyers-reissue__zone .bo-select__toggle{min-width:110px;height:40px;font-size:14px;font-weight:600;}
 .page-organizer-buyers .buyers-reissue__zone .bo-select__toggle:disabled{color:var(--bo-text-strong);cursor:default;}
 .page-organizer-buyers .buyers-reissue__zone .bo-select__toggle:disabled svg{display:none;}
-.page-organizer-buyers .buyers-reissue__zone-label{display:inline-flex;align-items:center;gap:8px;min-width:0;}
-.page-organizer-buyers .buyers-reissue__zone-option{display:flex;align-items:center;gap:8px;font-size:14px;}
-.page-organizer-buyers .buyers-reissue__swatch{flex:none;width:14px;height:14px;border-radius:3px;background:var(--bo-zone-default);}
+.page-organizer-buyers .buyers-reissue__zone .bo-select__value{gap:8px;}
+.page-organizer-buyers .buyers-reissue__zone-option{font-size:14px;font-weight:600;}
+.page-organizer-buyers .buyers-reissue__zone.is-open{z-index:30;}
 
 /* กล่องข้อมูลผู้ซื้อ: กล่องเทาเดียว 4 คอลัมน์ */
 .page-organizer-buyers .buyers-reissue__info{
@@ -83,6 +84,12 @@
 
 .page-organizer-buyers .buyers-reissue__map .bo-seat-map{gap:20px;}
 .page-organizer-buyers .buyers-reissue__map .bo-seat-map__legend-item{font-size:15px;}
+
+/* โซนที่ดูผังได้อย่างเดียว */
+.page-organizer-buyers .buyers-reissue__notice{
+  margin:16px 0 0;padding:12px 16px;border-radius:8px;background:#fff6ee;color:#b45309;font-size:15px;text-align:center;
+}
+.page-organizer-buyers .buyers-reissue__notice[hidden]{display:none;}
 
 /* ตั๋วโซนยืน: กล่องคำอธิบายแทนผังที่นั่ง */
 .page-organizer-buyers .buyers-reissue__standing{

@@ -3,7 +3,7 @@
  * หน้ารายการผู้ซื้อตั๋วของ Organizer: เลือกคอนเสิร์ต, ค้นหา, กรองโซน/สถานะ, ตาราง 7 คอลัมน์, แบ่งหน้า
  * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
- * @Update Date 09/12/2569 67160141 พรไพลิน ศรีภา
+ * @Update Date 10/12/2569 67160141 พรไพลิน ศรีภา
 --}}
 {{--
  * และปุ่ม "ออกตั๋วใหม่" (เปลี่ยนที่นั่ง) สำหรับแถวที่ชำระแล้ว
@@ -11,13 +11,14 @@
  *   $concerts         รายการคอนเสิร์ตใน dropdown   [['id' => 24, 'name' => 'MIDNIGHT WAVE LIVE ...', 'artist' => 'MIDNIGHT WAVE'], ...]
  *   $selectedConcert  คอนเสิร์ตที่เลือก (array แบบเดียวกัน) หรือ null ถ้าองค์กรยังไม่มีคอนเสิร์ตที่เปิดจำหน่าย
  *   $zones            โซนของคอนเสิร์ตที่เลือก       [zone_id => 'ELF-1', ...]
+ *   $zoneColors       สีของแต่ละโซน                  [zone_id => '#3B82F6', ...]
  *   $statusOptions    ตัวกรองสถานะ                   ['pending' => 'รอชำระเงิน', 'paid' => 'ชำระแล้ว', 'failed' => 'ล้มเหลว', 'expired' => 'หมดอายุ']
  *   $statusBadges     สีป้ายสถานะ (คลาส .bo-badge--*) ['pending' => 'warning', 'paid' => 'success', 'failed' => 'danger', 'expired' => 'muted']
  *   $filters          ค่าที่เลือกไว้                  ['q' => '', 'zone_id' => '', 'status' => '']
  *   $rows             LengthAwarePaginator (10 แถว/หน้า, ->withQueryString()) แต่ละแถว:
  *                     ['ticket_id' => 187|null, 'order_code' => 'ORD-C000024-000039', 'ticket_code' => 'TKT-C000024-000187'|null,
  *                      'buyer_name' => 'คุณกิตติศักดิ์ เรืองรุ่ง', 'seat_text' => 'BLUE : A03', 'booked_at' => '14 ส.ค. 2569 (11:15)',
- *                      'status' => 'paid', 'can_reissue' => true]
+ *                      'status' => 'paid', 'is_standing' => false, 'can_reissue' => true]
 --}}
 @extends('layouts.backoffice')
 
@@ -45,7 +46,7 @@
       'placeholder' => 'ค้นหา Order ID, Ticket ID, ชื่อผู้จอง หรือเลขที่นั่ง',
       'hidden' => ['concert_id' => $concertId],
       'filters' => [
-        ['name' => 'zone_id', 'value' => $filters['zone_id'] ?? '', 'allLabel' => 'โซนทั้งหมด (Zones)', 'options' => $zones],
+        ['name' => 'zone_id', 'value' => $filters['zone_id'] ?? '', 'allLabel' => 'โซนทั้งหมด (Zones)', 'options' => $zones, 'colors' => $zoneColors ?? []],
         ['name' => 'status', 'value' => $filters['status'] ?? '', 'allLabel' => 'สถานะทั้งหมด', 'options' => $statusOptions],
       ],
     ])
@@ -88,7 +89,7 @@
                     <button class="buyers-reissue-btn" type="button" data-reissue-ticket="{{ $row['ticket_id'] }}">ออกตั๋วใหม่</button>
                   @else
                     <button class="buyers-reissue-btn" type="button" disabled
-                            title="{{ $row['status'] === 'paid' ? 'ตั๋วนี้ออกตั๋วใหม่ไม่ได้' : 'ออกตั๋วใหม่ได้เฉพาะรายการที่ชำระแล้ว' }}">ออกตั๋วใหม่</button>
+                            title="{{ $row['is_standing'] ? 'ตั๋วโซนยืนออกตั๋วใหม่ไม่ได้' : ($row['status'] === 'paid' ? 'ตั๋วนี้ออกตั๋วใหม่ไม่ได้' : 'ออกตั๋วใหม่ได้เฉพาะรายการที่ชำระแล้ว') }}">ออกตั๋วใหม่</button>
                   @endif
                 </td>
               </tr>

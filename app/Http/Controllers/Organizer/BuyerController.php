@@ -5,7 +5,7 @@
  * หน้ารายการผู้ซื้อตั๋วของ Organizer: เลือกคอนเสิร์ต ค้นหา กรองโซน/สถานะ แบ่งหน้า และออกตั๋วใหม่
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -19,6 +19,7 @@ use App\Models\Ticket;
 use App\Models\Zone;
 use App\Services\BuyerListService;
 use App\Services\SeatMapService;
+use App\Services\SeatRealtime;
 use App\Services\TicketCodeGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,9 +34,15 @@ use Illuminate\View\View;
 
 class BuyerController extends Controller
 {
-    /* ความยาวคำค้นหาสูงสุด (เท่ากับหน้าจัดการคอนเสิร์ต) */
+    // ความยาวคำค้นหาสูงสุด (เท่ากับหน้าจัดการคอนเสิร์ต)
     private const MAX_SEARCH_LENGTH = 120;
 
+    /**
+     * __construct($buyers)
+     * รับ Service ที่ดึงข้อมูลรายการผู้ซื้อตั๋ว
+     *
+     * @param BuyerListService $buyers ข้อมูลรายการผู้ซื้อตั๋ว
+     */
     public function __construct(private readonly BuyerListService $buyers)
     {
     }
@@ -62,16 +69,13 @@ class BuyerController extends Controller
             'status' => (string) ($validated['status'] ?? ''),
         ];
 
-        $organizationId = Auth::user()->u_organization_id;
-
-        abort_if(! $organizationId, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
-
-        $concerts = $this->buyers->concertsForPicker((int) $organizationId);
+        $organizationId = $this->getOrganizationId();
+        $concerts = $this->buyers->concertsForPicker($organizationId);
         $concertId = (int) ($validated['concert_id'] ?? ($concerts[0]['id'] ?? 0));
         $selectedConcert = collect($concerts)->firstWhere('id', $concertId);
 
-        if ($concertId && ! $selectedConcert) {
-            abort(404);
+        if (isset($validated['concert_id']) && ! $selectedConcert) {
+            abort(404, 'ไม่พบคอนเสิร์ตนี้ในองค์กรของคุณ หรือยังไม่เปิดขาย');
         }
 
         $concert = $selectedConcert
@@ -82,6 +86,7 @@ class BuyerController extends Controller
             'concerts' => $concerts,
             'selectedConcert' => $selectedConcert,
             'zones' => $concert ? $this->buyers->zones($concert) : [],
+            'zoneColors' => $concert ? $this->buyers->zoneColors($concert) : [],
             'statusOptions' => BuyerListService::STATUS_LABELS,
             'statusBadges' => BuyerListService::STATUS_BADGES,
             'filters' => $filters,
@@ -102,22 +107,22 @@ class BuyerController extends Controller
     public function seatMap(Request $request, int $ticketId): JsonResponse
     {
         $validated = $request->validate(['zone_id' => ['nullable', 'integer']]);
-        $organizationId = $this->organizationId();
+        $organizationId = $this->getOrganizationId();
 
-        $ticket = $this->ownedTickets($organizationId)
+        $ticket = $this->queryOwnedTickets($organizationId)
             ->with(['booking.customer', 'booking.customerOrder', 'booking.zone.concert', 'zone', 'seat'])
             ->findOrFail($ticketId);
         $booking = $ticket->booking;
         $concert = $booking->zone->concert;
         $this->assertReissuable($ticket, $booking, $concert);
-        abort_unless($ticket->zone && (int) $ticket->zone->z_concert_id === (int) $concert->c_id, 404);
+        abort_unless($ticket->zone && (int) $ticket->zone->z_concert_id === (int) $concert->c_id, 404, 'ไม่พบโซนของตั๋วใบนี้ในคอนเสิร์ต');
 
         if ($booking->isStanding()) {
-            abort_unless($ticket->zone->isStanding(), 404);
+            abort_unless($ticket->zone->isStanding(), 404, 'โซนของตั๋วไม่ตรงกับการจอง');
 
             return response()->json([
-                'ticket' => $this->ticketDetails($ticket, $booking, $ticket->zone),
-                'buyer' => $this->buyerDetails($booking),
+                'ticket' => $this->buildTicketDetails($ticket, $booking, $ticket->zone),
+                'buyer' => $this->buildBuyerDetails($booking),
                 'payment_status' => ['value' => $booking->paymentStatus(), 'label' => $booking->paymentStatusLabel()],
                 'zone_id' => (int) $ticket->t_zone_id,
                 'zones' => [],
@@ -125,20 +130,23 @@ class BuyerController extends Controller
             ]);
         }
 
-        $zones = $this->eligibleSeatedZones($booking, $concert);
+        // เลือกดูผังได้ทุกโซนที่นั่งของคอนเสิร์ต แต่ย้ายที่นั่งได้เฉพาะโซนราคาเท่าตั๋วเดิม (can_move)
+        $zones = $this->querySeatedZones($concert)->get();
+        $eligibleZones = $this->getEligibleSeatedZones($booking, $concert);
         $zoneId = (int) ($validated['zone_id'] ?? $ticket->t_zone_id);
         $selectedZone = $zones->firstWhere('z_id', $zoneId);
-        abort_unless($selectedZone, 422, 'เลือกโซนที่ราคาเท่ากับตั๋วเดิมเท่านั้น');
+        abort_unless($selectedZone, 404, 'ไม่พบโซนนี้ในคอนเสิร์ต');
 
         return response()->json([
-            'ticket' => $this->ticketDetails($ticket, $booking, $ticket->zone),
-            'buyer' => $this->buyerDetails($booking),
+            'ticket' => $this->buildTicketDetails($ticket, $booking, $ticket->zone),
+            'buyer' => $this->buildBuyerDetails($booking),
             'payment_status' => ['value' => $booking->paymentStatus(), 'label' => $booking->paymentStatusLabel()],
             'zone_id' => (int) $selectedZone->z_id,
             'zones' => $zones->map(fn (Zone $zone) => [
                 'id' => (int) $zone->z_id,
                 'name' => (string) $zone->name,
                 'color' => $zone->color ?: SeatMapService::DEFAULT_ZONE_COLOR,
+                'can_move' => $eligibleZones->contains('z_id', $zone->z_id),
             ])->values(),
             'seat_map' => SeatMapService::forZone(
                 $selectedZone,
@@ -154,19 +162,26 @@ class BuyerController extends Controller
      * @param Request $request seat_id (ไม่มีเมื่อเป็นตั๋วโซนยืน)
      * @param int $ticketId รหัสตั๋วเดิม
      * @return JsonResponse ตั๋วใหม่ที่ออกสำเร็จ
+     * @throws ValidationException ไม่ได้เลือกที่นั่ง หรือที่นั่งใหม่ใช้ไม่ได้
      */
     public function reissue(Request $request, int $ticketId): JsonResponse
     {
-        $validated = $request->validate(['seat_id' => ['nullable', 'integer']]);
-        $organizationId = $this->organizationId();
+        $validated = $request->validate(
+            ['seat_id' => ['nullable', 'integer']],
+            ['seat_id.integer' => 'รหัสที่นั่งไม่ถูกต้อง กรุณาเลือกที่นั่งใหม่']
+        );
+        $organizationId = $this->getOrganizationId();
 
-        $replacement = DB::transaction(function () use ($ticketId, $organizationId, $validated, $request) {
-            $ticket = $this->ownedTickets($organizationId)
+        $concertId = (int) $this->queryOwnedTickets($organizationId)->with('booking.zone')
+            ->findOrFail($ticketId)->booking->zone->z_concert_id;
+
+        $replacement = DB::transaction(function () use ($ticketId, $concertId, $organizationId, $validated, $request) {
+            // ต้องล็อกคอนเสิร์ตเป็นคำสั่งแรก: ถ้าอ่านข้อมูลอื่นก่อน จะไม่เห็นเลขตั๋วที่คนอื่นเพิ่งออกระหว่างรอ แล้วได้เลข TKT ซ้ำ
+            $concert = Concert::query()->whereKey($concertId)->lockForUpdate()->firstOrFail();
+            $ticket = $this->queryOwnedTickets($organizationId)
                 ->lockForUpdate()
                 ->findOrFail($ticketId);
             $booking = Booking::query()->whereKey($ticket->t_booking_id)->lockForUpdate()->firstOrFail();
-            $purchaseZone = Zone::query()->whereKey($booking->b_zone_id)->firstOrFail();
-            $concert = Concert::query()->whereKey($purchaseZone->z_concert_id)->lockForUpdate()->firstOrFail();
             $this->assertReissuable($ticket, $booking, $concert);
             $currentZone = Zone::query()->whereKey($ticket->t_zone_id)->firstOrFail();
             abort_unless(
@@ -175,9 +190,11 @@ class BuyerController extends Controller
                         ? $currentZone->isStanding()
                         : $currentZone->zone_type === Zone::TYPE_SEATED
                             && (string) $currentZone->price === (string) $booking->zone_price_snapshot),
-                404
+                404,
+                'โซนหรือราคาของตั๋วไม่ตรงกับการจอง'
             );
 
+            /* --- Start: ตรวจและล็อกที่นั่งใหม่ --- */
             if ($booking->isStanding()) {
                 if (($validated['seat_id'] ?? null) !== null) {
                     throw ValidationException::withMessages(['seat_id' => 'ตั๋วโซนยืนไม่ต้องเลือกที่นั่ง']);
@@ -195,7 +212,7 @@ class BuyerController extends Controller
                     throw ValidationException::withMessages(['seat_id' => 'กรุณาเลือกที่นั่งใหม่']);
                 }
 
-                $eligibleZones = $this->eligibleSeatedZones($booking, $concert);
+                $eligibleZones = $this->getEligibleSeatedZones($booking, $concert);
                 $seat = Seat::query()
                     ->whereKey($validated['seat_id'])
                     ->first();
@@ -237,7 +254,9 @@ class BuyerController extends Controller
                 $zone = $eligibleZones->firstWhere('z_id', (int) $seat->s_zone_id);
                 $seatLabel = $seat->label();
             }
+            /* --- End: ตรวจและล็อกที่นั่งใหม่ --- */
 
+            /* --- Start: ยกเลิกตั๋วเดิม ออกตั๋วใหม่ และย้ายที่นั่ง --- */
             $ticketCodes = TicketCodeGenerator::nextCodes($concert, 1);
             $oldSeatId = $ticket->t_seat_id === null ? null : (int) $ticket->t_seat_id;
             $newSeatId = $seat?->s_id === null ? null : (int) $seat->s_id;
@@ -274,15 +293,17 @@ class BuyerController extends Controller
                     'bs_booking_id' => $booking->b_id,
                     'bs_seat_id' => $newSeatId,
                 ], [
-                        'seat_label_snapshot' => $seatLabel,
-                    ]);
+                    'seat_label_snapshot' => $seatLabel,
+                ]);
 
                 $oldSeat->unlockSeat();
                 $seat->confirmSeat();
             }
+            /* --- End: ยกเลิกตั๋วเดิม ออกตั๋วใหม่ และย้ายที่นั่ง --- */
 
             AuditLog::record(AuditLog::TYPE_TICKET_VALIDATION_AND_REISSUE, [
                 'action' => 'ticket_reissued',
+                'order_code' => (string) $booking->order_code_reserved,
                 'old_ticket_id' => (int) $ticket->t_id,
                 'old_ticket_code' => (string) $ticket->ticket_code,
                 'new_ticket_id' => (int) $newTicket->t_id,
@@ -293,13 +314,23 @@ class BuyerController extends Controller
                 'new_zone_id' => (int) $zone->z_id,
             ], (int) Auth::id(), $request->ip());
 
+            // ส่งหลัง commit: ให้หน้าตรวจสอบคอนเสิร์ตดึงตัวเลขใหม่ (ที่นั่งแจ้งไปแล้วใน unlockSeat/confirmSeat)
+            SeatRealtime::statsChanged((int) $concert->c_id, 'reissue');
+
             return ['ticketCode' => $newTicket->ticket_code, 'seatLabel' => $seatLabel];
         });
 
         return response()->json(['ok' => true] + $replacement);
     }
 
-    private function organizationId(): int
+    /**
+     * getOrganizationId()
+     * รหัสองค์กรของผู้จัดที่เข้าสู่ระบบ
+     *
+     * @return int รหัสองค์กร
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 403 เมื่อบัญชียังไม่ได้ผูกกับองค์กร
+     */
+    private function getOrganizationId(): int
     {
         $organizationId = Auth::user()->u_organization_id;
         abort_if(! $organizationId, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
@@ -307,47 +338,98 @@ class BuyerController extends Controller
         return (int) $organizationId;
     }
 
-    private function ownedTickets(int $organizationId): Builder
+    /**
+     * queryOwnedTickets($organizationId)
+     * ตั๋วของคอนเสิร์ตที่องค์กรนี้เป็นเจ้าของ
+     *
+     * @param int $organizationId รหัสองค์กร
+     * @return Builder query ของ ticket
+     */
+    private function queryOwnedTickets(int $organizationId): Builder
     {
         return Ticket::query()->whereHas('booking.zone.concert', fn (Builder $query) => $query
             ->where('concert.c_organization_id', $organizationId));
     }
 
+    /**
+     * assertReissuable($ticket, $booking, $concert)
+     * ตรวจว่าตั๋วออกใหม่ได้: ไม่ใช่โซนยืน ยังไม่ถูกยกเลิก/ใช้งาน ชำระเงินแล้ว และคอนเสิร์ตยังไม่สิ้นสุด
+     *
+     * @param Ticket $ticket ตั๋วเดิม
+     * @param Booking $booking การจองของตั๋ว
+     * @param Concert $concert คอนเสิร์ตของตั๋ว
+     * @return void ไม่มีค่าส่งกลับ
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 เมื่อออกตั๋วใหม่ไม่ได้
+     */
     private function assertReissuable(Ticket $ticket, Booking $booking, Concert $concert): void
     {
-        abort_unless(
-            $ticket->status === Ticket::STATUS_VALID
-                && ! $ticket->is_used
-                && $booking->paymentStatus() === Booking::PAYMENT_PAID
-                && $concert->displayStatus() !== Concert::DISPLAY_COMPLETED,
-            422,
-            'ตั๋วนี้ไม่สามารถออกใหม่ได้'
-        );
+        abort_if($booking->isStanding(), 422, 'ตั๋วโซนยืนออกตั๋วใหม่ไม่ได้');
+        abort_if($ticket->status !== Ticket::STATUS_VALID, 422, 'ตั๋วใบนี้ถูกยกเลิกหรือออกใบใหม่แทนไปแล้ว');
+        abort_if((bool) $ticket->is_used, 422, 'ตั๋วใบนี้ใช้เข้างานแล้ว ออกตั๋วใหม่ไม่ได้');
+        abort_if($booking->paymentStatus() !== Booking::PAYMENT_PAID, 422, 'การจองนี้ยังไม่ชำระเงินหรือถูกยกเลิกแล้ว ออกตั๋วใหม่ไม่ได้');
+        abort_if($concert->displayStatus() === Concert::DISPLAY_COMPLETED, 422, 'คอนเสิร์ตสิ้นสุดแล้ว ออกตั๋วใหม่ไม่ได้');
     }
 
-    private function eligibleSeatedZones(Booking $booking, Concert $concert): Collection
+    /**
+     * getEligibleSeatedZones($booking, $concert)
+     * โซนที่นั่งที่ย้ายไปได้ (ราคาเท่ากับตอนที่ซื้อ)
+     *
+     * @param Booking $booking การจองของตั๋ว
+     * @param Concert $concert คอนเสิร์ตของตั๋ว
+     * @return Collection รายการโซน
+     */
+    private function getEligibleSeatedZones(Booking $booking, Concert $concert): Collection
+    {
+        return $this->querySeatedZones($concert)
+            ->where('price', $booking->zone_price_snapshot)
+            ->get();
+    }
+
+    /**
+     * querySeatedZones($concert)
+     * โซนที่นั่งทั้งหมดของคอนเสิร์ต (ไม่รวมโซนยืน)
+     *
+     * @param Concert $concert คอนเสิร์ต
+     * @return Builder query ของ zone
+     */
+    private function querySeatedZones(Concert $concert): Builder
     {
         return Zone::query()
             ->where('z_concert_id', $concert->c_id)
             ->where('zone_type', Zone::TYPE_SEATED)
-            ->where('price', $booking->zone_price_snapshot)
-            ->orderBy('z_id')
-            ->get();
+            ->orderBy('z_id');
     }
 
-    private function ticketDetails(Ticket $ticket, Booking $booking, Zone $zone): array
+    /**
+     * buildTicketDetails($ticket, $booking, $zone)
+     * ข้อมูลตั๋วที่แสดงใน popup ออกตั๋วใหม่
+     *
+     * @param Ticket $ticket ตั๋ว
+     * @param Booking $booking การจองของตั๋ว
+     * @param Zone $zone โซนของตั๋ว
+     * @return array ข้อมูลตั๋ว
+     */
+    private function buildTicketDetails(Ticket $ticket, Booking $booking, Zone $zone): array
     {
         return [
             'id' => (int) $ticket->t_id,
             'order_code' => (string) ($booking->customerOrder?->order_code ?: $booking->order_code_reserved),
             'ticket_code' => (string) $ticket->ticket_code,
             'zone_name' => (string) ($zone->name ?: $booking->zone_name_snapshot),
+            'zone_color' => $zone->color ?: SeatMapService::DEFAULT_ZONE_COLOR,
             'seat_label' => $ticket->seat_label_snapshot,
             'is_standing' => $booking->isStanding(),
         ];
     }
 
-    private function buyerDetails(Booking $booking): array
+    /**
+     * buildBuyerDetails($booking)
+     * ชื่อและเบอร์โทรผู้ซื้อที่แสดงใน popup (ใช้ข้อมูล ณ เวลาที่ซื้อก่อน)
+     *
+     * @param Booking $booking การจอง
+     * @return array name, phone
+     */
+    private function buildBuyerDetails(Booking $booking): array
     {
         $order = $booking->customerOrder;
         $customer = $booking->customer;
@@ -355,7 +437,7 @@ class BuyerController extends Controller
             . (string) ($order?->user_lastname_snapshot ?? $customer?->last_name));
 
         return [
-            'name' => $name !== '' ? $name : '-',
+            'name' => $name !== '' ? BuyerListService::NAME_PREFIX . $name : '-',
             'phone' => (string) ($order?->user_phone_snapshot ?: $customer?->phone ?: '-'),
         ];
     }

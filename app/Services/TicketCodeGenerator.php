@@ -7,6 +7,7 @@
  * ย้ายมาจาก TicketController::findLastTicketSequence()
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 namespace App\Services;

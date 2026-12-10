@@ -3,7 +3,7 @@
  * popup ออกตั๋วใหม่ / เปลี่ยนที่นั่งของหน้ารายการผู้ซื้อตั๋ว: ข้อมูลผู้ซื้อ, dropdown โซน, ผังที่นั่ง และกล่องสรุปที่นั่งเดิม → ที่นั่งใหม่
  * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
- * @Update Date 09/12/2569 67160141 พรไพลิน ศรีภา
+ * @Update Date 10/12/2569 67160141 พรไพลิน ศรีภา
 --}}
 {{--
  * ตั๋วโซนยืน: ซ่อนผังและ dropdown โซน แสดงกล่องคำอธิบายแทน (ออกเลขตั๋ว + QR ใหม่อย่างเดียว)
@@ -24,8 +24,8 @@
     <div class="bo-select buyers-reissue__zone" data-dropdown data-select data-reissue-zone>
       <input type="hidden" value="" data-select-input>
       <button class="bo-select__toggle" type="button" data-dropdown-toggle aria-haspopup="listbox" aria-expanded="false" aria-label="เลือกโซน">
-        <span class="buyers-reissue__zone-label">
-          <span class="buyers-reissue__swatch" data-reissue-zone-swatch aria-hidden="true"></span>
+        <span class="bo-select__value">
+          <span class="bo-select__swatch" data-reissue-zone-swatch aria-hidden="true"></span>
           <span class="bo-select__label" data-select-label>โซน</span>
         </span>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
@@ -46,7 +46,7 @@
     <div class="buyers-reissue__info-item">
       <dt>ที่นั่งปัจจุบัน</dt>
       <dd class="buyers-reissue__current-seat">
-        <span class="buyers-reissue__zone-tag" data-reissue-field="zone_name">-</span>
+        <span class="buyers-reissue__zone-tag" data-reissue-field="zone_name" data-reissue-zone-tag>-</span>
         <span data-reissue-field="seat_label">-</span>
       </dd>
     </div>
@@ -58,6 +58,8 @@
 
   <div class="buyers-reissue__map" data-reissue-map>
     @include('partials.backoffice.seat-map', ['id' => 'reissueSeatMap', 'selectable' => true, 'stage' => false])
+    {{-- โซนที่ราคาไม่เท่าตั๋วเดิม: ดูผังได้อย่างเดียว (buyers.js เปิด/ปิด) --}}
+    <p class="buyers-reissue__notice" role="status" data-reissue-zone-notice hidden>โซนนี้ราคาไม่เท่ากับตั๋วเดิม ดูผังที่นั่งได้อย่างเดียว ย้ายที่นั่งมาโซนนี้ไม่ได้</p>
   </div>
 
   {{-- ตั๋วโซนยืน: ไม่มีผังที่นั่ง ออกเลขตั๋ว + QR ใหม่อย่างเดียว (buyers.js สลับแสดงแทนผัง) --}}

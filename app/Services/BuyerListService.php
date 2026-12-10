@@ -5,7 +5,7 @@
  * query ของหน้ารายการผู้ซื้อตั๋ว: คอนเสิร์ตใน dropdown, โซน และตาราง 1 แถวต่อตั๋ว (การจองที่ยังไม่ออกตั๋ว = 1 แถว "ยังไม่ออกตั๋ว")
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 namespace App\Services;
@@ -39,7 +39,7 @@ class BuyerListService
     ];
 
     /* คำนำหน้าชื่อผู้ซื้อ (ตาม Figma) */
-    private const NAME_PREFIX = 'คุณ';
+    public const NAME_PREFIX = 'คุณ';
 
     /* ข้อความที่นั่งของการจองโซนยืน */
     private const STANDING_TEXT = 'โซนยืน';
@@ -83,6 +83,20 @@ class BuyerListService
     }
 
     /**
+     * zoneColors($concert)
+     * สีของแต่ละโซนสำหรับตัวกรองโซน (โซนที่ไม่ได้ตั้งสีใช้สีเริ่มต้นเดียวกับผังที่นั่ง)
+     *
+     * @param Concert $concert คอนเสิร์ตที่เลือก
+     * @return array [zone_id => '#RRGGBB']
+     */
+    public function zoneColors(Concert $concert): array
+    {
+        return Zone::query()->where('z_concert_id', $concert->c_id)->pluck('color', 'z_id')
+            ->map(fn ($color) => $color ?: SeatMapService::DEFAULT_ZONE_COLOR)
+            ->all();
+    }
+
+    /**
      * paginate($concert, $filters)
      * ตารางผู้ซื้อของคอนเสิร์ต พร้อมค้นหา (Order ID, Ticket ID, ชื่อ, เลขที่นั่ง) กรองโซน/สถานะ และแบ่งหน้า
      *
@@ -101,7 +115,8 @@ class BuyerListService
             $query->where(fn ($match) => $match
                 ->where('order_code', 'like', $like)
                 ->orWhere('ticket_code', 'like', $like)
-                ->orWhere('buyer_name', 'like', $like)
+                // ตารางแสดงชื่อพร้อมคำนำหน้า จึงต้องค้นแบบมี "คุณ" นำหน้าได้ด้วย
+                ->orWhereRaw('CONCAT(?, buyer_name) LIKE ?', [self::NAME_PREFIX, $like])
                 ->orWhere('seat_text', 'like', $like));
         }
         if (($filters['zone_id'] ?? '') !== '') {
@@ -113,11 +128,14 @@ class BuyerListService
 
         $isCompleted = $concert->displayStatus() === Concert::DISPLAY_COMPLETED;
 
-        return $query
-            ->orderByDesc('booking_date')
-            ->orderBy('order_code')
-            ->orderBy('slot_no')
-            ->paginate(self::PER_PAGE)
+        $query->orderByDesc('booking_date')->orderBy('order_code')->orderBy('slot_no');
+        $rows = $query->paginate(self::PER_PAGE);
+        // เลขหน้าเกินหน้าสุดท้าย: แสดงหน้าสุดท้ายแทนตารางว่าง
+        if ($rows->currentPage() > $rows->lastPage()) {
+            $rows = $query->paginate(self::PER_PAGE, ['*'], 'page', $rows->lastPage());
+        }
+
+        return $rows
             ->withQueryString()
             ->through(fn (Booking $row) => $this->presentRow($row, $isCompleted));
     }
@@ -149,7 +167,8 @@ class BuyerListService
             ->where('t.status', Ticket::STATUS_VALID)
             ->selectRaw("t.t_id AS ticket_id, {$orderCode} AS order_code, t.ticket_code, {$buyerName} AS buyer_name")
             ->selectRaw("CONCAT(ticket_zone.name, ' : ', IF({$isStanding}, ?, COALESCE(t.seat_label_snapshot, '-'))) AS seat_text", [self::STANDING_TEXT])
-            ->selectRaw('ticket_zone.z_id AS zone_id, b.booking_date, b.status, b.expiry_time, t.is_used, t.slot_no');
+            ->selectRaw('ticket_zone.z_id AS zone_id, b.booking_date, b.status, b.expiry_time, t.is_used, t.slot_no')
+            ->selectRaw("{$isStanding} AS is_standing");
 
         $bookingsWithoutTicket = $base()
             ->whereNotExists(fn ($ticket) => $ticket->from('ticket')
@@ -158,7 +177,8 @@ class BuyerListService
             ->selectRaw("NULL AS ticket_id, {$orderCode} AS order_code, NULL AS ticket_code, {$buyerName} AS buyer_name")
             // ที่นั่งใช้ subquery GROUP_CONCAT ห้าม join booking_seat ตรง ๆ เพราะแถวจะคูณกัน
             ->selectRaw("CONCAT({$zoneName}, ' : ', IF({$isStanding}, ?, COALESCE((SELECT GROUP_CONCAT(bs.seat_label_snapshot ORDER BY bs.seat_label_snapshot SEPARATOR ', ') FROM booking_seat bs WHERE bs.bs_booking_id = b.b_id), '-'))) AS seat_text", [self::STANDING_TEXT])
-            ->selectRaw('z.z_id AS zone_id, b.booking_date, b.status, b.expiry_time, 0 AS is_used, 0 AS slot_no');
+            ->selectRaw('z.z_id AS zone_id, b.booking_date, b.status, b.expiry_time, 0 AS is_used, 0 AS slot_no')
+            ->selectRaw("{$isStanding} AS is_standing");
 
         return $tickets->unionAll($bookingsWithoutTicket);
     }
@@ -184,7 +204,9 @@ class BuyerListService
             'seat_text' => (string) $row->seat_text,
             'booked_at' => $bookedAt ? $bookedAt->thDateShort() . ' (' . $bookedAt->format('H:i') . ')' : '-',
             'status' => $status,
-            'can_reissue' => $status === Booking::PAYMENT_PAID && $row->ticket_id !== null && ! $row->is_used && ! $isCompleted,
+            'is_standing' => (bool) $row->is_standing,
+            // ตั๋วโซนยืนไม่มีที่นั่งให้เปลี่ยน จึงออกตั๋วใหม่ไม่ได้
+            'can_reissue' => $status === Booking::PAYMENT_PAID && $row->ticket_id !== null && ! $row->is_standing && ! $row->is_used && ! $isCompleted,
         ];
     }
 }

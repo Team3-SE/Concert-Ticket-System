@@ -7,7 +7,7 @@
  * Created :
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt)
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม paymentStatus() และ scope wherePaymentStatus)
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม paymentStatus() และ scope wherePaymentStatus)
  */
 
 /*
@@ -260,15 +260,18 @@ class Booking extends Model
     {
         $table = $this->getTable();
         $now = now();
+        $notExpired = fn (Builder $subQuery) => $subQuery
+            ->whereNull("{$table}.expiry_time")
+            ->orWhere("{$table}.expiry_time", '>', $now);
 
         return match ($paymentStatus) {
             self::PAYMENT_PAID    => $query->where("{$table}.status", self::STATUS_CONFIRMED),
             self::PAYMENT_PENDING => $query->where("{$table}.status", self::STATUS_PENDING_PAYMENT)
-                ->where(fn (Builder $q) => $q->whereNull("{$table}.expiry_time")->orWhere("{$table}.expiry_time", '>', $now)),
+                ->where($notExpired),
             self::PAYMENT_EXPIRED => $query->where("{$table}.status", '!=', self::STATUS_CONFIRMED)
                 ->whereNotNull("{$table}.expiry_time")->where("{$table}.expiry_time", '<=', $now),
             self::PAYMENT_FAILED  => $query->whereNotIn("{$table}.status", [self::STATUS_CONFIRMED, self::STATUS_PENDING_PAYMENT])
-                ->where(fn (Builder $q) => $q->whereNull("{$table}.expiry_time")->orWhere("{$table}.expiry_time", '>', $now)),
+                ->where($notExpired),
             default               => $query,
         };
     }
