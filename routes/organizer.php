@@ -6,6 +6,7 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม route รายการผู้ซื้อตั๋ว)
  */
 
 /*
@@ -19,13 +20,12 @@
  */
 
 use App\Http\Controllers\CheckInController;
+use App\Http\Controllers\Organizer\BuyerController;
 use App\Http\Controllers\Organizer\ConcertController;
 use App\Http\Controllers\Organizer\ConcertManagementController;
 use App\Http\Controllers\Organizer\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Organizer\BuyerController;
-
 
 Route::prefix('organizer')
     ->name('organizer.')
@@ -77,6 +77,7 @@ Route::prefix('organizer')
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');
         Route::post('/check-in/scan', [CheckInController::class, 'scan'])->name('check-in.scan');
 
+        // รายการผู้ซื้อตั๋ว: ตาราง, ข้อมูลผู้ซื้อ + ผังที่นั่งใน popup (JSON), ออกตั๋วใหม่
         Route::get('/buyers', [BuyerController::class, 'index'])->name('buyers.index');
         Route::get('/buyers/tickets/{ticketId}/seat-map', [BuyerController::class, 'seatMap'])
             ->whereNumber('ticketId')
@@ -84,5 +85,4 @@ Route::prefix('organizer')
         Route::post('/buyers/tickets/{ticketId}/reissue', [BuyerController::class, 'reissue'])
             ->whereNumber('ticketId')
             ->name('buyers.tickets.reissue');
-
     });
