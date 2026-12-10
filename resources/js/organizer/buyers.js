@@ -4,6 +4,7 @@
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
  * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 11/12/2569 67160304 ลลนา ด่านประสิทธิ์ (เปลี่ยนข้ามโซนได้ทุกโซนที่นั่ง ไม่เทียบราคา)
  */
 
 /*
@@ -16,10 +17,10 @@
  *   { ticket: { id, order_code, ticket_code, zone_name: 'ELF-2', zone_color: '#1f3fa0', seat_label: 'C12', is_standing: false },
  *     buyer: { name, phone }, payment_status: { value: 'paid', label: 'ชำระเงินแล้ว' },
  *     zone_id: 3, zones: [{ id: 3, name: 'ELF-2', color: '#1f3fa0', can_move: true }, ...],
- *       // ทุกโซนที่นั่งของคอนเสิร์ต; can_move = false คือราคาไม่เท่าตั๋วเดิม ดูผังได้แต่เลือกที่นั่งไม่ได้
+ *       // ทุกโซนที่นั่งของคอนเสิร์ต เลือกที่นั่งได้ทุกโซน (can_move เป็น true เสมอ)
  *     seat_map: { zone, columns, currentSeatId, rows } }       // รูปแบบตาม partials/backoffice/seat-map
  *   ตั๋วโซนยืน: ticket.is_standing = true, ticket.seat_label = null, zones = [], seat_map = null
- * POST organizer.buyers.tickets.reissue  body { seat_id }   (โซนยืน: body {} ไม่มี seat_id = ออกเลขตั๋ว + QR ใหม่ที่เดิม)
+ * POST organizer.buyers.tickets.reissue  body { seat_id }   (บังคับส่ง seat_id; โซนยืนออกตั๋วใหม่ไม่ได้)
  *   200 { ok: true, ticketCode, seatLabel } | 422 { message }
  */
 

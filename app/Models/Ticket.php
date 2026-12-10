@@ -7,6 +7,7 @@
  * Created :
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (แจ้งผู้จัดแบบ Real-time เมื่อบัตรถูกใช้เข้างาน)
+ * Updated : 11/12/2569 67160304 ลลนา ด่านประสิทธิ์ (zoneName() ใช้โซนของตั๋วก่อน เพื่อให้ตั๋วที่ออกใหม่ข้ามโซนแสดงโซนใหม่)
  */
 
 /*
@@ -109,13 +110,13 @@ class Ticket extends Model
 
     /**
      * zoneName()
-     * ชื่อโซน ณ เวลาที่ซื้อ (schema 3.4.2 เก็บไว้ที่คำสั่งซื้อ user_order.zone_name_snapshot)
+     * ชื่อโซนของตั๋วใบนี้ (ตั๋วที่ออกใหม่ข้ามโซนต้องแสดงโซนใหม่) ถ้าไม่พบโซนใช้ชื่อ ณ เวลาที่ซื้อจาก user_order.zone_name_snapshot
      *
-     * @return string ข้อความตามที่อธิบายข้างต้น
+     * @return string ชื่อโซน หรือค่าว่างเมื่อไม่พบ
      */
     public function zoneName(): string
     {
-        return (string) ($this->order?->zone_name_snapshot ?? $this->zone?->name);
+        return (string) ($this->zone?->name ?? $this->order?->zone_name_snapshot);
     }
 
     /**
