@@ -29,7 +29,7 @@ class SeatLockService
     public function acquireSeats(array $seatIds, string $owner): bool
     {
         $seatIds = collect($seatIds)->map(fn ($seatId) => (int) $seatId)->unique()->sort()->values();
-        $ttlSeconds = (Booking::SEAT_LOCK_MINUTES + Booking::PAYMENT_GRACE_MINUTES) * 60;
+        $ttlSeconds = Booking::SEAT_LOCK_MINUTES * 60;
         $acquiredSeatIds = [];
         $store = Cache::store('redis');
 

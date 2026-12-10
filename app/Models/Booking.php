@@ -33,9 +33,6 @@ class Booking extends Model
     /* ลำดับสูงสุดของเลขคำสั่งซื้อต่อคอนเสิร์ต (6 หลัก) */
     private const MAX_ORDER_SEQUENCE = 999999;
 
-    /* การจองที่มีรายการชำระเงินรอยืนยันอยู่ จะรอเพิ่มอีกกี่นาทีหลังหมดเวลา ก่อนปล่อยที่นั่ง (กันกรณีจ่ายเงินตอนใกล้หมดเวลา) */
-    public const PAYMENT_GRACE_MINUTES = 2;
-
     // Status Enumerations (booking.status)
     public const STATUS_PENDING_PAYMENT = 'PENDING_PAYMENT';
     public const STATUS_CONFIRMED       = 'CONFIRMED';
@@ -263,8 +260,7 @@ class Booking extends Model
 
     /**
      * releaseExpired($concertId)
-     * ปล่อยที่นั่งของทุกการจองที่รอชำระเงินและเลยเวลา (10 นาที) แล้ว
-     * การจองที่มีรายการชำระเงินรอยืนยันอยู่ที่ gateway (attempt PENDING ที่มี provider_transaction_id) จะรอเพิ่มอีก PAYMENT_GRACE_MINUTES นาที
+     * ปล่อยที่นั่งของทุกการจองที่รอชำระเงินและเลยเวลา (10 นาที) แล้วทันที โดยไม่มีช่วงผ่อนปรน
      *
      * @param int|null $concertId ไม่ระบุ = ทุกคอนเสิร์ต
      * @return int จำนวนการจองที่ถูกปล่อย
@@ -275,10 +271,6 @@ class Booking extends Model
             ->where('status', self::STATUS_PENDING_PAYMENT)
             ->whereNotNull('expiry_time')
             ->where('expiry_time', '<=', now())
-            ->where(function ($q) {
-                $q->whereDoesntHave('paymentAttempts', fn ($p) => $p->where('payment_attempt.status', PaymentAttempt::STATUS_PENDING)->whereNotNull('payment_attempt.provider_transaction_id'))
-                    ->orWhere('expiry_time', '<=', now()->subMinutes(self::PAYMENT_GRACE_MINUTES));
-            })
             ->when($concertId, fn ($q) => $q->whereHas('zone', fn ($z) => $z->where('z_concert_id', $concertId)))
             ->get();
 
