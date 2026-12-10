@@ -6,6 +6,7 @@
  * ใช้กับ : partials/backoffice/seat-map.blade.php, js/backoffice/seat-map.js
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 .bo .bo-seat-map{--seat-size:22px;--seat-gap:5.5px;display:flex;flex-direction:column;gap:16px;}
@@ -46,8 +47,11 @@
 .bo .bo-seat--sold{background:var(--bo-seat-sold);}
 .bo .bo-seat--locked{background:#f47b1f;}
 .bo .bo-seat--disabled{background:#4b5563;}
-.bo .bo-seat--current{background:#3ddc5f;color:var(--bo-button-dark);}
-.bo .bo-seat--selected{background:var(--seat-zone-color,var(--bo-zone-default));box-shadow:0 0 0 2px var(--bo-white),0 0 0 4px var(--bo-orange);}
+.bo .bo-seat--current,
+.bo .bo-seat--selected{background:#3ddc5f;color:var(--bo-button-dark);}
+/* เลือกที่นั่งใหม่แล้ว: ที่นั่งเดิมกลับเป็นสีเทา เหลือสีเขียวที่ที่นั่งใหม่ช่องเดียว */
+.bo [data-selected-seat-id] .bo-seat--current{background:var(--bo-seat-sold);}
+.bo [data-selected-seat-id] .bo-seat--current .bo-seat__swap{display:none;}
 
 .bo button.bo-seat{cursor:pointer;}
 .bo button.bo-seat--available:hover{transform:translateY(-1px);box-shadow:0 0 0 2px var(--bo-white),0 0 0 4px rgba(242,122,24,.5);}

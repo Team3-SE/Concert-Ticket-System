@@ -3,11 +3,11 @@
  * วาดผังที่นั่ง (partials/backoffice/seat-map) จากข้อมูล JSON และรองรับโหมดเลือกที่นั่ง
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 /*
- * คลิกช่องว่าง → ไฮไลต์ช่องนั้น แล้วส่ง event "seat-map:select" ที่กล่อง [data-seat-map]
+ * คลิกช่องว่าง → ช่องนั้นเป็นสีเขียวมีไอคอน ⇆ (ที่นั่งเดิมกลับเป็นสีเทา ดู css) แล้วส่ง event "seat-map:select" ที่กล่อง [data-seat-map]
  *
  * วิธีใช้ :
  *   import { renderSeatMap } from '../backoffice/seat-map.js';
@@ -30,11 +30,12 @@ const STATUS_TEXT = {
   DISABLED: 'ไม่เปิดให้บริการ',
 };
 
-const ICON_CROSS = '<svg viewBox="0 0 24 24" class="bo-seat__icon" aria-hidden="true"><path fill="currentColor" d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/></svg>';
-const ICON_SWAP = '<span class="bo-seat__swap" aria-hidden="true">⇆</span>';
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const ICON_CROSS_PATH = 'M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z';
+const ICON_SWAP_TEXT = '⇆';
 
 // สีช่องว่างเมื่อโซนไม่มีสี (ตรงกับ --bo-zone-default ใน css/backoffice/variables.css)
-const DEFAULT_ZONE_COLOR = '#4d7ee0';
+export const DEFAULT_ZONE_COLOR = '#4d7ee0';
 const STATUS_AVAILABLE = 'AVAILABLE';
 const STATUS_DISABLED = 'DISABLED';
 
@@ -49,6 +50,36 @@ const createNode = (tag, className, text) => {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+};
+
+/**
+ * createSwapIcon()
+ * ไอคอน ⇆ ของที่นั่งปัจจุบัน/ที่นั่งที่เลือก
+ * param : -
+ * return : HTMLElement
+ */
+const createSwapIcon = () => {
+  const icon = createNode('span', 'bo-seat__swap', ICON_SWAP_TEXT);
+  icon.setAttribute('aria-hidden', 'true');
+  return icon;
+};
+
+/**
+ * createCrossIcon()
+ * ไอคอนกากบาทของที่นั่งที่ไม่เปิดให้บริการ
+ * param : -
+ * return : SVGElement
+ */
+const createCrossIcon = () => {
+  const icon = document.createElementNS(SVG_NAMESPACE, 'svg');
+  const path = document.createElementNS(SVG_NAMESPACE, 'path');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('class', 'bo-seat__icon');
+  icon.setAttribute('aria-hidden', 'true');
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute('d', ICON_CROSS_PATH);
+  icon.append(path);
+  return icon;
 };
 
 /**
@@ -115,8 +146,8 @@ const buildSeatCell = (seat, rowLabel, { selectable, currentSeatId }) => {
     cell.setAttribute('aria-pressed', 'false');
     cell.setAttribute('aria-label', `เลือกที่นั่ง ${label}`);
   }
-  if (isCurrent) cell.innerHTML = ICON_SWAP;
-  else if (status === STATUS_DISABLED) cell.innerHTML = ICON_CROSS;
+  if (isCurrent) cell.replaceChildren(createSwapIcon());
+  else if (status === STATUS_DISABLED) cell.replaceChildren(createCrossIcon());
 
   return cell;
 };
@@ -176,6 +207,7 @@ export const renderSeatMap = (container, data) => {
 export const clearSeatSelection = (container) => {
   container.querySelectorAll('.bo-seat--selected').forEach((seat) => {
     seat.classList.replace('bo-seat--selected', 'bo-seat--available');
+    seat.replaceChildren();
     seat.setAttribute('aria-pressed', 'false');
   });
   delete container.dataset.selectedSeatId;
@@ -189,6 +221,7 @@ document.addEventListener('click', (event) => {
   const container = seat.closest('[data-seat-map]');
   clearSeatSelection(container);
   seat.classList.replace('bo-seat--available', 'bo-seat--selected');
+  seat.replaceChildren(createSwapIcon());
   seat.setAttribute('aria-pressed', 'true');
   container.dataset.selectedSeatId = seat.dataset.seatId;
 

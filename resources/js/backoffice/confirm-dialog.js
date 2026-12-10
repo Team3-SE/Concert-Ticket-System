@@ -3,7 +3,7 @@
  * เปิด popup ยืนยัน/แจ้งผล (partials/backoffice/confirm-dialog) แล้วรอผู้ใช้กดปุ่ม
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 /*
@@ -23,10 +23,10 @@ export const openConfirm = (id, options = {}) => {
   const dialog = document.getElementById(id);
   if (!dialog) return Promise.resolve(false);
 
-  const messageEl = dialog.querySelector('[data-confirm-message]');
-  if (messageEl) {
-    if (messageEl.dataset.defaultMessage === undefined) messageEl.dataset.defaultMessage = messageEl.textContent;
-    messageEl.textContent = options.message ?? messageEl.dataset.defaultMessage;
+  const messageElement = dialog.querySelector('[data-confirm-message]');
+  if (messageElement) {
+    if (messageElement.dataset.defaultMessage === undefined) messageElement.dataset.defaultMessage = messageElement.textContent;
+    messageElement.textContent = options.message ?? messageElement.dataset.defaultMessage;
   }
 
   return new Promise((resolve) => {
@@ -34,20 +34,20 @@ export const openConfirm = (id, options = {}) => {
     const okButton = dialog.querySelector('[data-confirm-ok]');
     const cancelButton = dialog.querySelector('[data-confirm-cancel]');
 
-    const onOk = () => {
+    const acceptDialog = () => {
       confirmed = true;
       dialog.close();
     };
-    const onCancel = () => dialog.close();
-    const onClose = () => {
-      okButton?.removeEventListener('click', onOk);
-      cancelButton?.removeEventListener('click', onCancel);
+    const cancelDialog = () => dialog.close();
+    const finishDialog = () => {
+      okButton?.removeEventListener('click', acceptDialog);
+      cancelButton?.removeEventListener('click', cancelDialog);
       resolve(confirmed);
     };
 
-    okButton?.addEventListener('click', onOk);
-    cancelButton?.addEventListener('click', onCancel);
-    dialog.addEventListener('close', onClose, { once: true });
+    okButton?.addEventListener('click', acceptDialog);
+    cancelButton?.addEventListener('click', cancelDialog);
+    dialog.addEventListener('close', finishDialog, { once: true });
 
     if (!dialog.open) dialog.showModal();
     okButton?.focus();
