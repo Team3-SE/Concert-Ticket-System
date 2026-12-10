@@ -1,0 +1,222 @@
+[
+  {
+    "r": 12,
+    "sid": "ITS-SEAT-01",
+    "name": "อ่านสถานะที่นั่งปัจจุบันจากฐานข้อมูล",
+    "tid": "IT-SEAT-001",
+    "ip": "routes/web.php -> BookingController::getSeatStatus -> Concert/Zone/Seat -> database",
+    "desc": "ตรวจสอบว่า JSON แสดงสถานะที่นั่งจากฐานข้อมูลจริงและไม่มีการใช้ข้อมูล Cache เก่า",
+    "cond": "การอ่านสถานะที่นั่งจาก DB แบบ realtime (no-store)",
+    "tech": "API Contract",
+    "expdb": "ไม่มีแถวใดถูกแก้ไข"
+  },
+  {
+    "r": 13,
+    "sid": "ITS-BKG-01",
+    "name": "สร้างการจองที่นั่งและล็อกที่นั่งอย่างครบถ้วน",
+    "tid": "IT-BKG-001",
+    "ip": "POST /bookings -> BookingController::reserveBooking/createBookingRecords -> Booking/Seat/BookingSeat",
+    "desc": "ตรวจสอบว่าการจองที่นั่งว่างหลายที่ในโซนเดียวสร้างรายการจองรอชำระหนึ่งรายการ พร้อมบันทึกที่นั่งและราคาตามเวลาจองอย่างสอดคล้อง",
+    "cond": "การจองที่นั่ง, การล็อก และการชนกันพร้อมกัน (409)",
+    "tech": "API Contract",
+    "expdb": "มี booking สถานะ PENDING_PAYMENT 1 รายการ; มี booking-seat snapshot 2 รายการ; ที่นั่งทั้งสองเป็น LOCKED; มี active lock log; total_amount เท่ากับราคาต"
+  },
+  {
+    "r": 17,
+    "sid": "ITS-BKG-04",
+    "name": "หมดอายุการจองและคืนจำนวนบัตรที่พักไว้",
+    "tid": "IT-EXP-001",
+    "ip": "GET /payment -> PaymentController::index/expireBooking -> Booking::releaseSeats -> Seat/SeatLockLog/",
+    "desc": "ตรวจสอบว่าการจองที่นั่งซึ่งหมดอายุถูกยกเลิก พร้อมคืนที่นั่งและยกเลิกรายการชำระเงินที่ยังค้างอย่างสอดคล้อง",
+    "cond": "การคืนที่นั่งอัตโนมัติเมื่อ Booking หมดเวลาและ idempotency",
+    "tech": "State Transition",
+    "expdb": "Booking เป็น CANCELLED; ที่นั่งกลับเป็น AVAILABLE; log ถูก release; pending attempt เป็น EXPIRED; intent ที่เข้าเงื่อนไขเป็น CANCELLED; ไม่มี order/ti"
+  },
+  {
+    "r": 18,
+    "sid": null,
+    "name": null,
+    "tid": "IT-EXP-002",
+    "ip": "GET /payment -> PaymentController::index/expireBooking -> Booking::releaseSeats -> ZoneInventory::re",
+    "desc": "ตรวจสอบว่าการจองบัตรยืนที่หมดอายุถูกยกเลิก และคืนจำนวนที่พักไว้เพียงครั้งเดียว",
+    "cond": "การคืนที่นั่งอัตโนมัติเมื่อ Booking หมดเวลาและ idempotency",
+    "tech": "Concurrency / Idempotency",
+    "expdb": "Booking เป็น CANCELLED; held ลดลงตาม standing_quantity แต่ไม่ต่ำกว่า 0; sold ไม่เปลี่ยน; เรียกประมวลผลซ้ำแล้วไม่มีการเปลี่ยนแปลงครั้งที่สอง"
+  },
+  {
+    "r": 29,
+    "sid": "ITS-CHK-01",
+    "name": "รับตั๋วที่ถูกต้องและบันทึกผลเช็กอิน",
+    "tid": "IT-CHK-001",
+    "ip": "POST /staff/check-in/scan -> CheckInController::scan -> Ticket/Booking/Zone/TicketValidationLog + da",
+    "desc": "ตรวจสอบว่าตั๋วที่ถูกต้องของคอนเสิร์ตที่มอบหมายให้เจ้าหน้าที่เช็กอินได้ครั้งเดียวและบันทึกผล PASS",
+    "cond": "การตรวจสอบสแกน check-in, การสแกนซ้ำ และบันทึกใช้แล้วครั้งเดียว",
+    "tech": "State Transition",
+    "expdb": "Ticket.is_used=true; สร้างแถว TicketValidationLog 1 แถวที่ result=true พร้อม staff ID ของผู้ที่ login"
+  },
+  {
+    "r": 30,
+    "sid": "ITS-CHK-02",
+    "name": "ปฏิเสธการสแกนซ้ำหรือตั๋วไม่ตรง",
+    "tid": "IT-CHK-002",
+    "ip": "POST /staff/check-in/scan -> CheckInController::scan -> locked Ticket row / TicketValidationLog",
+    "desc": "ตรวจสอบว่าตั๋วที่เคยใช้เช็กอินแล้วหรือไม่ตรงกับคอนเสิร์ตถูกปฏิเสธ",
+    "cond": "การตรวจสอบสแกน check-in, การสแกนซ้ำ และบันทึกใช้แล้วครั้งเดียว",
+    "tech": "Concurrency / Idempotency",
+    "expdb": "Ticket ยังเป็น is_used=true; สร้างแถว TicketValidationLog ใหม่ที่ result=false; จำนวน checked-in ไม่เพิ่มขึ้น"
+  },
+  {
+    "r": 31,
+    "sid": null,
+    "name": null,
+    "tid": "IT-CHK-003",
+    "ip": "POST /staff/check-in/scan -> CheckInController::scan -> Ticket zone/concert constraint + database",
+    "desc": "ตรวจสอบว่าตั๋วของคอนเสิร์ตอื่นถูกปฏิเสธและไม่ถูกทำเครื่องหมายว่าใช้แล้ว",
+    "cond": "การตรวจสอบสแกน check-in, การสแกนซ้ำ และบันทึกใช้แล้วครั้งเดียว",
+    "tech": "EP-Invalid",
+    "expdb": "Ticket ยังไม่ถูกใช้; ไม่มีแถว TicketValidationLog ถูกสร้างสำหรับ ticket ที่ไม่ตรงกับคอนเสิร์ต"
+  },
+  {
+    "r": 138,
+    "sid": "ITS-CHK-03",
+    "name": "ปฏิเสธการสแกนตั๋วผิดคอนเสิร์ต การจองค้าง หรือไม่มีการมอบหมาย",
+    "tid": "IT-CHK-004",
+    "ip": "CheckInController::scan -> availableConcerts / ticket zone constraint",
+    "desc": "ตรวจสอบว่าตั๋วของคอนเสิร์ตอื่นถูกปฏิเสธและไม่ถูกบันทึกเป็นการสแกนของคอนเสิร์ตที่เลือก",
+    "cond": "การตรวจสอบสแกน check-in, การสแกนซ้ำ และบันทึกใช้แล้วครั้งเดียว",
+    "tech": "EP-Invalid",
+    "expdb": "ไม่มี TicketValidationLog สำหรับ ticket ที่ไม่ใช่ของงานนี้; ticket ยังไม่ถูกใช้"
+  },
+  {
+    "r": 139,
+    "sid": null,
+    "name": null,
+    "tid": "IT-CHK-005",
+    "ip": "CheckInController::scan -> booking confirmation / markAsUsed",
+    "desc": "ตรวจสอบว่าตั๋วสถานะ VALID ที่ผูกกับการจองรอชำระถูกปฏิเสธและบันทึกผลตรวจไม่ผ่าน",
+    "cond": "การตรวจสอบสแกน check-in, การสแกนซ้ำ และบันทึกใช้แล้วครั้งเดียว",
+    "tech": "State Transition",
+    "expdb": "มี TicketValidationLog 1 แถวที่ result=false; ticket ยังไม่ถูกใช้"
+  },
+  {
+    "r": 140,
+    "sid": null,
+    "name": null,
+    "tid": "IT-CHK-006",
+    "ip": "CheckInController::availableConcerts -> StaffConcert active assignment",
+    "desc": "ตรวจสอบว่า Staff ไม่สามารถสแกนคอนเสิร์ตที่ไม่มีการมอบหมายงานที่ยังมีผล",
+    "cond": "สิทธิ์คอนเสิร์ตของ Staff และการแบ่งหน้าประวัติการสแกน",
+    "tech": "Authorization / Security",
+    "expdb": "ไม่มี validation log และไม่มีการเปลี่ยนสถานะ ticket"
+  },
+  {
+    "r": 142,
+    "sid": null,
+    "name": null,
+    "tid": "IT-CHK-010",
+    "ip": "POST /staff/check-in/scan -> CheckInController::scan -> validation & Ticket::STATUS_VOID (EP-Invalid",
+    "desc": "ตรวจสอบ BVA ความยาว ticket_code ว่าง 0 ตัวอักษร (Min-1 = 0 < 1) ถูกปฏิเสธด้วย 422 validation โดยไม่สร้าง log",
+    "cond": "ขอบเขตความยาว ticket_code สแกน check-in BVA (1..500 ตัวอักษร)",
+    "tech": "BVA",
+    "expdb": "ไม่มี TicketValidationLog ถูกสร้าง"
+  },
+  {
+    "r": 147,
+    "sid": null,
+    "name": null,
+    "tid": "IT-CHK-011",
+    "ip": "POST /staff/check-in/scan -> CheckInController::scan -> validation & Ticket::STATUS_VOID (EP-Invalid",
+    "desc": "ตรวจสอบ BVA ความยาวรหัสสแกนเกิน 500 ตัวอักษร (501 ตัวอักษร = Max+1 > 500) ถูกปฏิเสธด้วย 422 validation โดยไม่สร้าง log",
+    "cond": "ขอบเขตความยาว ticket_code สแกน check-in BVA (1..500 ตัวอักษร)",
+    "tech": "BVA",
+    "expdb": "ไม่มี TicketValidationLog ถูกสร้าง"
+  },
+  {
+    "r": 186,
+    "sid": "ITS-PAY-03",
+    "name": "ตรวจสถานะชำระเงิน Rate Limit การลองบัตรใหม่ Gateway Return และกฎไม่คืนเงิน",
+    "tid": "IT-PAY-008",
+    "ip": "GET /bookings/{bookingId}/status -> PaymentController::status -> PaymockService::syncAttempt",
+    "desc": "ตรวจสอบว่า endpoint สถานะเรียก syncAttempt เมื่อมีรายการรอชำระที่ gateway และแปลง payment_status EXPIRED เป็น FAILED",
+    "cond": "การ sync สถานะชำระเงิน, rate limit (5/15m -> 429), retry บัตร และหน้า return",
+    "tech": "External Gateway / Fault",
+    "expdb": "attempt เปลี่ยนเป็น EXPIRED; intent กลับเป็น REQUIRES_PAYMENT_METHOD; booking ยังรอชำระต่อได้"
+  },
+  {
+    "r": 187,
+    "sid": null,
+    "name": null,
+    "tid": "IT-PAY-009",
+    "ip": "POST /payments -> PaymentController::processPayment -> checkRateLimit",
+    "desc": "ตรวจสอบว่าเมื่อผู้ใช้ชำระเงินล้มเหลวครบ 5 ครั้งใน 15 นาทีจาก IP/Device เดียวกัน ระบบบล็อกการสร้าง attempt ใหม่ด้วย 429",
+    "cond": "การ sync สถานะชำระเงิน, rate limit (5/15m -> 429), retry บัตร และหน้า return",
+    "tech": "Authorization / Security",
+    "expdb": "ไม่มีการสร้าง attempt ที่ 6"
+  },
+  {
+    "r": 188,
+    "sid": null,
+    "name": null,
+    "tid": "IT-PAY-010",
+    "ip": "POST /internal/paymock/card-retry -> PaymockCardRetryController::handle -> createGatewayCardRetry",
+    "desc": "ตรวจสอบว่าระบบตรวจ HMAC signature, ปิด attempt CREDIT_CARD เดิมเป็น FAILED, และสร้าง attempt ใหม่พร้อม checkout_url ใน intent เดิม",
+    "cond": "การ sync สถานะชำระเงิน, rate limit (5/15m -> 429), retry บัตร และหน้า return",
+    "tech": "External Gateway / Fault",
+    "expdb": "attempt เดิมเป็น FAILED(CARD_DECLINED); attempt ใหม่อยู่ใน intent เดิมมี attempt_number+1 และสถานะ PENDING"
+  },
+  {
+    "r": 189,
+    "sid": null,
+    "name": null,
+    "tid": "IT-PAY-011",
+    "ip": "GET /bookings/{bookingId}/payment-return -> PaymentController::gatewayReturn -> syncAttempt / retry_",
+    "desc": "ตรวจสอบการกลับจาก Hosted Card Checkout: กรณี retry_card=1 สร้าง attempt ใหม่แล้ว redirect ไป gateway, และกรณีสำเร็จแล้ว redirect ไป tickets.index",
+    "cond": "การ sync สถานะชำระเงิน, rate limit (5/15m -> 429), retry บัตร และหน้า return",
+    "tech": "External Gateway / Fault",
+    "expdb": "retry สร้าง attempt ใหม่ใน intent เดิม; completed สร้าง CustomerOrder และ Ticket"
+  },
+  {
+    "r": 190,
+    "sid": null,
+    "name": null,
+    "tid": "IT-PAY-012",
+    "ip": "POST /bookings/{bookingId}/cancel -> PaymentController::cancel -> non-PENDING_PAYMENT guard",
+    "desc": "ตรวจสอบกฎตั๋วที่ซื้อแล้วไม่สามารถคืนเงินได้: การจองที่ชำระเงินสำเร็จแล้ว (CONFIRMED) ไม่สามารถยกเลิกหรือคืนเงินผ่านระบบได้",
+    "cond": "ความเป็นเจ้าของ Booking, การหมดเวลา (410) และเงื่อนไขยกเลิก/ไม่คืนเงิน (409)",
+    "tech": "State Transition",
+    "expdb": "Booking ยังเป็น CONFIRMED; CustomerOrder คงอยู่; Ticket ยังเป็น valid และไม่เปลี่ยนเป็น refunded"
+  },
+  {
+    "r": 192,
+    "sid": null,
+    "name": null,
+    "tid": "IT-TKT-005",
+    "ip": "PaymentController::completePayment -> TicketController::generateTickets -> Ticket creation",
+    "desc": "ตรวจสอบการออกตั๋ว 1 ใบต่อ 1 ที่นั่ง (โซนนั่ง) หรือตาม standing_quantity (โซนยืน) พร้อม ticket_code TKT-[Code]-[6-digit], slot_no และ qr_code ไม่ซ้ำ",
+    "cond": "ความเป็นเจ้าของ E-Ticket, การแสดง QR, การแบ่งหน้า และการออกตั๋ว",
+    "tech": "API Contract",
+    "expdb": "สร้าง Ticket 3 แถว: status=valid, is_used=false, slot_no 1..3, ticket_code TKT-C000024-000001..000003, qr_code ไม่ซ้ำ"
+  },
+  {
+    "r": 195,
+    "sid": null,
+    "name": null,
+    "tid": "IT-REP-006",
+    "ip": "GET /organizer/concerts/{concertId}/check/realtime -> Organizer\\ConcertController::getRealtimeConcer",
+    "desc": "ตรวจสอบว่า endpoint realtime คืน JSON ตัวเลขยอดขาย สถานะ และผังที่นั่งรายโซนล่าสุดของคอนเสิร์ตที่เลือก",
+    "cond": "รายได้ ยอดขาย และที่นั่งคงเหลือรายคอนเสิร์ต",
+    "tech": "API Contract",
+    "expdb": "ไม่มีการเปลี่ยนแปลง DB"
+  },
+  {
+    "r": 198,
+    "sid": null,
+    "name": null,
+    "tid": "IT-CHK-008",
+    "ip": "POST /staff/check-in/scan & POST /organizer/check-in/scan -> CheckInController::scan (qr_code)",
+    "desc": "ตรวจสอบว่า Organizer และ Staff สามารถสแกนด้วยค่า qr_code (SHA-256) ของตั๋วได้ 1 ครั้ง และบันทึกผล PASS ลง TicketValidationLog",
+    "cond": "การตรวจสอบสแกน check-in, การสแกนซ้ำ และบันทึกใช้แล้วครั้งเดียว",
+    "tech": "State Transition",
+    "expdb": "Ticket.is_used=true; สร้าง TicketValidationLog 1 แถว result=true พร้อม tvl_staff_id=organizer.u_id"
+  }
+]

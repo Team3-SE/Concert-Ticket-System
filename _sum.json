@@ -1,0 +1,165 @@
+[
+  [
+    "A2=คำอธิบายสถานะ",
+    "H2=Sum",
+    "I2=Total"
+  ],
+  [
+    "A3=Not Tested",
+    "B3=ยังไม่ได้เริ่มทดสอบ",
+    "E3==COUNTIF('Test Case'!$M:$M,A3)",
+    "F3==E3/H3",
+    "H3==SUM(E3:E7)",
+    "I3==SUM(F3:F7)"
+  ],
+  [
+    "A4=Testing",
+    "B4=กำลังทดสอบอยู่",
+    "E4==COUNTIF('Test Case'!$M:$M,A4)",
+    "F4==E4/H3"
+  ],
+  [
+    "A5=Pass",
+    "B5=ทดสอบแล้ว ผลลัพธ์ถูกต้องตามที่คาดหวัง",
+    "E5==COUNTIF('Test Case'!$M:$M,A5)",
+    "F5==E5/H3"
+  ],
+  [
+    "A6=Fail",
+    "B6=ทดสอบแล้ว ผลลัพธ์ไม่ตรงตามที่คาดหวัง",
+    "E6==COUNTIF('Test Case'!$M:$M,A6)",
+    "F6==E6/H3"
+  ],
+  [
+    "A7=Defer",
+    "B7=เลื่อนการทดสอบออกไปก่อน",
+    "E7==COUNTIF('Test Case'!$M:$M,A7)",
+    "F7==E7/H3"
+  ],
+  [
+    "A11=Summary"
+  ],
+  [
+    "A13=Guest",
+    "E13=User",
+    "I13=Admin"
+  ],
+  [
+    "A14=Status",
+    "B14=Quantity of Case",
+    "C14=%",
+    "E14=Status",
+    "F14=Quantity of Case",
+    "G14=%",
+    "I14=Status",
+    "J14=Quantity of Case",
+    "K14=%"
+  ],
+  [
+    "A15=Not Tested",
+    "B15==COUNTIFS('Test Case'!$M:$M,$A15,'Test Case'!$T:$T,\"Guest\")",
+    "C15==IFERROR(B15/COUNTIF('Test Case'!$T:$T,\"Guest\"),0)",
+    "E15=Not Tested",
+    "F15==COUNTIFS('Test Case'!$M:$M,$E15,'Test Case'!$T:$T,\"User\")",
+    "G15==IFERROR(F15/COUNTIF('Test Case'!$T:$T,\"User\"),0)",
+    "I15=Not Tested",
+    "J15==COUNTIFS('Test Case'!$M:$M,$I15,'Test Case'!$T:$T,\"Admin\")",
+    "K15==IFERROR(J15/COUNTIF('Test Case'!$T:$T,\"Admin\"),0)"
+  ],
+  [
+    "A16=Testing",
+    "B16==COUNTIFS('Test Case'!$M:$M,$A16,'Test Case'!$T:$T,\"Guest\")",
+    "C16==IFERROR(B16/COUNTIF('Test Case'!$T:$T,\"Guest\"),0)",
+    "E16=Testing",
+    "F16==COUNTIFS('Test Case'!$M:$M,$E16,'Test Case'!$T:$T,\"User\")",
+    "G16==IFERROR(F16/COUNTIF('Test Case'!$T:$T,\"User\"),0)",
+    "I16=Testing",
+    "J16==COUNTIFS('Test Case'!$M:$M,$I16,'Test Case'!$T:$T,\"Admin\")",
+    "K16==IFERROR(J16/COUNTIF('Test Case'!$T:$T,\"Admin\"),0)"
+  ],
+  [
+    "A17=Pass",
+    "B17==COUNTIFS('Test Case'!$M:$M,$A17,'Test Case'!$T:$T,\"Guest\")",
+    "C17==IFERROR(B17/COUNTIF('Test Case'!$T:$T,\"Guest\"),0)",
+    "E17=Pass",
+    "F17==COUNTIFS('Test Case'!$M:$M,$E17,'Test Case'!$T:$T,\"User\")",
+    "G17==IFERROR(F17/COUNTIF('Test Case'!$T:$T,\"User\"),0)",
+    "I17=Pass",
+    "J17==COUNTIFS('Test Case'!$M:$M,$I17,'Test Case'!$T:$T,\"Admin\")",
+    "K17==IFERROR(J17/COUNTIF('Test Case'!$T:$T,\"Admin\"),0)"
+  ],
+  [
+    "A18=Fail",
+    "B18==COUNTIFS('Test Case'!$M:$M,$A18,'Test Case'!$T:$T,\"Guest\")",
+    "C18==IFERROR(B18/COUNTIF('Test Case'!$T:$T,\"Guest\"),0)",
+    "E18=Fail",
+    "F18==COUNTIFS('Test Case'!$M:$M,$E18,'Test Case'!$T:$T,\"User\")",
+    "G18==IFERROR(F18/COUNTIF('Test Case'!$T:$T,\"User\"),0)",
+    "I18=Fail",
+    "J18==COUNTIFS('Test Case'!$M:$M,$I18,'Test Case'!$T:$T,\"Admin\")",
+    "K18==IFERROR(J18/COUNTIF('Test Case'!$T:$T,\"Admin\"),0)"
+  ],
+  [
+    "A19=Defer",
+    "B19==COUNTIFS('Test Case'!$M:$M,$A19,'Test Case'!$T:$T,\"Guest\")",
+    "C19==IFERROR(B19/COUNTIF('Test Case'!$T:$T,\"Guest\"),0)",
+    "E19=Defer",
+    "F19==COUNTIFS('Test Case'!$M:$M,$E19,'Test Case'!$T:$T,\"User\")",
+    "G19==IFERROR(F19/COUNTIF('Test Case'!$T:$T,\"User\"),0)",
+    "I19=Defer",
+    "J19==COUNTIFS('Test Case'!$M:$M,$I19,'Test Case'!$T:$T,\"Admin\")",
+    "K19==IFERROR(J19/COUNTIF('Test Case'!$T:$T,\"Admin\"),0)"
+  ],
+  [
+    "A21=Organizer",
+    "E21=Staff"
+  ],
+  [
+    "A22=Status",
+    "B22=Quantity of Case",
+    "C22=%",
+    "E22=Status",
+    "F22=Quantity of Case",
+    "G22=%"
+  ],
+  [
+    "A23=Not Tested",
+    "B23==COUNTIFS('Test Case'!$M:$M,$A23,'Test Case'!$T:$T,\"Organizer\")",
+    "C23==IFERROR(B23/COUNTIF('Test Case'!$T:$T,\"Organizer\"),0)",
+    "E23=Not Tested",
+    "F23==COUNTIFS('Test Case'!$M:$M,$E23,'Test Case'!$T:$T,\"Staff\")",
+    "G23==IFERROR(F23/COUNTIF('Test Case'!$T:$T,\"Staff\"),0)"
+  ],
+  [
+    "A24=Testing",
+    "B24==COUNTIFS('Test Case'!$M:$M,$A24,'Test Case'!$T:$T,\"Organizer\")",
+    "C24==IFERROR(B24/COUNTIF('Test Case'!$T:$T,\"Organizer\"),0)",
+    "E24=Testing",
+    "F24==COUNTIFS('Test Case'!$M:$M,$E24,'Test Case'!$T:$T,\"Staff\")",
+    "G24==IFERROR(F24/COUNTIF('Test Case'!$T:$T,\"Staff\"),0)"
+  ],
+  [
+    "A25=Pass",
+    "B25==COUNTIFS('Test Case'!$M:$M,$A25,'Test Case'!$T:$T,\"Organizer\")",
+    "C25==IFERROR(B25/COUNTIF('Test Case'!$T:$T,\"Organizer\"),0)",
+    "E25=Pass",
+    "F25==COUNTIFS('Test Case'!$M:$M,$E25,'Test Case'!$T:$T,\"Staff\")",
+    "G25==IFERROR(F25/COUNTIF('Test Case'!$T:$T,\"Staff\"),0)"
+  ],
+  [
+    "A26=Fail",
+    "B26==COUNTIFS('Test Case'!$M:$M,$A26,'Test Case'!$T:$T,\"Organizer\")",
+    "C26==IFERROR(B26/COUNTIF('Test Case'!$T:$T,\"Organizer\"),0)",
+    "E26=Fail",
+    "F26==COUNTIFS('Test Case'!$M:$M,$E26,'Test Case'!$T:$T,\"Staff\")",
+    "G26==IFERROR(F26/COUNTIF('Test Case'!$T:$T,\"Staff\"),0)"
+  ],
+  [
+    "A27=Defer",
+    "B27==COUNTIFS('Test Case'!$M:$M,$A27,'Test Case'!$T:$T,\"Organizer\")",
+    "C27==IFERROR(B27/COUNTIF('Test Case'!$T:$T,\"Organizer\"),0)",
+    "E27=Defer",
+    "F27==COUNTIFS('Test Case'!$M:$M,$E27,'Test Case'!$T:$T,\"Staff\")",
+    "G27==IFERROR(F27/COUNTIF('Test Case'!$T:$T,\"Staff\"),0)"
+  ]
+]

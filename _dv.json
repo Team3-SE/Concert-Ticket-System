@@ -1,0 +1,27 @@
+[
+  {
+    "type": "list",
+    "formula1": "\"BVA,EP-Valid,EP-Invalid,Decision Table,State Transition,Error Guessing\"",
+    "sqref": "I12:I500"
+  },
+  {
+    "type": "list",
+    "formula1": "\"Positive,Negative\"",
+    "sqref": "K12:K500"
+  },
+  {
+    "type": "list",
+    "formula1": "\"Automated,Manual\"",
+    "sqref": "Q12:Q500"
+  },
+  {
+    "type": "list",
+    "formula1": "\"Not Tested,Testing,Pass,Fail,Defer\"",
+    "sqref": "R12:R500"
+  },
+  {
+    "type": "list",
+    "formula1": "\"พรไพลิน,สิรวิชญ์,ลลนา\"",
+    "sqref": "T12:T500"
+  }
+]

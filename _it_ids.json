@@ -1,0 +1,21 @@
+{
+  "IT-SEAT": "001",
+  "IT-BKG": "016",
+  "IT-EXP": "002",
+  "IT-PAY": "012",
+  "IT-WEB": "006",
+  "IT-CON": "002",
+  "IT-CHK": "016",
+  "IT-REP": "018",
+  "IT-REG": "027",
+  "IT-AUTH": "011",
+  "IT-OTP": "011",
+  "IT-PROFILE": "004",
+  "IT-ACCT": "010",
+  "IT-CAT": "008",
+  "IT-ORG": "007",
+  "IT-TKT": "005",
+  "IT-ORDER": "002",
+  "IT-ANOM": "015",
+  "IT-LEGACY": "017"
+}

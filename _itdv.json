@@ -1,0 +1,37 @@
+[
+  {
+    "type": "list",
+    "f": "\"Not Tested,Testing,Pass,Fail,Defer\"",
+    "sqref": "X12:X500"
+  },
+  {
+    "type": "list",
+    "f": "\"Automated,Manual\"",
+    "sqref": "W12:W500"
+  },
+  {
+    "type": "list",
+    "f": "\"GET,POST,PUT,PATCH,DELETE\"",
+    "sqref": "G12:G500"
+  },
+  {
+    "type": "list",
+    "f": "\"Guest (ไม่มี Token),User (Bearer Token),User (Laravel session),Admin (Bearer Token),Organ",
+    "sqref": "I12:I500"
+  },
+  {
+    "type": "list",
+    "f": "\"พรไพลิน,สิรวิชญ์,ลลนา\"",
+    "sqref": "Z12:Z500"
+  },
+  {
+    "type": "list",
+    "f": "\"API Contract,EP-Valid,EP-Invalid,BVA,State Transition,Authorization / Security,Concurrenc",
+    "sqref": "L12:L500"
+  },
+  {
+    "type": "list",
+    "f": "\"Positive,Negative\"",
+    "sqref": "M12:M500"
+  }
+]

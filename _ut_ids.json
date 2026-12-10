@@ -1,0 +1,19 @@
+{
+  "UT-CODE": "010",
+  "UT-SEAT": "007",
+  "UT-BOOK": "027",
+  "UT-INV": "007",
+  "UT-IAM": "018",
+  "UT-PAY": "036",
+  "UT-CON": "044",
+  "UT-LOCK": "008",
+  "UT-REG": "007",
+  "UT-ACCT": "008",
+  "UT-MAIL": "003",
+  "UT-USER": "010",
+  "UT-AUTH": "005",
+  "UT-ZONE": "002",
+  "UT-TKT": "007",
+  "UT-REP": "018",
+  "UT-ANOM": "006"
+}

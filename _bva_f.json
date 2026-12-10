@@ -1,0 +1,232 @@
+[
+  [
+    5,
+    "ระดับการทดสอบ",
+    "นโยบาย BVA หลังปรับเป็น 3-Value",
+    "สัดส่วนกลุ่ม",
+    "จำนวนกลุ่ม BVA",
+    "จำนวนเคส BVA",
+    "",
+    ""
+  ],
+  [
+    6,
+    "Unit Test Case",
+    "ใช้ 3-value BVA ทุกกลุ่มที่เกิดค่าได้จริง และคง 2-value ไว้เฉพาะขอบที่ไม่เกิดค่าลบ/สถานะหลังล็อก",
+    "20 กลุ่ม 3-value (รวมขอบที่ทำได้) + 2 กลุ่มคง 2-value",
+    "=COUNTIF(E13:E34, \">0\")",
+    "=COUNTIF('Unit Test Case'!$I$12:$I$500, \"BVA\")",
+    "",
+    ""
+  ],
+  [
+    7,
+    "Integration Test Case",
+    "ใช้ 3-value BVA ครบทุกกลุ่ม รวมถึงแยก Dashboard เดือน (1..12) และปี (2564..2569) ออกจากกันเป็น 6+6 จ",
+    "12 กลุ่ม 3-value + 2 กลุ่ม 3 จุด Min=Max",
+    "=COUNTIF(E39:E52, \">0\")",
+    "=COUNTIF('Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "",
+    ""
+  ],
+  [
+    8,
+    "รวมทั้งหมด (ทั้งสมุดงาน)",
+    "ครบ 3-value BVA ทุกกลุ่มที่เป็นไปได้ในโค้ดจริง (Unit 223 + Integration 190 = 413 เคส)",
+    "รวม 36 กลุ่ม BVA",
+    "=SUM(D6:D7)",
+    "=SUM(E6:E7)",
+    "",
+    ""
+  ],
+  [
+    15,
+    "3",
+    "เวลาปิดขาย sale_end_datetime (< now, T+1s / T / T-1s)",
+    "UT-CON-002, UT-CON-026, UT-CON-027",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B15, 'Unit Test Case'!$I$12:$I$500, \"BVA\")",
+    "T - 1s, T, T + 1s",
+    "ครบ 3 จุดรอบเวลาปิดขาย sale_end_datetime (< now)"
+  ],
+  [
+    16,
+    "4",
+    "เวลาเริ่มแสดง event_datetime (<= now, T+1s / T / T-1s)",
+    "UT-CON-004, UT-CON-028, UT-CON-029",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B16, 'Unit Test Case'!$I$12:$I$500, \"BVA\")",
+    "T - 1s, T, T + 1s",
+    "ครบ 3 จุดรอบเวลาเริ่มแสดง event_datetime (<= now)"
+  ],
+  [
+    17,
+    "5",
+    "อายุข้อมูลสมัครสมาชิกรอยืนยัน TTL (60 นาที)",
+    "UT-REG-006, UT-REG-007, UT-REG-005",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B17, 'Unit Test Case'!$I$12:$I$500, \"BVA\")",
+    "3599s, 3600s, 3601s",
+    "ครบ 3 จุดรอบ TTL 60 นาที (3600 วินาที)"
+  ],
+  [
+    38,
+    "ลำดับ",
+    "Condition (ตรงกับชีต Integration Test Case)",
+    "Test Case IDs",
+    "รูปแบบ BVA ที่ใช้",
+    "จำนวนเคส",
+    "จุดขอบเขตที่ทดสอบ",
+    "เหตุผล"
+  ],
+  [
+    39,
+    "1",
+    "ขอบเขตความยาวชื่อ-นามสกุลตอนสมัคร BVA (2..30 ตัวอักษร)",
+    "IT-REG-009, 014, 023, 024, 015, 016",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B39, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "1, 2, 3 และ 29, 30, 31 ตัวอักษร",
+    "เติม 3 (Min+1) และ 29 (Max-1) ครบ 6 จุดทั้ง 2 ขอบ"
+  ],
+  [
+    40,
+    "2",
+    "ขอบเขตความยาวรหัสผ่านตอนสมัคร BVA (8..32 ตัวอักษร)",
+    "IT-REG-008, 011, 025, 026, 012, 013",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B40, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "7, 8, 9 และ 31, 32, 33 ตัวอักษร",
+    "เติม 9 (Min+1) และ 31 (Max-1) ครบ 6 จุดทั้ง 2 ขอบ"
+  ],
+  [
+    41,
+    "3",
+    "ขอบเขตความยาวเบอร์โทรตอนสมัคร BVA (ความยาวคงที่ Min=Max=10 หลัก)",
+    "IT-REG-017, IT-REG-020, IT-REG-021",
+    "3 จุด (ค่าคงที่ Min=Max=10)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B41, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "9, 10, 11 หลัก",
+    "ความยาวบังคับ 10 หลักพอดี มีครบ 3 จุด (9, 10, 11)"
+  ],
+  [
+    42,
+    "4",
+    "ขอบเขตคูลดาวน์ส่งลิงก์ยืนยันอีเมลซ้ำ BVA (60s)",
+    "IT-REG-010, IT-REG-019, IT-REG-027",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B42, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "59s, 60s, 61s",
+    "เติม T + 61s ครบ 3 จุดรอบคูลดาวน์ 60 วินาที"
+  ],
+  [
+    43,
+    "5",
+    "ขอบเขตความยาวรหัส OTP รีเซ็ตรหัสผ่าน BVA (ความยาวคงที่ Min=Max=6 หลัก)",
+    "IT-OTP-005, IT-OTP-009, IT-OTP-008",
+    "3 จุด (ค่าคงที่ Min=Max=6)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B43, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "5, 6, 7 หลัก",
+    "ความยาวบังคับ 6 หลักพอดี มีครบ 3 จุด (5, 6, 7)"
+  ],
+  [
+    44,
+    "6",
+    "ขอบเขตเวลายืนยัน OTP รีเซ็ตรหัสผ่าน BVA (15 นาที)",
+    "IT-OTP-006, IT-OTP-007, IT-OTP-011",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B44, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "T + 1s, T, T - 1s",
+    "เติม T - 1s (เลยเวลา 1 วินาที) ครบ 3 จุดรอบเวลา 15 นาที"
+  ],
+  [
+    45,
+    "7",
+    "ขอบเขตจำนวนบัตรต่อการจอง BVA (1..max_ticket_per_order)",
+    "IT-BKG-008, 009, 015, 016, 010, 011",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B45, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "0, 1, 2, 3, 4, 5 ใบ",
+    "เติม 2 (Min+1) และ 3 (Max-1) ครบ 6 จุดจากช่วง 1..4 ใบ"
+  ],
+  [
+    46,
+    "8",
+    "ขอบเขตความยาว ticket_code สแกน check-in BVA (1..500 ตัวอักษร)",
+    "IT-CHK-010, 012, 015, 016, 013, 011",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B46, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "0, 1, 2, 499, 500, 501 ตัวอักษร",
+    "เติม 2 (Min+1) และ 499 (Max-1) ครบ 6 จุดจาก rule required|max:500"
+  ],
+  [
+    47,
+    "9",
+    "ขอบเขตเดือน Dashboard BVA (month 1..12)",
+    "IT-REP-007, 008, 011, 012, 013, 003",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B47, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "0, 1, 2 และ 11, 12, 13",
+    "แยกจากตัวแปรปี และทดสอบครบ 6 จุดรอบเดือน 1..12"
+  ],
+  [
+    48,
+    "10",
+    "ขอบเขตปี พ.ศ. Dashboard BVA (year 2564..2569)",
+    "IT-REP-014, 015, 016, 017, 009, 018",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B48, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "2563, 2564, 2565 และ 2568, 2569, 2570",
+    "แยกจากตัวแปรเดือน และทดสอบครบ 6 จุดรอบปี 2564..2569"
+  ],
+  [
+    49,
+    "11",
+    "ขอบเขตความยาว resolution_note BVA (1..5000 ตัวอักษร)",
+    "IT-ANOM-006, 010, 013, 014, 012, 011",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B49, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "0, 1, 2 และ 4999, 5000, 5001 ตัวอักษร",
+    "เติม 2 (Min+1) และ 4999 (Max-1) ครบ 6 จุดจาก min:1|max:5000"
+  ],
+  [
+    50,
+    "12",
+    "ขอบเขตขนาดไฟล์หลักฐานความผิดปกติ BVA (<= 10240 KB)",
+    "IT-ANOM-015, IT-ANOM-007, IT-ANOM-008",
+    "3-value BVA (ขอบบน)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B50, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "10239 KB, 10240 KB, 10241 KB",
+    "เติม 10239 KB (Max-1) ครบ 3 จุดรอบ max:10240 KB"
+  ],
+  [
+    51,
+    "13",
+    "ขอบเขตขนาดไฟล์อัปโหลด banner ระบบเดิม BVA (<= 3072 KB)",
+    "IT-LEGACY-016, IT-LEGACY-012, IT-LEGACY-013",
+    "3-value BVA (ขอบบน)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B51, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "3071 KB, 3072 KB, 3073 KB",
+    "เติม 3071 KB (Max-1) ครบ 3 จุดรอบ max:3072 KB"
+  ],
+  [
+    52,
+    "14",
+    "ขอบเขตขนาดไฟล์อัปโหลด seat_map ระบบเดิม BVA (<= 5120 KB)",
+    "IT-LEGACY-017, IT-LEGACY-014, IT-LEGACY-015",
+    "3-value BVA (ขอบบน)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B52, 'Integration Test Case'!$L$12:$L$500, \"BVA\")",
+    "5119 KB, 5120 KB, 5121 KB",
+    "เติม 5119 KB (Max-1) ครบ 3 จุดรอบ max:5120 KB"
+  ],
+  [
+    53,
+    "",
+    "รวมกลุ่มและเคส BVA ในชีต Integration Test Case",
+    "14 กลุ่ม",
+    "",
+    "=SUM(E39:E52)",
+    "",
+    ""
+  ]
+]

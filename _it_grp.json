@@ -1,0 +1,442 @@
+[
+  {
+    "sid": "ITS-SEAT-01",
+    "name": "อ่านสถานะที่นั่งปัจจุบันจากฐานข้อมูล",
+    "n": 1,
+    "last": "IT-SEAT-001",
+    "first": "IT-SEAT-001",
+    "targets": [
+      "routes/web.php -> BookingController::getSeatStatus -> Concert/Zone/Seat -> database"
+    ]
+  },
+  {
+    "sid": "ITS-BKG-01",
+    "name": "สร้างการจองที่นั่งและล็อกที่นั่งอย่างครบถ้วน",
+    "n": 1,
+    "last": "IT-BKG-001",
+    "first": "IT-BKG-001",
+    "targets": [
+      "POST /bookings -> BookingController::reserveBooking/createBookingRecords -> Booking/Seat/B"
+    ]
+  },
+  {
+    "sid": "ITS-BKG-02",
+    "name": "ปฏิเสธการจองที่นั่งที่ถูกล็อกหรือขายแล้ว",
+    "n": 1,
+    "last": "IT-BKG-002",
+    "first": "IT-BKG-002",
+    "targets": [
+      "POST /bookings -> BookingController::lockSeatedReservation -> Seat validation/active lock "
+    ]
+  },
+  {
+    "sid": "ITS-BKG-03",
+    "name": "จองบัตรยืนภายในและเกินจำนวนคงเหลือ",
+    "n": 2,
+    "last": "IT-BKG-004",
+    "first": "IT-BKG-003",
+    "targets": [
+      "POST /bookings -> BookingController::lockStandingReservation -> ZoneInventory::available",
+      "POST /bookings -> BookingController::lockStandingReservation -> ZoneInventory::lockForZone"
+    ]
+  },
+  {
+    "sid": "ITS-BKG-04",
+    "name": "หมดอายุการจองและคืนจำนวนบัตรที่พักไว้",
+    "n": 2,
+    "last": "IT-EXP-002",
+    "first": "IT-EXP-001",
+    "targets": [
+      "GET /payment -> PaymentController::index/expireBooking -> Booking::releaseSeats -> Seat/Se",
+      "GET /payment -> PaymentController::index/expireBooking -> Booking::releaseSeats -> ZoneInv"
+    ]
+  },
+  {
+    "sid": "ITS-PAY-01",
+    "name": "สร้างรายการชำระเงินผ่าน PayMock และบันทึกผลจาก Gateway",
+    "n": 2,
+    "last": "IT-PAY-002",
+    "first": "IT-PAY-001",
+    "targets": [
+      "POST /payments -> PaymentController::store/ensureGatewayAttempt -> PaymockService::createA",
+      "POST /payments -> PaymentController::store/processPayment/ensureGatewayAttempt -> PaymockS"
+    ]
+  },
+  {
+    "sid": "ITS-WEB-01",
+    "name": "ประมวลผล Webhook การชำระเงินที่ถูกต้องเพียงครั้งเดียว",
+    "n": 2,
+    "last": "IT-WEB-002",
+    "first": "IT-WEB-001",
+    "targets": [
+      "POST /webhooks/paymock -> PaymentWebhookReceipt idempotency -> PaymockService::handleWebho",
+      "POST /webhooks/paymock -> PaymockWebhookController -> PaymockService::verifySignature/hand"
+    ]
+  },
+  {
+    "sid": "ITS-WEB-02",
+    "name": "ปฏิเสธลายเซ็น Webhook และยอดชำระที่ขัดแย้ง",
+    "n": 4,
+    "last": "IT-WEB-006",
+    "first": "IT-WEB-003",
+    "targets": [
+      "POST /webhooks/paymock -> PaymockService::handleWebhook/applyResult (FAILED, EXPIRED, LATE",
+      "POST /webhooks/paymock -> PaymockService::handleWebhook/applyResult -> SystemAnomaly and p",
+      "POST /webhooks/paymock -> PaymockWebhookController::handle -> PaymockService::verifySignat"
+    ]
+  },
+  {
+    "sid": "ITS-CON-01",
+    "name": "ลบคอนเสิร์ตของผู้จัดก่อนเริ่มขาย",
+    "n": 2,
+    "last": "IT-CON-002",
+    "first": "IT-CON-001",
+    "targets": [
+      "DELETE /organizer/concerts/{concertId} -> ConcertManagementController::destroy -> Concert:",
+      "DELETE /organizer/concerts/{concertId} -> ConcertManagementController::destroy -> owned Co"
+    ]
+  },
+  {
+    "sid": "ITS-CHK-01",
+    "name": "รับตั๋วที่ถูกต้องและบันทึกผลเช็กอิน",
+    "n": 1,
+    "last": "IT-CHK-001",
+    "first": "IT-CHK-001",
+    "targets": [
+      "POST /staff/check-in/scan -> CheckInController::scan -> Ticket/Booking/Zone/TicketValidati"
+    ]
+  },
+  {
+    "sid": "ITS-CHK-02",
+    "name": "ปฏิเสธการสแกนซ้ำหรือตั๋วไม่ตรง",
+    "n": 2,
+    "last": "IT-CHK-003",
+    "first": "IT-CHK-002",
+    "targets": [
+      "POST /staff/check-in/scan -> CheckInController::scan -> Ticket zone/concert constraint + d",
+      "POST /staff/check-in/scan -> CheckInController::scan -> locked Ticket row / TicketValidati"
+    ]
+  },
+  {
+    "sid": "ITS-REP-01",
+    "name": "แสดงตัวเลขยอดขายของผู้จัดตามช่วงรายงาน",
+    "n": 2,
+    "last": "IT-REP-002",
+    "first": "IT-REP-001",
+    "targets": [
+      "GET /organizer/dashboard -> DashboardController::index -> OrganizerDashboardService::getDa"
+    ]
+  },
+  {
+    "sid": "ITS-REG-01",
+    "name": "สมัครสมาชิก ยืนยันอีเมล และจัดการข้อมูลสมัครหมดอายุ",
+    "n": 27,
+    "last": "IT-REG-018",
+    "first": "IT-REG-001",
+    "targets": [
+      "AuthController::register -> PendingRegistration::hasEmail",
+      "AuthController::register -> PendingRegistration::store/send",
+      "AuthController::register -> Validator / PendingRegistration / Notification",
+      "EmailVerificationController::confirm -> PendingRegistration::find",
+      "EmailVerificationController::resend -> session cooldown / PendingRegistration::send",
+      "EmailVerificationController::verify -> AppUser::create / Auth",
+      "EmailVerificationController::verify -> PendingRegistration::find",
+      "POST /auth/register -> AuthController::register -> name (2..30) & phone (^0[0-9]{9}$) BVA ",
+      "POST /auth/register -> AuthController::register -> name BVA (2..30 chars)",
+      "POST /auth/register -> AuthController::register -> password BVA (8..32 chars + complexity)",
+      "POST /auth/register -> AuthController::register -> password BVA (8..32 chars)",
+      "POST /auth/register -> AuthController::register -> phone exact 10 digits BVA",
+      "POST /auth/register -> AuthController::register -> phone length (9 vs 10 vs 11) & prefix",
+      "POST /auth/register -> AuthController::register -> unique email/phone",
+      "POST /email/resend -> EmailVerificationController::resend -> 60s cooldown BVA",
+      "POST /email/resend -> EmailVerificationController::resend -> 60s cooldown BVA (59s vs 60s)"
+    ]
+  },
+  {
+    "sid": "ITS-AUTH-01",
+    "name": "เข้าสู่ระบบด้วยข้อมูลที่รองรับและยกเลิก Session เมื่อลงชื่อออก",
+    "n": 4,
+    "last": "IT-AUTH-004",
+    "first": "IT-AUTH-001",
+    "targets": [
+      "AuthController::login -> AppUser lookup by phone / redirectTarget",
+      "AuthController::login -> AppUser::isBanned",
+      "AuthController::login -> username lookup / AppUser::homeUrl",
+      "AuthController::logout -> Laravel Auth/session"
+    ]
+  },
+  {
+    "sid": "ITS-OTP-01",
+    "name": "ขอ ตรวจสอบ และใช้ OTP รีเซ็ตรหัสผ่าน",
+    "n": 11,
+    "last": "IT-OTP-011",
+    "first": "IT-OTP-001",
+    "targets": [
+      "POST /password/reset -> PasswordResetController::verifiedState -> 15m reset window BVA",
+      "POST /password/verify & /password/reset -> PasswordResetController::verifyCode/verifiedSta",
+      "PasswordResetController + PasswordResetOtp -> AppUser",
+      "PasswordResetController::cannotReset -> AppUser::isStaff",
+      "PasswordResetController::sendCode -> PasswordResetOtp / Notification",
+      "PasswordResetController::verifiedState -> reset"
+    ]
+  },
+  {
+    "sid": "ITS-PROFILE-01",
+    "name": "แก้ไขโปรไฟล์และรหัสผ่านของลูกค้า",
+    "n": 4,
+    "last": "IT-PROFILE-004",
+    "first": "IT-PROFILE-001",
+    "targets": [
+      "ProfileController::update -> UserController::updateProfile",
+      "UserController::changePassword -> Hash::check",
+      "UserController::changePassword -> Hash::make",
+      "UserController::updateProfile -> unique phone validation"
+    ]
+  },
+  {
+    "sid": "ITS-ACCT-01",
+    "name": "เชิญ Organizer/Admin และตั้งรหัสผ่านบัญชี",
+    "n": 7,
+    "last": "IT-ACCT-007",
+    "first": "IT-ACCT-001",
+    "targets": [
+      "AccountInvitationController -> PendingAccountInvitation -> PasswordSetupController",
+      "AccountInvitationController -> PendingAccountInvitation / Notification",
+      "AccountInvitationController::store -> request validation",
+      "PasswordSetupController::completePendingInvitation -> organization uniqueness",
+      "PasswordSetupController::completePendingInvitation -> transaction",
+      "PasswordSetupController::store -> PendingAccountInvitation::find",
+      "routes/admin.php role:ADMIN middleware"
+    ]
+  },
+  {
+    "sid": "ITS-CAT-01",
+    "name": "เรียกดู ค้นหา แนะนำ และเปิดคอนเสิร์ตสาธารณะ",
+    "n": 6,
+    "last": "IT-CAT-008",
+    "first": "IT-CAT-001",
+    "targets": [
+      "BookingController::showConcertDetail -> User ConcertController::getConcertDetail",
+      "User ConcertController::index -> publicConcerts",
+      "User ConcertController::index/searchConcert -> searchQuery",
+      "User ConcertController::suggest",
+      "User ConcertController::suggest -> searchConcert(limit=6)"
+    ]
+  },
+  {
+    "sid": "ITS-ORG-01",
+    "name": "รายการคอนเสิร์ต คำแนะนำ และการเปลี่ยนสถานะของ Organizer",
+    "n": 7,
+    "last": "IT-ORG-007",
+    "first": "IT-ORG-001",
+    "targets": [
+      "ConcertController::buildOwnedConcertQuery -> status route",
+      "ConcertManagementController::index -> organization/status/search query",
+      "ConcertManagementController::index -> request validation",
+      "ConcertManagementController::suggest",
+      "ConcertManagementController::suggest -> buildOwnedConcertQuery",
+      "Organizer ConcertController::updateStatus -> status config",
+      "Organizer ConcertController::updateStatus -> targetStatus guard"
+    ]
+  },
+  {
+    "sid": "ITS-TKT-01",
+    "name": "อ่านตั๋วอิเล็กทรอนิกส์โดยตรวจสอบเจ้าของและสถานะ",
+    "n": 3,
+    "last": "IT-TKT-003",
+    "first": "IT-TKT-001",
+    "targets": [
+      "TicketController::show -> Ticket::STATUS_VALID filter",
+      "TicketController::show -> owner filter / QR generation",
+      "TicketController::show -> whereHas booking customer"
+    ]
+  },
+  {
+    "sid": "ITS-ORDER-01",
+    "name": "แสดงเฉพาะประวัติคำสั่งซื้อของลูกค้าที่เข้าสู่ระบบ",
+    "n": 2,
+    "last": "IT-ORDER-002",
+    "first": "IT-ORDER-001",
+    "targets": [
+      "OrderController::history -> CustomerOrder/Booking ownership",
+      "OrderController::history -> paginate(10)"
+    ]
+  },
+  {
+    "sid": "ITS-PAY-02",
+    "name": "ตรวจสอบเจ้าของรายการชำระเงิน การลองใหม่ และการยกเลิก",
+    "n": 5,
+    "last": "IT-PAY-007",
+    "first": "IT-PAY-003",
+    "targets": [
+      "PaymentController::cancel -> Booking::releaseSeats",
+      "PaymentController::cancel -> latestAttempt(PENDING)",
+      "PaymentController::store -> checkExpiry/expireBooking",
+      "PaymentController::store -> findOwnBooking",
+      "PaymentController::store -> supersede changed attempt / newAttempt"
+    ]
+  },
+  {
+    "sid": "ITS-REP-02",
+    "name": "ตรวจสอบขอบเขตช่วงรายงานและตัวเลขในช่วงที่ไม่มีข้อมูล",
+    "n": 13,
+    "last": "IT-REP-004",
+    "first": "IT-REP-003",
+    "targets": [
+      "DashboardController::index -> month/year clamping / OrganizerDashboardService",
+      "GET /organizer/dashboard -> DashboardController::index -> month (1..12) & year (2564..2569",
+      "GET /organizer/dashboard -> DashboardController::index -> month/year exact Min & Max BVA",
+      "OrganizerDashboardService::getDashboardData -> zero-denominator metrics"
+    ]
+  },
+  {
+    "sid": "ITS-ANOM-01",
+    "name": "กรองและจัดการรายงานเหตุผิดปกติพร้อมบันทึกประวัติ",
+    "n": 15,
+    "last": "IT-ANOM-009",
+    "first": "IT-ANOM-001",
+    "targets": [
+      "AnomalyReportController::acknowledge -> AnomalyReportService::acknowledge",
+      "AnomalyReportController::index -> AnomalyReportService::getReports",
+      "AnomalyReportController::resolve -> transaction / Storage / attachment",
+      "AnomalyReportService::resolve -> status transition guard",
+      "AnomalyReportService::suspendUser -> AppUser / AuditLog transaction",
+      "POST /admin/anomaly-report/{id}/resolve -> AnomalyReportController::resolve -> evidence ma",
+      "POST /admin/anomaly-report/{id}/resolve -> AnomalyReportController::resolve -> evidence mi",
+      "POST /admin/anomaly-report/{id}/resolve -> AnomalyReportController::resolve -> resolution_",
+      "POST /admin/anomaly-report/{id}/resolve -> AnomalyReportController::resolve -> validation "
+    ]
+  },
+  {
+    "sid": "ITS-CHK-03",
+    "name": "ปฏิเสธการสแกนตั๋วผิดคอนเสิร์ต การจองค้าง หรือไม่มีการมอบหมาย",
+    "n": 10,
+    "last": "IT-CHK-011",
+    "first": "IT-CHK-004",
+    "targets": [
+      "CheckInController::availableConcerts -> StaffConcert active assignment",
+      "CheckInController::scan -> availableConcerts / ticket zone constraint",
+      "CheckInController::scan -> booking confirmation / markAsUsed",
+      "POST /staff/check-in/scan -> CheckInController::scan -> validation & Ticket::STATUS_VOID ("
+    ]
+  },
+  {
+    "sid": "ITS-LEGACY-01",
+    "name": "บันทึกการแก้ไขคอนเสิร์ต โซน ผังที่นั่ง และรูปภาพผ่าน Route เดิม",
+    "n": 17,
+    "last": "IT-LEGACY-015",
+    "first": "IT-LEGACY-001",
+    "targets": [
+      "ConcertImageController::applyZoneChanges -> ZoneInventory::create",
+      "ConcertImageController::planZoneChanges -> zoneHasActivity delete guard",
+      "ConcertImageController::planZoneChanges/applyZoneChanges -> locked zone structure guard",
+      "ConcertImageController::planZoneChanges/applyZoneChanges/generateSeats",
+      "ConcertImageController::update -> Concert fill/save transaction",
+      "ConcertImageController::update -> bookings exists code guard",
+      "ConcertImageController::update -> sale_end_datetime validation",
+      "ConcertImageController::upload -> Storage / poster_path",
+      "ConcertImageController::upload -> image/mimes/max validation",
+      "ConcertImageController::upload -> seat_map_image_path",
+      "POST /manage/images/{concertId}/banner -> ConcertImageController::upload -> max 3072KB BVA",
+      "POST /manage/images/{concertId}/seat_map -> ConcertImageController::upload -> max 5120KB B",
+      "POST /manage/images/{concertId}/{type} -> ConcertImageController::upload -> type & maxKB B"
+    ]
+  },
+  {
+    "sid": "ITS-AUTH-02",
+    "name": "ตรวจรหัสผ่านผิด สิทธิ์ Role ระหว่างทาง การ Hash และสิทธิ์ผู้ใช้ถูกแบน",
+    "n": 7,
+    "last": "IT-AUTH-011",
+    "first": "IT-AUTH-005",
+    "targets": [
+      "EmailVerificationController::verify + UserController::changePassword + PasswordSetupContro",
+      "POST /auth/login -> AuthController::login -> Hash::check / session",
+      "POST /auth/login -> AuthController::login -> blank password_hash guard",
+      "POST /bookings -> BookingController::createBooking/validateBookingSecurity + POST /passwor",
+      "routes/* -> EnsureRole middleware across USER / ORGANIZER / STAFF / ADMIN"
+    ]
+  },
+  {
+    "sid": "ITS-CAT-02",
+    "name": "แสดงหน้า Home คอนเสิร์ต กรองสถานะ และค้นหาด้วยวันที่",
+    "n": 2,
+    "last": "IT-CAT-007",
+    "first": "IT-CAT-006",
+    "targets": [
+      "GET / -> HomeController::index -> ConcertController::getConcertList + highlights",
+      "GET /concerts -> User\\ConcertController::index -> scopeWhereDisplayStatus + parseDateKeywo"
+    ]
+  },
+  {
+    "sid": "ITS-BKG-05",
+    "name": "ตรวจเงื่อนไขหน้าจอง จำกัดจำนวนต่อคำสั่งซื้อ และกันจองซ้อน",
+    "n": 12,
+    "last": "IT-BKG-011",
+    "first": "IT-BKG-005",
+    "targets": [
+      "GET /booking -> BookingController::showBooking -> Concert::canBook + classifySeatLabels",
+      "POST /bookings -> BookingController::createBooking -> SeatLockLog unique active_seat_id (4",
+      "POST /bookings -> BookingController::reserveBooking -> max_ticket_per_order / canBook / zo",
+      "POST /bookings -> BookingController::reserveBooking -> max_ticket_per_order BVA",
+      "POST /bookings -> BookingController::reserveBooking -> max_ticket_per_order BVA (0, 1, max"
+    ]
+  },
+  {
+    "sid": "ITS-PAY-03",
+    "name": "ตรวจสถานะชำระเงิน Rate Limit การลองบัตรใหม่ Gateway Return และกฎไม่คืนเงิน",
+    "n": 5,
+    "last": "IT-PAY-012",
+    "first": "IT-PAY-008",
+    "targets": [
+      "GET /bookings/{bookingId}/payment-return -> PaymentController::gatewayReturn -> syncAttemp",
+      "GET /bookings/{bookingId}/status -> PaymentController::status -> PaymockService::syncAttem",
+      "POST /bookings/{bookingId}/cancel -> PaymentController::cancel -> non-PENDING_PAYMENT guar",
+      "POST /internal/paymock/card-retry -> PaymockCardRetryController::handle -> createGatewayCa",
+      "POST /payments -> PaymentController::processPayment -> checkRateLimit"
+    ]
+  },
+  {
+    "sid": "ITS-TKT-02",
+    "name": "แสดงรายการตั๋วของฉันและการออกตั๋วเมื่อชำระเงินสำเร็จ",
+    "n": 2,
+    "last": "IT-TKT-005",
+    "first": "IT-TKT-004",
+    "targets": [
+      "GET /tickets -> TicketController::index -> CustomerOrder/Booking/Ticket query",
+      "PaymentController::completePayment -> TicketController::generateTickets -> Ticket creation"
+    ]
+  },
+  {
+    "sid": "ITS-REP-03",
+    "name": "ตรวจสอบยอดขาย จำนวนตั๋วที่ขาย ที่นั่งคงเหลือ และผังรายคอนเสิร์ต",
+    "n": 3,
+    "last": "IT-REP-006",
+    "first": "IT-REP-005",
+    "targets": [
+      "GET /organizer/concerts/{concertId}/check -> Organizer\\ConcertController::checkConcert",
+      "GET /organizer/concerts/{concertId}/check/realtime -> Organizer\\ConcertController::getReal"
+    ]
+  },
+  {
+    "sid": "ITS-CHK-04",
+    "name": "หน้าตรวจสอบสิทธิ์เข้างาน ประวัติการสแกน และสแกนด้วย QR Code",
+    "n": 3,
+    "last": "IT-CHK-008",
+    "first": "IT-CHK-007",
+    "targets": [
+      "GET /staff/check-in and GET /organizer/check-in -> CheckInController::staff/organizer",
+      "POST /staff/check-in/scan & POST /organizer/check-in/scan -> CheckInController::scan (qr_c"
+    ]
+  },
+  {
+    "sid": "ITS-ACCT-02",
+    "name": "สิทธิ์เข้าหน้าจัดการผู้ใช้ หน้าตั้งรหัสผ่าน และการผูกองค์กรให้ Organizer",
+    "n": 3,
+    "last": "IT-ACCT-009",
+    "first": "IT-ACCT-008",
+    "targets": [
+      "GET /account/set-password/{token} & POST /admin/mock/users/invitations (assign organizatio",
+      "GET /admin/users and GET /admin/mock/users -> Admin\\UserController::index/mock"
+    ]
+  }
+]

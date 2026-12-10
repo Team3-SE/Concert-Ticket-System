@@ -1,0 +1,86 @@
+{
+  "22": {
+    "tid": "UT-SEAT-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Venue & Inventory",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Models/SeatTest.php::te",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "29": {
+    "tid": "UT-BOOK-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Booking",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Models/BookingTest.php:",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "83": {
+    "tid": "UT-LOCK-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Booking",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Services/SeatLockServic",
+    "remark": "Redis TTL รวมเวลา grace period ชำระเงิน 2 นาทีตามโค้ด ส่วนเวลาหมดอายุใน DB ยังคง"
+  },
+  "91": {
+    "tid": "UT-REG-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Identity & Access",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Services/PendingRegistr",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "98": {
+    "tid": "UT-ACCT-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Organization, Identity & Access",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Services/PendingAccount",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "106": {
+    "tid": "UT-IAM-004",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Identity & Access",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Services/PasswordResetO",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "124": {
+    "tid": "UT-USER-003",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Identity & Access",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Models/AppUserTest.php:",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "136": {
+    "tid": "UT-CON-006",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Concert",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/ConcertDisplayStatusTes",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "167": {
+    "tid": "UT-ZONE-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Venue & Inventory",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Models/ZoneTest.php::te",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "182": {
+    "tid": "UT-PAY-004",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Order & Payment",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Controllers/PaymentCont",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "204": {
+    "tid": "UT-TKT-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Ticketing",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Models/TicketTest.php::",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  },
+  "229": {
+    "tid": "UT-ANOM-001",
+    "srsd": "Source Code + RTM - Master + Usecase - REQ v3",
+    "mod": "Monitoring (Anomaly)",
+    "ref": "เสนอให้จัดทำภายหลัง (ยังไม่มีใน source code): tests/Unit/Models/SystemAnomalyTes",
+    "remark": "เป็นเอกสารกรณีทดสอบตามแผน: ยังไม่มีเมธอดทดสอบอัตโนมัติใน repository และยังไม่ได้"
+  }
+}

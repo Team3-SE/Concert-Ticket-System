@@ -1,0 +1,282 @@
+[
+  [
+    12,
+    "ลำดับ",
+    "Condition (ตรงกับชีต Unit Test Case)",
+    "Test Case IDs",
+    "รูปแบบ BVA ที่ใช้",
+    "จำนวนเคส",
+    "จุดขอบเขตที่ทดสอบ",
+    "เหตุผล"
+  ],
+  [
+    13,
+    "1",
+    "การหมดอายุ Booking (PENDING_PAYMENT & expiry_time < now, 10 นาที)",
+    "UT-BOOK-001, UT-BOOK-007, UT-BOOK-002",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B13, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "T - 1s, T, T + 1s",
+    "ครบ 3 จุดรอบเวลาหมดอายุ T ของ Carbon::isPast() (< now)"
+  ],
+  [
+    14,
+    "2",
+    "เวลาเปิดขาย sale_start_datetime (> now, T+1s / T / T-1s)",
+    "UT-CON-012, UT-CON-024, UT-CON-025",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B14, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "T + 1s, T, T - 1s",
+    "ครบ 3 จุดรอบเวลาเปิดขาย sale_start_datetime"
+  ],
+  [
+    15,
+    "3",
+    "เวลาปิดขาย sale_end_datetime (< now, T+1s / T / T-1s)",
+    "UT-CON-002, UT-CON-026, UT-CON-027",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B15, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "T - 1s, T, T + 1s",
+    "ครบ 3 จุดรอบเวลาปิดขาย sale_end_datetime (< now)"
+  ],
+  [
+    16,
+    "4",
+    "เวลาเริ่มแสดง event_datetime (<= now, T+1s / T / T-1s)",
+    "UT-CON-004, UT-CON-028, UT-CON-029",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B16, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "T - 1s, T, T + 1s",
+    "ครบ 3 จุดรอบเวลาเริ่มแสดง event_datetime (<= now)"
+  ],
+  [
+    17,
+    "5",
+    "อายุข้อมูลสมัครสมาชิกรอยืนยัน TTL (60 นาที)",
+    "UT-REG-006, UT-REG-007, UT-REG-005",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B17, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "3599s, 3600s, 3601s",
+    "ครบ 3 จุดรอบ TTL 60 นาที (3600 วินาที)"
+  ],
+  [
+    18,
+    "6",
+    "อายุ Token คำเชิญบัญชี TTL (60 นาที)",
+    "UT-ACCT-006, UT-ACCT-008, UT-ACCT-007",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B18, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "3599s, 3600s, 3601s",
+    "ครบ 3 จุดรอบ TTL 60 นาที (3600 วินาที)"
+  ],
+  [
+    19,
+    "7",
+    "อายุรหัส OTP TTL (expires_at <= now, 600s)",
+    "UT-IAM-010, UT-IAM-011, UT-IAM-003",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B19, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "T+599s, T+600s, T+601s",
+    "ครบ 3 จุดรอบอายุ OTP 10 นาที (expires_at <= now)"
+  ],
+  [
+    20,
+    "8",
+    "ขอบเขตค่าต่ำสุด expires_in ของ Gateway (>= 60s)",
+    "UT-PAY-015, UT-PAY-016, UT-PAY-017",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B20, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "59s, 60s, 61s",
+    "ครบ 3 จุดรอบค่าต่ำสุด expires_in >= 60s"
+  ],
+  [
+    21,
+    "9",
+    "การตรวจสอบจำนวนบัตรยืน (standing_quantity > 0)",
+    "UT-BOOK-004, UT-BOOK-005, UT-BOOK-012",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B21, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "0, 1, 2",
+    "ครบ 3 จุดรอบเกณฑ์ > 0 (standing_quantity)"
+  ],
+  [
+    22,
+    "10",
+    "ช่วงปี ค.ศ. ของคำค้นวันที่ (1900..2200)",
+    "UT-CON-015..UT-CON-020",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B22, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "1899, 1900, 1901 และ 2199, 2200, 2201",
+    "ครบ 6 จุดทั้งขอบล่าง 1900 และขอบบน 2200"
+  ],
+  [
+    23,
+    "11",
+    "ช่วงตัวเลขรหัสคอนเสิร์ต (1..999999 / 1..6 หลัก)",
+    "UT-CODE-003..UT-CODE-009",
+    "3-value BVA (2 ขอบ + A000000)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B23, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "A0, A000000, A1, A2, A999998, A999999, A1000000",
+    "ครบ 6 จุด (1..999999) + A000000 กันแปลงเป็น C000000"
+  ],
+  [
+    24,
+    "12",
+    "ขอบเขตเวลาคลาดเคลื่อน timestamp ของ Webhook (abs(now - t) <= 300s)",
+    "UT-PAY-009, 014, 010, 025, 024, 023",
+    "3-value BVA (2 ฝั่งสมมาตร)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B24, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "T-301..-299 และ T+299..+301",
+    "ครบ 3 จุดทั้งฝั่งอดีตและอนาคตของ abs(now - t) <= 300s"
+  ],
+  [
+    25,
+    "13",
+    "จำนวนคำค้นหาสูงสุด (1..5 คำ)",
+    "UT-CON-014, 021, 043, 044, 022, 023",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B25, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "0, 1, 2, 4, 5, 6 คำ",
+    "เติม 2 และ 4 คำให้ครบ 6 จุดสำหรับช่วง 1..5 คำ"
+  ],
+  [
+    26,
+    "14",
+    "เกณฑ์ความคลาดเคลื่อนยอดชำระ applyResult (abs(paid - amount) <= 0.009)",
+    "UT-PAY-032, 018, 013, 033, 034, 035",
+    "3-value BVA (2 ฝั่งสมมาตร)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B26, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "1000.008..1000.010 และ 999.990..999.992",
+    "ครบ 3 จุดทั้งฝั่งจ่ายเกิน (+) และจ่ายขาด (-) ของ abs(paid - amount) <= 0.009"
+  ],
+  [
+    27,
+    "15",
+    "เวลานับถอยหลังและคูลดาวน์ OTP (secondsLeft / cooldownLeft, 60s)",
+    "UT-IAM-014, 016, 005, 012, 013, 017",
+    "3-value BVA (2 เมธอด)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B27, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "secondsLeft(599/600/601s) และ cooldownLeft(59/60/61s)",
+    "เติม secondsLeft ที่ 600s และ cooldownLeft ที่ 61s ให้ครบ 3 จุดทั้งสองเมธอด"
+  ],
+  [
+    28,
+    "16",
+    "ค่าขีดแบ่งความสว่างสีข้อความ luminance (threshold 150)",
+    "UT-REP-004, UT-REP-006, UT-REP-018",
+    "3-value BVA (ขอบเดียว)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B28, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "149 (#959595), 150 (#969696), 151 (#979797)",
+    "เติม luminance=151 ให้ครบ 3 จุดรอบเส้นแบ่ง >= 150"
+  ],
+  [
+    29,
+    "17",
+    "ลำดับเลขรหัสคำสั่งซื้อ (1..999999)",
+    "UT-BOOK-008, 026, 027, 014, 015",
+    "3-value (บน) + 2-value (ล่าง)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B29, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "ลำดับ 1, 2 และ 999998, 999999, 1000000",
+    "เติมลำดับ 2 และ 999998 ครบ 3 จุดฝั่งบน; ฝั่งล่างไม่มี 0 เพราะ MAX+1 เริ่มที่ 1 เ"
+  ],
+  [
+    30,
+    "18",
+    "จำนวนบัตรยืนคงเหลือ (capacity - held - sold >= 0)",
+    "UT-INV-005..007, UT-INV-003, UT-INV-002",
+    "3-value (บน) + 2-value (ล่าง)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B30, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "used = 0, 1 (ล่าง) และ 9, 10, 11 (บน)",
+    "ฝั่งบนครบ 3 จุด (9, 10, 11); ฝั่งล่างคง 2-value (0, 1) เพราะจำนวนที่ถูกใช้ (held"
+  ],
+  [
+    31,
+    "19",
+    "จำกัดจำนวนครั้งกรอก OTP ผิด (MAX_ATTEMPTS = 5)",
+    "UT-IAM-008, UT-IAM-018, UT-IAM-009",
+    "3-value (ร่วมกับ ST)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B31, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "ผิดครั้งที่ 1, 2, 4 (ครั้งที่ 5 อยู่ UT-IAM-001)",
+    "เติมครั้งที่ 2 (Min+1); ส่วนครั้งที่ 6 ไม่มีสถานะนี้เพราะ OTP ถูกลบตอนล็อกครั้งท"
+  ],
+  [
+    32,
+    "20",
+    "การคำนวณยอดชำระและค่าธรรมเนียมคุ้มครอง 5%",
+    "UT-PAY-019, UT-PAY-036, UT-PAY-020",
+    "3 จุด (ขอบ 0.00 / 0.01 + ปัด 99.99)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B32, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "total_amount = 0.00, 0.01 และ 99.99",
+    "เติม Min+1 = 0.01; ส่วนยอดติดลบ -0.01 ไม่เกิดขึ้นจริง + คง 99.99 สำหรับกรณีปัดทศ"
+  ],
+  [
+    33,
+    "21",
+    "ขอบเขตการล็อกที่นั่งบน Redis เมื่อส่ง array ว่าง (empty array)",
+    "UT-LOCK-005..UT-LOCK-008",
+    "คง 2-value (ทำ 3-value ไม่ได้)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B33, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "n = 0 ([]) และ n = 1 ([5]) แยก acquire/release",
+    "ข้อยกเว้น: array ใน PHP มีจำนวนสมาชิกติดลบ (n = -1) ไม่ได้ จึงเป็น 2-value (0, 1"
+  ],
+  [
+    34,
+    "22",
+    "การปรับสเกลแกนกราฟ Dashboard 5 ระดับ",
+    "UT-REP-003, UT-REP-008",
+    "คง 2-value (ทำ 3-value ไม่ได้)",
+    "=COUNTIFS('Unit Test Case'!$H$12:$H$500, B34, 'Unit Test Case'!$I$12:$I$500, \"BV",
+    "[0,0,0] vs [0,1,0]",
+    "ข้อยกเว้น: ยอดขาย/รายได้มีค่าติดลบ (-1) ไม่ได้ ขอบล่างมีเพียง 0 (fallback) กับค่"
+  ],
+  [
+    35,
+    "",
+    "รวมกลุ่มและเคส BVA ในชีต Unit Test Case",
+    "22 กลุ่ม",
+    "",
+    "=SUM(E13:E34)",
+    "",
+    ""
+  ],
+  [
+    36,
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  [
+    37,
+    "3. ตารางแจกแจง BVA ใน Integration Test Case (14 กลุ่ม — นับอัตโนมัติ)",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  [
+    38,
+    "ลำดับ",
+    "Condition (ตรงกับชีต Integration Test Case)",
+    "Test Case IDs",
+    "รูปแบบ BVA ที่ใช้",
+    "จำนวนเคส",
+    "จุดขอบเขตที่ทดสอบ",
+    "เหตุผล"
+  ],
+  [
+    39,
+    "1",
+    "ขอบเขตความยาวชื่อ-นามสกุลตอนสมัคร BVA (2..30 ตัวอักษร)",
+    "IT-REG-009, 014, 023, 024, 015, 016",
+    "3-value BVA (2 ขอบ)",
+    "=COUNTIFS('Integration Test Case'!$K$12:$K$500, B39, 'Integration Test Case'!$L$",
+    "1, 2, 3 และ 29, 30, 31 ตัวอักษร",
+    "เติม 3 (Min+1) และ 29 (Max-1) ครบ 6 จุดทั้ง 2 ขอบ"
+  ]
+]

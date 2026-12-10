@@ -1,0 +1,86 @@
+[
+  {
+    "sid": "UTS-SEAT-01",
+    "r": 22,
+    "uc": "UC-06",
+    "req": "REQ-11",
+    "tid": "UT-SEAT-001"
+  },
+  {
+    "sid": "UTS-BOOK-01",
+    "r": 29,
+    "uc": "UC-06, UC-07",
+    "req": "REQ-14, REQ-18",
+    "tid": "UT-BOOK-001"
+  },
+  {
+    "sid": "UTS-LOCK-01",
+    "r": 83,
+    "uc": "UC-06",
+    "req": "REQ-14",
+    "tid": "UT-LOCK-001"
+  },
+  {
+    "sid": "UTS-REG-01",
+    "r": 91,
+    "uc": "UC-01",
+    "req": "REQ-01",
+    "tid": "UT-REG-001"
+  },
+  {
+    "sid": "UTS-ACCT-01",
+    "r": 98,
+    "uc": "UC-22",
+    "req": "REQ-53, REQ-54, REQ-55",
+    "tid": "UT-ACCT-001"
+  },
+  {
+    "sid": "UTS-IAM-02",
+    "r": 106,
+    "uc": "UC-08",
+    "req": "REQ-19",
+    "tid": "UT-IAM-004"
+  },
+  {
+    "sid": "UTS-USER-02",
+    "r": 124,
+    "uc": "UC-01",
+    "req": "REQ-04",
+    "tid": "UT-USER-003"
+  },
+  {
+    "sid": "UTS-CON-03",
+    "r": 136,
+    "uc": "UC-03, UC-04, UC-06",
+    "req": "REQ-06, REQ-07, REQ-09",
+    "tid": "UT-CON-006"
+  },
+  {
+    "sid": "UTS-ZONE-01",
+    "r": 167,
+    "uc": "UC-06",
+    "req": "REQ-09",
+    "tid": "UT-ZONE-001"
+  },
+  {
+    "sid": "UTS-PAY-03",
+    "r": 182,
+    "uc": "UC-07",
+    "req": "REQ-15, REQ-16",
+    "tid": "UT-PAY-004"
+  },
+  {
+    "sid": "UTS-TKT-01",
+    "r": 204,
+    "uc": "UC-17",
+    "req": "REQ-40",
+    "tid": "UT-TKT-001"
+  },
+  {
+    "sid": "UTS-ANOM-01",
+    "r": 229,
+    "uc": "UC-21",
+    "req": "REQ-51",
+    "tid": "UT-ANOM-001"
+  }
+]

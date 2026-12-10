@@ -1,0 +1,317 @@
+[
+  {
+    "sid": "UTS-CODE-01",
+    "name": "ปรับรูปแบบและตรวจสอบรหัสคอนเสิร์ต",
+    "n": 10,
+    "last": "UT-CODE-008",
+    "first": "UT-CODE-001",
+    "targets": [
+      "App\\Models\\Concert::normalizePublicCode()"
+    ]
+  },
+  {
+    "sid": "UTS-SEAT-01",
+    "name": "แปลงสถานะที่นั่งเป็นสถานะสำหรับแสดงผล",
+    "n": 7,
+    "last": "UT-SEAT-007",
+    "first": "UT-SEAT-001",
+    "targets": [
+      "App\\Models\\Seat::displayStatus()"
+    ]
+  },
+  {
+    "sid": "UTS-BOOK-01",
+    "name": "ตรวจสอบเวลาหมดอายุของการจอง",
+    "n": 3,
+    "last": "UT-BOOK-002",
+    "first": "UT-BOOK-001",
+    "targets": [
+      "App\\Models\\Booking::checkExpiry()"
+    ]
+  },
+  {
+    "sid": "UTS-INV-01",
+    "name": "คำนวณจำนวนบัตรยืนคงเหลือ",
+    "n": 5,
+    "last": "UT-INV-002",
+    "first": "UT-INV-001",
+    "targets": [
+      "App\\Models\\ZoneInventory::available()"
+    ]
+  },
+  {
+    "sid": "UTS-IAM-01",
+    "name": "ตรวจสอบจำนวนครั้งและการใช้ OTP",
+    "n": 8,
+    "last": "UT-IAM-003",
+    "first": "UT-IAM-001",
+    "targets": [
+      "App\\Services\\PasswordResetOtp::check()"
+    ]
+  },
+  {
+    "sid": "UTS-PAY-01",
+    "name": "ตรวจสอบลายเซ็น Webhook ของ PayMock",
+    "n": 11,
+    "last": "UT-PAY-023",
+    "first": "UT-PAY-001",
+    "targets": [
+      "App\\Services\\PaymockService::verifySignature()"
+    ]
+  },
+  {
+    "sid": "UTS-PAY-02",
+    "name": "ปรับ URL ของ PayMock สำหรับเปิดจาก Browser",
+    "n": 3,
+    "last": "UT-PAY-031",
+    "first": "UT-PAY-003",
+    "targets": [
+      "App\\Services\\PaymockService::publicUrl()"
+    ]
+  },
+  {
+    "sid": "UTS-INV-02",
+    "name": "คืนค่าศูนย์เมื่อจำนวนบัตรเต็มความจุพอดี",
+    "n": 1,
+    "last": "UT-INV-003",
+    "first": "UT-INV-003",
+    "targets": [
+      "App\\Models\\ZoneInventory::available()"
+    ]
+  },
+  {
+    "sid": "UTS-BOOK-02",
+    "name": "ตรวจสอบว่าการจองที่รอชำระแต่ไม่มีเวลาหมดอายุไม่ถูกมองว่าหมดอายุ",
+    "n": 1,
+    "last": "UT-BOOK-003",
+    "first": "UT-BOOK-003",
+    "targets": [
+      "App\\Models\\Booking::checkExpiry()"
+    ]
+  },
+  {
+    "sid": "UTS-CON-01",
+    "name": "แสดงสถานะคอนเสิร์ตและตรวจสอบการจอง",
+    "n": 11,
+    "last": "UT-CON-029",
+    "first": "UT-CON-001",
+    "targets": [
+      "App\\Models\\Concert::displayStatus()",
+      "App\\Models\\Concert::displayStatus()/canBook()",
+      "App\\Models\\Concert::displayStatus()/hasEnded()"
+    ]
+  },
+  {
+    "sid": "UTS-BOOK-03",
+    "name": "ตรวจสอบจำนวนบัตรยืน ยอดรวม snapshot และสถานะ Booking",
+    "n": 11,
+    "last": "UT-BOOK-020",
+    "first": "UT-BOOK-004",
+    "targets": [
+      "App\\Models\\Booking::calculateTotal()",
+      "App\\Models\\Booking::checkExpiry()",
+      "App\\Models\\Booking::isStanding()",
+      "App\\Models\\Booking::ticketQuantity()"
+    ]
+  },
+  {
+    "sid": "UTS-LOCK-01",
+    "name": "ล็อกและคืนล็อกที่นั่งใน Redis",
+    "n": 8,
+    "last": "UT-LOCK-008",
+    "first": "UT-LOCK-001",
+    "targets": [
+      "App\\Services\\SeatLockService::acquireSeats()",
+      "App\\Services\\SeatLockService::releaseSeats()"
+    ]
+  },
+  {
+    "sid": "UTS-REG-01",
+    "name": "จัดการข้อมูลสมัครสมาชิกที่รอยืนยัน",
+    "n": 7,
+    "last": "UT-REG-005",
+    "first": "UT-REG-001",
+    "targets": [
+      "App\\Services\\PendingRegistration::find()",
+      "App\\Services\\PendingRegistration::forget()",
+      "App\\Services\\PendingRegistration::send()",
+      "App\\Services\\PendingRegistration::store()",
+      "App\\Services\\PendingRegistration::store()/find()",
+      "App\\Services\\PendingRegistration::store()/hasEmail()"
+    ]
+  },
+  {
+    "sid": "UTS-ACCT-01",
+    "name": "จัดการ Token คำเชิญบัญชี",
+    "n": 8,
+    "last": "UT-ACCT-007",
+    "first": "UT-ACCT-001",
+    "targets": [
+      "App\\Services\\PendingAccountInvitation::activate()",
+      "App\\Services\\PendingAccountInvitation::activate()/find()",
+      "App\\Services\\PendingAccountInvitation::forget()",
+      "App\\Services\\PendingAccountInvitation::send()",
+      "App\\Services\\PendingAccountInvitation::store()/activate()/find()",
+      "App\\Services\\PendingAccountInvitation::store()/find()"
+    ]
+  },
+  {
+    "sid": "UTS-IAM-02",
+    "name": "ออก OTP รีเซ็ตรหัสผ่าน ตรวจสอบอายุ และนับเวลาคงเหลือ",
+    "n": 10,
+    "last": "UT-IAM-007",
+    "first": "UT-IAM-004",
+    "targets": [
+      "App\\Services\\PasswordResetOtp::cooldownLeft()",
+      "App\\Services\\PasswordResetOtp::secondsLeft()",
+      "App\\Services\\PasswordResetOtp::secondsLeft()/cooldownLeft()",
+      "App\\Services\\PasswordResetOtp::send()"
+    ]
+  },
+  {
+    "sid": "UTS-MAIL-01",
+    "name": "จับคู่โดเมนอีเมลกับผู้ให้บริการเว็บเมล",
+    "n": 3,
+    "last": "UT-MAIL-003",
+    "first": "UT-MAIL-001",
+    "targets": [
+      "App\\Services\\WebmailLink::for()"
+    ]
+  },
+  {
+    "sid": "UTS-USER-01",
+    "name": "จัดรูปแบบชื่อบัญชีที่ใช้แสดง",
+    "n": 3,
+    "last": "UT-USER-007",
+    "first": "UT-USER-001",
+    "targets": [
+      "App\\Models\\AppUser::displayName()"
+    ]
+  },
+  {
+    "sid": "UTS-CON-02",
+    "name": "สร้างข้อมูลช่องทางติดต่อจากข้อมูลคอนเสิร์ต",
+    "n": 2,
+    "last": "UT-CON-011",
+    "first": "UT-CON-005",
+    "targets": [
+      "App\\Models\\Concert::contacts()"
+    ]
+  },
+  {
+    "sid": "UTS-USER-02",
+    "name": "ตรวจสอบการเข้าสู่ระบบด้วย Hash และสิทธิ์ตามบทบาทของ AppUser",
+    "n": 7,
+    "last": "UT-USER-010",
+    "first": "UT-USER-003",
+    "targets": [
+      "App\\Models\\AppUser::homeUrl()/areaPrefix()",
+      "App\\Models\\AppUser::login()"
+    ]
+  },
+  {
+    "sid": "UTS-AUTH-01",
+    "name": "ตรวจสอบสิทธิ์การเข้าถึง Route ตาม Role ใน Middleware",
+    "n": 5,
+    "last": "UT-AUTH-005",
+    "first": "UT-AUTH-001",
+    "targets": [
+      "App\\Http\\Middleware\\EnsureRole::handle()"
+    ]
+  },
+  {
+    "sid": "UTS-CON-03",
+    "name": "ตรวจสอบสถานะบัตรหมด ช่วงเวลาขาย และข้อความห้ามจองของคอนเสิร์ต",
+    "n": 10,
+    "last": "UT-CON-030",
+    "first": "UT-CON-006",
+    "targets": [
+      "App\\Models\\Concert::bookingBlockedMessage()",
+      "App\\Models\\Concert::displayStatus()",
+      "App\\Models\\Concert::isSoldOut()"
+    ]
+  },
+  {
+    "sid": "UTS-CON-04",
+    "name": "แยกวิเคราะห์คำค้นหาคอนเสิร์ตและวันที่ภาษาไทย/สากล",
+    "n": 21,
+    "last": "UT-CON-023",
+    "first": "UT-CON-009",
+    "targets": [
+      "App\\Http\\Controllers\\User\\ConcertController::normalizeKeyword()/searchTerms()",
+      "App\\Http\\Controllers\\User\\ConcertController::parseDateKeyword()",
+      "App\\Http\\Controllers\\User\\ConcertController::searchTerms()"
+    ]
+  },
+  {
+    "sid": "UTS-ZONE-01",
+    "name": "คำนวณความจุโซนและปรับตัวนับบัตรยืน",
+    "n": 3,
+    "last": "UT-INV-004",
+    "first": "UT-ZONE-001",
+    "targets": [
+      "App\\Models\\Zone::getAvailableCapacity()",
+      "App\\Models\\ZoneInventory::hold()/release()/sell()"
+    ]
+  },
+  {
+    "sid": "UTS-BOOK-04",
+    "name": "ตรวจสอบความปลอดภัย การจองโซนเดียว และรหัสคำสั่งซื้อ",
+    "n": 12,
+    "last": "UT-BOOK-017",
+    "first": "UT-BOOK-008",
+    "targets": [
+      "App\\Http\\Controllers\\User\\BookingController::assertSingleZoneRequest()/sumStandingQuantiti",
+      "App\\Http\\Controllers\\User\\BookingController::validateBookingSecurity()",
+      "App\\Models\\Booking::generateOrderCode()"
+    ]
+  },
+  {
+    "sid": "UTS-PAY-03",
+    "name": "คำนวณยอดชำระ ประกัน 5% และจัดการผลจาก PayMock Gateway",
+    "n": 22,
+    "last": "UT-PAY-022",
+    "first": "UT-PAY-004",
+    "targets": [
+      "App\\Console\\Commands\\ReconcilePaymentsCommand::handle()",
+      "App\\Http\\Controllers\\User\\PaymentController::calculateAmount()/calculateProtectionFee()",
+      "App\\Services\\PaymockService::applyResult()",
+      "App\\Services\\PaymockService::createAttempt()"
+    ]
+  },
+  {
+    "sid": "UTS-TKT-01",
+    "name": "ตรวจสอบความถูกต้องของตั๋วและข้อมูลราคาโซนจาก Snapshot",
+    "n": 7,
+    "last": "UT-TKT-007",
+    "first": "UT-TKT-001",
+    "targets": [
+      "App\\Models\\Ticket::unitPrice()/zoneName()",
+      "App\\Models\\Ticket::validateTicket()"
+    ]
+  },
+  {
+    "sid": "UTS-REP-01",
+    "name": "ตรวจสอบสถานะรายงานคอนเสิร์ต สเกลกราฟ และสีข้อความปุ่มโซน",
+    "n": 18,
+    "last": "UT-REP-008",
+    "first": "UT-REP-001",
+    "targets": [
+      "App\\Http\\Controllers\\Organizer\\ConcertController::getConcertStatusConfig()",
+      "App\\Http\\Controllers\\Organizer\\ConcertController::getContrastingTextColor()",
+      "App\\Services\\OrganizerDashboardService::getChartAxis()"
+    ]
+  },
+  {
+    "sid": "UTS-ANOM-01",
+    "name": "ตรวจสอบการแปลงสถานะ วันที่ พ.ศ. และสิทธิ์ระงับผู้ใช้ของรายงานผิดปกติ",
+    "n": 6,
+    "last": "UT-ANOM-006",
+    "first": "UT-ANOM-001",
+    "targets": [
+      "App\\Models\\SystemAnomaly::displayStatus()/statusLabel()/issueTypeLabel()",
+      "App\\Models\\SystemAnomaly::displayStatus()/statusLabel()/issueTypeLabel()/formattedDetected",
+      "App\\Services\\AnomalyReportService::getDetails()"
+    ]
+  }
+]
