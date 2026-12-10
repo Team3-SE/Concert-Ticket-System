@@ -1,9 +1,9 @@
 {{--
-- step-sale.blade.php
+* step-sale.blade.php
 ส่วนตั้งค่าโหมดการเปิดจำหน่าย วันปิดขาย และจำนวนตั๋วสูงสุดต่อรายการ (ขั้นที่ 3)
-- @Author 67160298 พิชัย ทองพงษ์พันธ์
-- @Create Date 04/12/2569
-- @Update Date 05/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+* @Author 67160298 พิชัย ทองพงษ์พันธ์
+* @Create Date 04/12/2569
+* @Update Date 10/12/2569 67160298 พิชัย ทองพงษ์พันธ์
 --}}
 @php
     $saleStart = $concert?->sale_start_datetime;
@@ -74,14 +74,14 @@
                     <div class="bo-grid bo-grid--2 cf-schedule-box" data-schedule-start-box @if($saleMode !== 'scheduled') hidden @endif>
                         <div class="bo-field">
                             <label for="sale_start_date" class="bo-label">วันที่เริ่มเปิดขาย</label>
-                            <input
-                                type="date"
-                                id="sale_start_date"
-                                name="sale_start_date"
-                                class="bo-input @error('sale_start_date') is-invalid @enderror"
-                                value="{{ $saleStartDate }}"
-                                data-sale-start-date
-                            >
+                            @include('partials.backoffice.date-picker', [
+                                'id' => 'sale_start_date',
+                                'name' => 'sale_start_date',
+                                'value' => $saleStartDate,
+                                'placeholder' => 'ระบุวันที่เริ่มเปิดขาย',
+                                'errorKey' => 'sale_start_date',
+                                'inputAttributes' => ['data-sale-start-date' => ''],
+                            ])
                             @error('sale_start_date')
                                 <span class="bo-error">{{ $message }}</span>
                             @enderror
@@ -89,14 +89,15 @@
 
                         <div class="bo-field">
                             <label for="sale_start_time" class="bo-label">เวลาที่เริ่มเปิดขาย</label>
-                            <input
-                                type="time"
-                                id="sale_start_time"
-                                name="sale_start_time"
-                                class="bo-input @error('sale_start_time') is-invalid @enderror"
-                                value="{{ $saleStartTime }}"
-                                data-sale-start-time
-                            >
+                            @include('partials.backoffice.time-picker', [
+                                'id' => 'sale_start_time',
+                                'name' => 'sale_start_time',
+                                'value' => $saleStartTime,
+                                'placeholder' => 'ระบุเวลาเริ่มเปิดขาย',
+                                'errorKey' => 'sale_start_time',
+                                'lang' => 'en-GB',
+                                'inputAttributes' => ['data-sale-start-time' => ''],
+                            ])
                             @error('sale_start_time')
                                 <span class="bo-error">{{ $message }}</span>
                             @enderror
@@ -119,15 +120,15 @@
             <div class="bo-grid bo-grid--2">
                 <div class="bo-field">
                     <label for="sale_end_date" class="bo-label" hidden>วันที่ปิดระบบจำหน่าย</label>
-                    <input
-                        type="date"
-                        id="sale_end_date"
-                        name="sale_end_date"
-                        class="bo-input @error('sale_end_date') is-invalid @enderror"
-                        value="{{ $saleEndDate }}"
-                        data-sale-end-date
-                        required
-                    >
+                    @include('partials.backoffice.date-picker', [
+                        'id' => 'sale_end_date',
+                        'name' => 'sale_end_date',
+                        'value' => $saleEndDate,
+                        'placeholder' => 'ระบุวันที่ปิดระบบจำหน่าย',
+                        'errorKey' => 'sale_end_date',
+                        'required' => true,
+                        'inputAttributes' => ['data-sale-end-date' => ''],
+                    ])
                     @error('sale_end_date')
                         <span class="bo-error">{{ $message }}</span>
                     @enderror
@@ -135,15 +136,16 @@
 
                 <div class="bo-field">
                     <label for="sale_end_time" class="bo-label" hidden>เวลาที่ปิดระบบจำหน่าย</label>
-                    <input
-                        type="time"
-                        id="sale_end_time"
-                        name="sale_end_time"
-                        class="bo-input @error('sale_end_time') is-invalid @enderror"
-                        value="{{ $saleEndTime }}"
-                        data-sale-end-time
-                        required
-                    >
+                    @include('partials.backoffice.time-picker', [
+                        'id' => 'sale_end_time',
+                        'name' => 'sale_end_time',
+                        'value' => $saleEndTime,
+                        'placeholder' => 'ระบุเวลาปิดระบบจำหน่าย',
+                        'errorKey' => 'sale_end_time',
+                        'required' => true,
+                        'lang' => 'en-GB',
+                        'inputAttributes' => ['data-sale-end-time' => ''],
+                    ])
                     @error('sale_end_time')
                         <span class="bo-error">{{ $message }}</span>
                     @enderror
@@ -158,6 +160,7 @@
                 id="max_ticket_per_order"
                 name="max_ticket_per_order"
                 class="bo-select cf-max-ticket-select @error('max_ticket_per_order') is-invalid @enderror"
+                data-custom-select
                 data-max-ticket
                 required
             >

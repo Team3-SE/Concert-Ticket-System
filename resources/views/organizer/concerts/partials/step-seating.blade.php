@@ -3,7 +3,7 @@
 ส่วนตั้งค่ารูปผังอ้างอิง รายการโซน ฟอร์มโซน โซนนั่ง โซนยืน และผังที่นั่ง (ขั้นที่ 2)
 * @Author 67160298 พิชัย ทองพงษ์พันธ์
 * @Create Date 04/12/2569
-* @Update Date 04/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+* @Update Date 10/12/2569 67160298 พิชัย ทองพงษ์พันธ์
 --}}
 <div class="bo-card">
     <h2 class="bo-card__title">อัปโหลดรูปภาพผังอ้างอิงสำหรับผู้จองตั๋ว <span class="bo-required">*</span></h2>
@@ -60,9 +60,9 @@
 
         <div class="bo-field">
             <label for="zone_type" class="bo-label">ประเภทโซน</label>
-            <select id="zone_type" class="bo-select" data-zone-type>
+            <select id="zone_type" class="bo-select" data-zone-type data-custom-select>
                 <option value="SEATED">โซนนั่ง (Seating - ระบุผังที่นั่ง)</option>
-                <option value="STANDING">โซนยืน (Standing)</option>
+                <option value="STANDING">โซนยืน (Standing - ไม่ระบุผังที่นั่ง)</option>
             </select>
         </div>
 
@@ -73,7 +73,7 @@
                 id="zone_price"
                 min="0"
                 step="1"
-                class="bo-input"
+                class="bo-input cf-price-input"
                 placeholder="เช่น 4500"
                 data-zone-price
             >
@@ -104,12 +104,16 @@
         <div class="cf-builder-toolbar">
             <div class="bo-field">
                 <label for="row_pattern" class="bo-label">เลือกรูปแบบแถว</label>
-                <select id="row_pattern" class="bo-select" data-row-pattern>
+                <select id="row_pattern" class="bo-select" data-row-pattern data-custom-select>
                     <option value="ALPHA_SEQUENCE:1">(A - Z) A , B , C</option>
                     <option value="ALPHA_SEQUENCE:2">AA-ZZ</option>
                     <option value="ALPHA_SEQUENCE:3">AAA-ZZZ</option>
-                    <option value="PREFIX_AUTO_ALPHA">กำหนดตัวหน้าเอง</option>
-                    <option value="CUSTOM_FULL">กำหนดเองทั้งหมด</option>
+                    <option
+                        value="PREFIX_AUTO_ALPHA"
+                        data-custom-select-values="PREFIX_AUTO_ALPHA,CUSTOM_FULL"
+                        data-custom-select-action="custom-rows"
+                    >กำหนดเอง</option>
+                    <option value="CUSTOM_FULL" data-custom-dropdown-hidden>กำหนดเอง</option>
                 </select>
             </div>
 
@@ -140,18 +144,11 @@
             </div>
         </div>
 
-        <div class="cf-custom-row-summary" data-custom-row-summary hidden>
-            <span data-custom-row-preview>ยังไม่ได้กำหนดชื่อแถว</span>
-            <button type="button" class="bo-btn bo-btn--ghost" data-btn-open-custom-rows>
-                กำหนดชื่อที่นั่ง
-            </button>
-        </div>
-
         @include('partials.backoffice.seat-matrix')
     </div>
 
     <div class="cf-standing-builder" data-standing-builder hidden>
-        <div class="bo-grid bo-grid--2">
+        <div class="bo-grid bo-grid--1">
             <div class="bo-field">
                 <label for="standing_capacity" class="bo-label">
                     จำนวนความจุสูงสุด (คน) <span class="bo-required">*</span>
@@ -169,10 +166,18 @@
         </div>
 
         <div class="cf-standing-box">
-            <strong>พื้นที่โซนยืน</strong>
-            <p class="bo-help">
-                โซนยืนระบบจะจัดการโควตาตามจำนวนความจุสูงสุดที่กำหนด และออกลำดับหมายเลขคิวตามลำดับการทำรายการจอง
-            </p>
+            <div class="cf-standing-info">
+                <strong>STANDING / GENERAL ADMISSION (GA)</strong>
+                <p class="bo-help">
+                    โซนยืนระบบจะจัดการโควตาตามจำนวนความจุสูงสุดที่กำหนด และออกลำดับหมายเลขคิวตามลำดับการทำรายการจอง
+                </p>
+            </div>
+            <div class="cf-standing-preview">
+                <div class="cf-standing-stage">STAGE</div>
+                <div class="cf-standing-floor">
+                    <span data-standing-capacity-preview>พื้นที่รองรับผู้ชม (ระบุความจุสูงสุดด้านบน)</span>
+                </div>
+            </div>
         </div>
     </div>
 
