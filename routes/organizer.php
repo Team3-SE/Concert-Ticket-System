@@ -73,4 +73,22 @@ Route::prefix('organizer')
 
         // ตรวจสอบสิทธิ์เข้างาน (แบบจอคอม) – ใช้ระบบตรวจตั๋วเดียวกับหน้า Staff
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');
+
+        // จัดการเจ้าหน้าที่ (Staff) – ดูรายการ เพิ่มบัญชี กำหนดคอนเสิร์ต รีเซ็ตรหัสผ่าน ระงับ/ปลดระงับ
+        Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
+
+        // จำกัด 5 ครั้งต่อนาที ตามมาตรฐานบทที่ 5.1.2 สำหรับ endpoint สร้างบัญชีและรหัสผ่าน
+        Route::post('/staff', [StaffController::class, 'store'])
+            ->middleware('throttle:5,1')
+            ->name('staff.store');
+        Route::put('/staff/{staffId}/concerts', [StaffController::class, 'updateConcerts'])
+            ->whereNumber('staffId')
+            ->name('staff.concerts.update');
+        Route::put('/staff/{staffId}/password', [StaffController::class, 'resetPassword'])
+            ->whereNumber('staffId')
+            ->middleware('throttle:5,1')
+            ->name('staff.password.update');
+        Route::patch('/staff/{staffId}/status', [StaffController::class, 'updateStatus'])
+            ->whereNumber('staffId')
+            ->name('staff.status.update');
     });
