@@ -85,6 +85,134 @@ jobs:
             --coverage-clover build/logs/clover.xml \
             --log-junit build/logs/junit.xml
 
+      # อ่าน junit.xml แล้วสรุปรายเทสเคสลง Job Summary + เขียน test-report.md ลง build/logs
+      # (ไฟล์ใน build/logs ถูกอัปโหลดเป็น artifact อยู่แล้ว)
+      - name: Publish test case report
+        if: always()
+        run: |
+          python3 - <<'PYEOF'
+          import os, sys
+          import xml.etree.ElementTree as ET
+          from collections import OrderedDict
+
+          junit = "build/logs/junit.xml"
+          out_md = "build/logs/test-report.md"
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          workspace = os.environ.get("GITHUB_WORKSPACE", "")
+
+          def emit(text):
+              print(text)
+              os.makedirs(os.path.dirname(out_md), exist_ok=True)
+              with open(out_md, "w", encoding="utf-8") as f:
+                  f.write(text)
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as f:
+                      f.write(text)
+
+          if not os.path.exists(junit):
+              emit("## 🧾 Test Case Report\n\n⚠️ ไม่พบ `build/logs/junit.xml` (PHPUnit อาจพังก่อนเริ่มรันเทสต์ ดู log ของ step Run PHPUnit)\n")
+              sys.exit(0)
+
+          def cell(s, limit=300):
+              s = " ".join((s or "").split())
+              if len(s) > limit:
+                  s = s[:limit] + "…"
+              return s.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+
+          def annot(s):
+              return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").replace(",", "%2C").replace(":", "%3A")
+
+          cases = []
+          for tc in ET.parse(junit).getroot().iter("testcase"):
+              status, detail = "passed", ""
+              for child in tc:
+                  if child.tag in ("failure", "error"):
+                      status = "failed" if child.tag == "failure" else "error"
+                      detail = (child.text or child.get("message") or "").strip()
+                      break
+                  if child.tag == "skipped":
+                      status = "skipped"
+                      detail = (child.get("message") or "").strip()
+                      break
+              cases.append({
+                  "cls": tc.get("class") or tc.get("classname") or "(unknown)",
+                  "name": tc.get("name", ""),
+                  "status": status,
+                  "detail": detail,
+                  "file": tc.get("file", ""),
+                  "line": tc.get("line", "1"),
+                  "time": float(tc.get("time") or 0),
+              })
+
+          total = len(cases)
+          passed = [c for c in cases if c["status"] == "passed"]
+          failed = [c for c in cases if c["status"] == "failed"]
+          errors = [c for c in cases if c["status"] == "error"]
+          skipped = [c for c in cases if c["status"] == "skipped"]
+          bad = failed + errors
+
+          md = ["## 🧾 Test Case Report\n\n"]
+          md.append("| Total | ✅ Passed | ❌ Failed | 💥 Error | ⏭️ Skipped |\n|---:|---:|---:|---:|---:|\n")
+          md.append(f"| {total} | {len(passed)} | {len(failed)} | {len(errors)} | {len(skipped)} |\n\n")
+
+          if bad:
+              md.append(f"### ❌ เทสเคสที่ไม่ผ่าน ({len(bad)})\n\n")
+              md.append("| สถานะ | Test | สาเหตุ |\n|---|---|---|\n")
+              for c in bad:
+                  icon = "💥 ERROR" if c["status"] == "error" else "❌ FAIL"
+                  md.append(f"| {icon} | `{cell(c['cls'], 120)}::{cell(c['name'], 120)}` | {cell(c['detail'])} |\n")
+              md.append("\n")
+          else:
+              md.append("### 🎉 เทสเคสทุกตัวผ่านหมด\n\n")
+
+          if skipped:
+              md.append(f"### ⏭️ เทสเคสที่ถูกข้าม ({len(skipped)})\n\n")
+              for c in skipped:
+                  md.append(f"- `{cell(c['cls'], 120)}::{cell(c['name'], 120)}` {cell(c['detail'], 120)}\n")
+              md.append("\n")
+
+          # สรุปรายคลาส
+          by_cls = OrderedDict()
+          for c in cases:
+              by_cls.setdefault(c["cls"], []).append(c)
+
+          md.append("### 📚 สรุปรายคลาส\n\n")
+          md.append("| Test class | ✅ | ❌/💥 | ⏭️ |\n|---|---:|---:|---:|\n")
+          for cls, items in by_cls.items():
+              p = sum(1 for i in items if i["status"] == "passed")
+              b = sum(1 for i in items if i["status"] in ("failed", "error"))
+              s = sum(1 for i in items if i["status"] == "skipped")
+              mark = "❌ " if b else ""
+              md.append(f"| {mark}`{cell(cls, 120)}` | {p} | {b} | {s} |\n")
+          md.append("\n")
+
+          # รายการที่ผ่านทั้งหมด (พับไว้)
+          md.append(f"<details><summary>✅ เทสเคสที่ผ่านทั้งหมด ({len(passed)})</summary>\n\n")
+          for cls, items in by_cls.items():
+              ok = [i for i in items if i["status"] == "passed"]
+              if not ok:
+                  continue
+              md.append(f"**{cell(cls, 120)}**\n\n")
+              for i in ok:
+                  md.append(f"- ✅ `{cell(i['name'], 150)}` ({i['time']:.2f}s)\n")
+              md.append("\n")
+          md.append("</details>\n")
+
+          emit("".join(md))
+
+          # annotation ชี้บรรทัดที่ fail (GitHub แสดงสูงสุด 10 รายการต่อ step)
+          for c in bad[:10]:
+              path = c["file"]
+              if workspace and path.startswith(workspace):
+                  path = path[len(workspace):].lstrip("/")
+              first_line = (c["detail"].splitlines() or [""])[0]
+              msg = annot(f"{c['cls']}::{c['name']} - {first_line}")
+              if path:
+                  print(f"::error file={path},line={c['line']},title=Test failed::{msg}")
+              else:
+                  print(f"::error title=Test failed::{msg}")
+          PYEOF
+
       - name: SonarQube Cloud Scan
         uses: SonarSource/sonarqube-scan-action@v5
         env:
