@@ -182,7 +182,7 @@ class PaymentController extends Controller
         $gateway = null;
         if ($paymock->enabled()) {
             try {
-                $gateway = $this->ensureGatewayAttempt($paymock, $attempt, $booking);
+                $gateway = $this->ensureGatewayAttempt($paymock, $attempt, $booking, $request->getSchemeAndHttpHost());
             } catch (\Throwable $e) {
                 report($e);
                 return response()->json(['message' => 'ระบบชำระเงินไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่อีกครั้ง'], 502);
@@ -198,26 +198,29 @@ class PaymentController extends Controller
     }
 
     /**
-     * ensureGatewayAttempt($paymock, $attempt, $booking)
+     * ensureGatewayAttempt($paymock, $attempt, $booking, $returnOrigin)
      * ให้ attempt มีรายการที่ PayMock (ถ้ายังไม่มี id ก็สร้าง โดยใช้ Idempotency-Key ของ attempt เดิมซ้ำได้อย่างปลอดภัยเมื่อ timeout)
+     * เก็บ origin ที่ผู้ใช้เปิดเว็บไว้ใน gateway_snapshot ด้วย เพื่อให้ attempt ที่ลองบัตรใหม่ (สร้างแบบ server-to-server) กลับมาที่ host เดิม
      *
      * @param PaymockService $paymock ข้อมูลจาก PayMock
      * @param PaymentAttempt $attempt PENDING
      * @param Booking $booking ข้อมูลการจอง
+     * @param string|null $returnOrigin scheme + host ที่เบราว์เซอร์ของผู้ใช้เปิดเว็บอยู่ (null = ใช้ APP_URL)
      * @return array { method, qr_image, qrcode_url, checkout_url, bank_simulator_url }
      */
-    private function ensureGatewayAttempt(PaymockService $paymock, PaymentAttempt $attempt, Booking $booking): array
+    private function ensureGatewayAttempt(PaymockService $paymock, PaymentAttempt $attempt, Booking $booking, ?string $returnOrigin = null): array
     {
         $attempt->refresh()->loadMissing('intent');
 
         if (! $attempt->provider_transaction_id) {
-            $created = $paymock->createAttempt($attempt, $booking);
+            $created = $paymock->createAttempt($attempt, $booking, $returnOrigin);
 
             $attempt->update([
                 'provider_transaction_id' => $created['id'],
-                'gateway_snapshot'        => array_merge($attempt->gateway_snapshot ?? [], [
-                    'gateway' => $created + ['method' => $attempt->method, 'amount' => (float) $attempt->amount],
-                ]),
+                'gateway_snapshot'        => array_merge($attempt->gateway_snapshot ?? [], array_filter([
+                    'gateway'       => $created + ['method' => $attempt->method, 'amount' => (float) $attempt->amount],
+                    'return_origin' => $returnOrigin,
+                ])),
             ]);
             $attempt->intent->update(['status' => PaymentIntent::STATUS_PROCESSING]);
         }
@@ -288,7 +291,7 @@ class PaymentController extends Controller
 
             try {
                 $retryAttempt = $this->createCardRetry($booking, $attempt);
-                $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking);
+                $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking, $request->getSchemeAndHttpHost());
 
                 return redirect()->away($gateway['checkout_url']);
             } catch (\Throwable $exception) {
@@ -395,7 +398,13 @@ class PaymentController extends Controller
         }
 
         $retryAttempt = $this->createCardRetry($booking, $failedAttempt);
-        $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking);
+        // คำขอนี้มาจาก PayMock ไม่ใช่เบราว์เซอร์ จึงใช้ origin ที่ attempt เดิมเก็บไว้
+        $gateway = $this->ensureGatewayAttempt(
+            app(PaymockService::class),
+            $retryAttempt,
+            $booking,
+            $failedAttempt->gateway_snapshot['return_origin'] ?? null
+        );
 
         if (empty($gateway['checkout_url'])) {
             throw new \RuntimeException('Card retry gateway checkout URL is unavailable.');

@@ -41,17 +41,18 @@ class PaymockService
     }
 
     /**
-     * createAttempt($attempt, $booking)
+     * createAttempt($attempt, $booking, $returnOrigin)
      * สร้างรายการชำระเงินที่ PayMock ของ attempt นี้ แล้วเก็บ id / qrcode_url / checkout_url ไว้ใน attempt
      * ใช้ Idempotency-Key ประจำ attempt (สร้างครั้งแรกแล้วเก็บไว้ที่ attempt) ถ้า timeout แล้วเรียกซ้ำจะได้รายการเดิมจาก gateway ไม่เกิดรายการซ้ำ
      * expires_in = เวลาที่เหลือของการจอง (ขั้นต่ำ 60 วินาที)
      *
      * @param PaymentAttempt $attempt PENDING ที่ยังไม่มี provider_transaction_id
      * @param Booking $booking ข้อมูลการจอง
+     * @param string|null $returnOrigin scheme + host ที่เบราว์เซอร์ของผู้ใช้เปิดเว็บอยู่ (null = ใช้ APP_URL)
      * @return array ข้อมูล gateway { id, qrcode_url, checkout_url, bank_simulator_url }
      * @throws \RuntimeException เมื่อติดต่อ gateway ไม่ได้หรือถูกปฏิเสธ
      */
-    public function createAttempt(PaymentAttempt $attempt, Booking $booking): array
+    public function createAttempt(PaymentAttempt $attempt, Booking $booking, ?string $returnOrigin = null): array
     {
         $intent = $attempt->intent;
         $orderCode = $intent->order_code;
@@ -72,8 +73,10 @@ class PaymockService
             'method'       => self::METHOD_MAP[$attempt->method] ?? 'promptpay',
             'callback_url' => config('services.paymock.callback_url'),
             // Redirect กลับเป็นเพียงจุดให้ browser กลับเข้าเว็บเราเท่านั้น ปลายทางจะอ่านสถานะจาก PayMock ซ้ำก่อนตัดสินผล
-            // ใช้ APP_URL ไม่ใช้ Host header ของ request (card retry มาจาก host.docker.internal ซึ่ง browser เปิดไม่ได้)
-            'return_url'   => rtrim((string) config('app.url'), '/')
+            // ต้องกลับมาที่ host เดียวกับที่ผู้ใช้เปิดเว็บอยู่ เพราะ cookie session ผูกกับ host ถ้ากลับไปคนละ host
+            // (เช่น APP_URL ไม่ตรงกับที่อยู่จริง หรือ localhost กับ 127.0.0.1) จะไม่มี session และถูกพาไปหน้าเข้าสู่ระบบ
+            // ที่นี่ไม่อ่าน Host header เอง (card retry มาจาก host.docker.internal ซึ่ง browser เปิดไม่ได้) controller ส่ง origin มาให้
+            'return_url'   => rtrim($returnOrigin ?: (string) config('app.url'), '/')
                 . route('payments.gateway-return', ['bookingId' => $booking->b_id], false),
             'expires_in'   => $expiresIn,
             // p_id / b_id ใช้โดย card-retry bridge ของ PayMock: p_id คือรหัส attempt ปัจจุบัน
