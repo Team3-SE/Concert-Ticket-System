@@ -5,9 +5,7 @@
  *          user/account/my-ticket.blade.php
  * Author : ธีรเมธ พลสาย
  * Created : 07/10/2569
- * Updated : 23/10/2569 67160279 กนกพล แซ่ตั๊น (ปรับตาม Figma frame "My Tickets", "Edit personal", "Order History")
- * Updated : 24/10/2569 67160292 ธีรเมธ พลสาย (ข้อความแจ้งผลแบบการ์ดมีไอคอน)
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (หน้าว่างแบบภาพวาดเส้น)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /* layouts/user-account (sidebar) + views/account pages. Scoped to <body class="page-account"> */
@@ -174,8 +172,10 @@
   /* Table */
   table.orders{
     width:100%;border-collapse:collapse;font-size:14.5px;
-    table-layout:fixed; /* 7 คอลัมน์กว้างเท่ากัน */
+    table-layout:fixed; /* คอลัมน์แรกกว้างคงที่ อีก 6 คอลัมน์แบ่งพื้นที่ที่เหลือเท่ากัน */
   }
+  /* คอลัมน์หมายเลขคำสั่งซื้อกว้างพอให้รหัส (เช่น ORD-C000012-000006) อยู่บรรทัดเดียว */
+  table.orders thead th:first-child{width:230px;}
   table.orders thead th{
     text-align:left;
     font-size:16px;font-weight:600;color:#475569;
@@ -196,7 +196,7 @@
   /* คอลัมน์สุดท้าย (จำนวนเงินรวม) ชิดขวา */
   table.orders thead th:last-child,
   table.orders tbody td.amount{text-align:right;padding-right:70px;}
-  .order-id{color:var(--navy);font-weight:700;font-size:14px;}
+  .order-id{color:var(--navy);font-weight:700;font-size:14px;white-space:nowrap;}
   .concert-name{font-weight:700;color:var(--text);margin-bottom:3px;font-size:14px;line-height:1.45;}
   .concert-venue{font-size:12px;color:#8b95b0;}
   .qty-badge{
