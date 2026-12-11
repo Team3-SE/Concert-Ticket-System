@@ -59,7 +59,7 @@ Route::middleware('role:GUEST,USER')->group(function () {
     // สถานะที่นั่งล่าสุดของทุกโซน (JSON) ให้หน้า booking/concert-detail ดึงซ้ำตอน Real-time หลุดหรือเพิ่งเชื่อมต่อ
     Route::get('/concerts/{concertId}/seat-status', [BookingController::class, 'getSeatStatus'])
         ->whereNumber('concertId')
-        ->middleware('throttle:120,1')
+        ->middleware('throttle:seat-status')
         ->name('concerts.seat-status');
 
     // Route Payment
@@ -135,7 +135,7 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
 
 // ===== Webhook จาก PayMock (ไม่ต้อง login/CSRF ตรวจด้วยลายเซ็น HMAC ใน X-Signature) =====
 Route::post('/webhooks/paymock', [PaymockWebhookController::class, 'handle'])
-    ->middleware('throttle:120,1,paymock-webhook')->name('webhooks.paymock');
+    ->middleware('throttle:paymock-webhook')->name('webhooks.paymock');
 
 // Internal HMAC-authenticated bridge: PayMock uses this to create the next
 // Concert payment attempt while keeping the browser on hosted card checkout.
@@ -146,7 +146,7 @@ Route::post('/internal/paymock/card-retry', [\App\Http\Controllers\PaymockCardRe
 
 // ===== เข้าสู่ระบบ / ออกจากระบบ (ใช้ร่วมทุก role: หน้าต่างเข้าสู่ระบบเดียวกัน แล้วพาไปหน้าแรกของ role) =====
 Route::post('/auth/login', [AuthController::class, 'login'])
-    ->middleware('throttle:10,1,login')->name('auth.login');
+    ->middleware('throttle:login')->name('auth.login');
 Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
 
 // ===== ตั้งรหัสผ่านครั้งแรกสำหรับ Organizer/Admin (สิทธิ์ตรวจด้วย token ใช้ครั้งเดียว) =====
