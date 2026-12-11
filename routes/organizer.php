@@ -24,6 +24,7 @@ use App\Http\Controllers\Organizer\ConcertController;
 use App\Http\Controllers\Organizer\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Organizer\StaffManagementController;
 
 Route::prefix('organizer')
     ->name('organizer.')
@@ -73,6 +74,20 @@ Route::prefix('organizer')
 
         // ตรวจสอบสิทธิ์เข้างาน (แบบจอคอม) – ใช้ระบบตรวจตั๋วเดียวกับหน้า Staff
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');
+        // จัดการเจ้าหน้าที่ (Staff Management)
+        Route::get('/staff', [StaffManagementController::class, 'index'])
+            ->name('staff.index');
+
+        Route::post('/staff', [StaffManagementController::class, 'store'])
+            ->name('staff.store');
+
+        Route::patch('/staff/{staff}/status', [StaffManagementController::class, 'updateStatus'])
+            ->whereNumber('staff')
+            ->name('staff.status');
+
+        Route::patch('/staff/{staff}/password', [StaffManagementController::class, 'resetPassword'])
+            ->whereNumber('staff')
+            ->name('staff.password');
 
         // จัดการเจ้าหน้าที่ (Staff) – ดูรายการ เพิ่มบัญชี กำหนดคอนเสิร์ต รีเซ็ตรหัสผ่าน ระงับ/ปลดระงับ
         Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
