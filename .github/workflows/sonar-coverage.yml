@@ -147,13 +147,66 @@ jobs:
                   "assertions": int(tc.get("assertions") or 0),
               })
 
+          # อ่านโค้ดของเทสเมธอด เพื่อแสดงว่าตรวจสอบอะไรบ้าง และเรียก request อะไร
+          # (เป็นข้อความจากซอร์สโค้ด ไม่ใช่ค่าที่ได้ตอนรัน)
+          CHECK_RE = re.compile(r"(?<![\w$])(assert\w*|expectException\w*|expectsOutput\w*|shouldReceive|shouldNotReceive)\s*\(")
+          REQUEST_RE = re.compile(r"->\s*((?:get|post|put|patch|delete)(?:Json)?)\s*\(")
+          # string และ comment ของ PHP (#[ คือ attribute ไม่ใช่ comment)
+          SKIP_RE = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|//[^\n]*|#(?!\[)[^\n]*|/\*.*?\*/", re.S)
+
+          def blank(m):
+              return re.sub(r"[^\n]", "_", m.group(0))
+
+          def closing(masked, start, opener, closer):
+              depth = 0
+              for i in range(start, len(masked)):
+                  if masked[i] == opener:
+                      depth += 1
+                  elif masked[i] == closer:
+                      depth -= 1
+                      if depth == 0:
+                          return i
+              return -1
+
+          def inspect_source(c):
+              try:
+                  with open(c["file"], encoding="utf-8") as f:
+                      code = f.read()
+              except OSError:
+                  return "", ""
+              method = c["name"].split(" with ")[0]
+              # masked ยาวเท่าโค้ดจริง แต่เนื้อใน string/comment ถูกปิดไว้ เพื่อให้นับวงเล็บได้ถูก
+              masked = SKIP_RE.sub(blank, code)
+              m = re.search(r"function\s+" + re.escape(method) + r"\s*\(", masked)
+              if not m:
+                  return "", ""
+              begin = masked.find("{", m.end())
+              end = closing(masked, begin, "{", "}") if begin >= 0 else -1
+              if end < 0:
+                  return "", ""
+
+              def calls(regex):
+                  found = []
+                  for hit in regex.finditer(masked, begin, end):
+                      stop = closing(masked, hit.end() - 1, "(", ")")
+                      if stop >= 0:
+                          text = " ".join(code[hit.start(1):stop + 1].split())
+                          found.append(text if len(text) <= 200 else text[:200] + "…")
+                  return "\n".join(found)
+
+              return calls(CHECK_RE), calls(REQUEST_RE)
+
+          for c in cases:
+              c["checks"], c["requests"] = inspect_source(c)
+
           # Actual Result มาจาก junit.xml: เคสที่ผ่านไม่มีการบันทึกค่าที่ได้จริง จึงรายงานจำนวน assertion ที่ผ่าน
           def actual_result(c):
               n = c["assertions"]
               if c["status"] == "passed":
                   if n == 0:
                       return "รันจบโดยไม่มีข้อผิดพลาด แต่ไม่มีการตรวจสอบ (0 assertions)"
-                  return f"ตรงตามที่คาดหวัง: ผ่านการตรวจสอบ {n} assertions"
+                  text = f"ผ่านการตรวจสอบทั้งหมด {n} assertions"
+                  return text + ("\n" + c["checks"] if c["checks"] else "")
               if c["status"] == "skipped":
                   return "ไม่ได้รัน (ข้าม/ยังไม่สมบูรณ์)" + (f": {c['detail']}" if c["detail"] else "")
               # ตัดชื่อเทสบรรทัดแรกและ stack trace ออก เหลือข้อความ error และค่า expected/actual
@@ -174,9 +227,10 @@ jobs:
           os.makedirs(os.path.dirname(out_csv), exist_ok=True)
           with open(out_csv, "w", encoding="utf-8-sig", newline="") as f:
               w = csv.writer(f)
-              w.writerow(["No.", "Test Class", "Test Case", "Status", "Actual Result", "Assertions", "Time (s)"])
+              w.writerow(["No.", "Test Class", "Test Case", "Status", "Requests", "Checks", "Actual Result", "Assertions", "Time (s)"])
               for no, c in enumerate(cases, 1):
                   w.writerow([no, c["cls"], safe_csv(c["name"]), STATUS_TH[c["status"]],
+                              safe_csv(c["requests"]), safe_csv(c["checks"]),
                               safe_csv(actual_result(c)), c["assertions"], f"{c['time']:.3f}"])
 
           total = len(cases)
@@ -224,7 +278,7 @@ jobs:
           md.append("### Actual Result ของทุกกรณีทดสอบ\n\n")
           rows = ["| No. | กรณีทดสอบ | สถานะ | Actual Result |\n|---:|---|---|---|\n"]
           for no, c in enumerate(cases, 1):
-              rows.append(f"| {no} | `{cell(c['cls'], 120)}::{cell(c['name'], 150)}` | {STATUS_TH[c['status']]} | {cell(actual_result(c))} |\n")
+              rows.append(f"| {no} | `{cell(c['cls'], 120)}::{cell(c['name'], 150)}` | {STATUS_TH[c['status']]} | {cell(actual_result(c), 500)} |\n")
           table = "".join(rows)
           # Job Summary จำกัด 1 MiB ต่อ step ถ้าใหญ่เกินให้ดูจากไฟล์ CSV แทน
           if len(("".join(md) + table).encode("utf-8")) < 1_000_000:
