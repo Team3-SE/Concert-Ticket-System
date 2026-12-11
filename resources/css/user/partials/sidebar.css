@@ -4,7 +4,7 @@
  * ใช้กับ : user/partials/sidebar.blade.php (layouts/user-account หน้า account)
  * Author : ธีรเมธ พลสาย
  * Created : 08/10/2569
- * Updated : 23/10/2569 67160279 กนกพล แซ่ตั๊น (ปรับตาม Figma Component "Side bar")
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /* Left sidebar menu (user/partials/sidebar) */
@@ -38,9 +38,31 @@
 .sidebar nav a.active{background:rgba(255,255,255,.13);color:#fff;font-weight:500;border-left-color:#f47b1f;}
 .sidebar .nav-logout{color:#f25c5c;}
 .sidebar .nav-logout:hover{background:rgba(242,92,92,.12);color:#ff8080;}
-@media(max-width:640px){
-  .sidebar{width:64px;}
-  .sidebar-logo{padding:0 10px;}
+/* <= 900px: โลโก้ไปอยู่ซ้ายของแถบบน เมนูเป็นแท็บแนวนอน (ตำแหน่งจัดด้วย grid ใน account.css)
+   ปุ่มออกจากระบบซ่อนไว้ เพราะมีอยู่แล้วในเมนูโปรไฟล์มุมขวาบน แท็บจะได้พอดีจอมือถือ */
+@media(max-width:900px){
+  .sidebar-logo{
+    height:auto;padding:0 0 0 16px;
+    background:#0b2f61;border-bottom:2px solid #f47b1f;
+    font-size:18px;
+  }
+  .sidebar-logo img{width:32px;height:32px;}
+  .sidebar nav{
+    display:flex;margin-top:0;
+    overflow-x:auto;scrollbar-width:none;
+    background:#fff;border-bottom:1px solid #e2e4ec;
+  }
+  .sidebar nav::-webkit-scrollbar{display:none;}
+  .sidebar nav form{display:none;}
+  .sidebar nav a{
+    flex:1 0 auto;width:auto;overflow:visible;
+    padding:14px 12px;font-size:15px;text-align:center;
+    color:#475569;border-left:0;border-bottom:3px solid transparent;
+  }
+  .sidebar nav a:hover{background:#f5f7fb;color:#0b2f61;}
+  .sidebar nav a.active{background:none;color:#0b2f61;font-weight:600;border-bottom-color:#f47b1f;}
+}
+@media(max-width:360px){
   .sidebar-logo .logo-text{display:none;}
-  .sidebar nav a,.sidebar .nav-logout{font-size:0;padding:16px 0;text-align:center;}
+  .sidebar nav a{padding:13px 8px;font-size:14px;}
 }
