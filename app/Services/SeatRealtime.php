@@ -26,6 +26,7 @@ use App\Events\BookingStatusChanged;
 use App\Events\SalesStatsUpdated;
 use App\Events\ZoneAvailabilityChanged;
 use App\Events\ZoneSeatsChanged;
+use App\Http\Controllers\User\BookingController;
 use App\Models\Booking;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentIntent;
@@ -220,6 +221,7 @@ class SeatRealtime
             }
 
             foreach ($stats as $concertId => $reason) {
+                Cache::forget(BookingController::seatStatusCacheKey((int) $concertId));
                 self::sendStatsThrottled((int) $concertId, $reason);
             }
         } catch (Throwable $e) {

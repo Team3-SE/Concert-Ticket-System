@@ -28,6 +28,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -55,6 +56,21 @@ class BookingController extends Controller
 
     // ไม่ให้เบราว์เซอร์เก็บสถานะที่นั่งไว้ใน cache
     private const NO_STORE_CACHE_CONTROL = 'no-store';
+
+    // ระยะเวลา cache สถานะที่นั่งฝั่งเซิร์ฟเวอร์ (วินาที; ถูกล้างทันทีเมื่อสถานะที่นั่งเปลี่ยน)
+    private const SEAT_STATUS_CACHE_SECONDS = 5;
+
+    /**
+     * seatStatusCacheKey($concertId)
+     * คีย์ cache สำหรับข้อมูลสถานะที่นั่งพื้นฐานของคอนเสิร์ต
+     *
+     * @param int $concertId รหัสคอนเสิร์ต
+     * @return string คีย์ cache
+     */
+    public static function seatStatusCacheKey(int $concertId): string
+    {
+        return "concert:{$concertId}:seat_status_snapshot";
+    }
 
     /**
      * __construct($seatLockService)
@@ -143,23 +159,27 @@ class BookingController extends Controller
     public function getSeatStatus(Request $request, int $concertId): JsonResponse
     {
         try {
-            $concert = Concert::with('zones')->findOrFail($concertId);
-            $ownLockedSeatIds = $this->getOwnLockedSeatIds($request, $concert);
+            $cached = Cache::remember(
+                self::seatStatusCacheKey($concertId),
+                now()->addSeconds(self::SEAT_STATUS_CACHE_SECONDS),
+                function () use ($concertId): array {
+                    $concert = Concert::with('zones.inventory')->findOrFail($concertId);
 
-            $zones = $concert->zones->map(function (Zone $zone) use ($ownLockedSeatIds) {
-                $snapshot = $this->zoneSeatSnapshot($zone, $ownLockedSeatIds);
+                    return [
+                        'zone_ids' => $concert->zones->pluck('z_id')->map(fn ($id) => (int) $id)->all(),
+                        'zones' => $concert->zones
+                            ->map(fn (Zone $zone) => $this->buildSeatStatusCacheEntry($zone))
+                            ->values()
+                            ->all(),
+                    ];
+                }
+            );
 
-                return [
-                    'zone_id' => (int) $zone->z_id,
-                    'seats' => $snapshot['seats'],
-                    'capacity' => $snapshot['capacity'],
-                    'occupied' => $snapshot['occupied'],
-                    'pending' => $snapshot['pending'],
-                ];
-            });
+            $ownLockedSeatIds = $this->getOwnLockedSeatIdsForZones($request, $cached['zone_ids']);
+            $zones = $this->formatSeatStatusZones($cached['zones'], $ownLockedSeatIds);
 
             return response()
-                ->json(['zones' => $zones->values()])
+                ->json(['zones' => $zones])
                 ->header('Cache-Control', self::NO_STORE_CACHE_CONTROL);
         } catch (Throwable $exception) {
             $this->handleUnexpectedError($exception, 'ไม่สามารถดึงสถานะที่นั่งได้ กรุณาลองใหม่อีกครั้ง');
@@ -367,22 +387,116 @@ class BookingController extends Controller
      */
     private function getOwnLockedSeatIds(Request $request, Concert $concert): array
     {
+        return $this->getOwnLockedSeatIdsForZones(
+            $request,
+            $concert->zones->pluck('z_id')->map(fn ($id) => (int) $id)->all()
+        );
+    }
+
+    /**
+     * getOwnLockedSeatIdsForZones($request, $zoneIds)
+     * รหัสที่นั่งที่ผู้ใช้คนนี้ล็อกไว้เองและยังไม่ชำระ ในกลุ่มโซนที่ระบุ
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param array<int, int> $zoneIds รหัสโซนของคอนเสิร์ต
+     * @return array<int, int> รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง (ว่างถ้ายังไม่ login หรือไม่มีโซน)
+     */
+    private function getOwnLockedSeatIdsForZones(Request $request, array $zoneIds): array
+    {
         $user = $request->user();
-        if (! $user) {
+        if (! $user || $zoneIds === []) {
             return [];
         }
 
-        return BookingSeat::whereHas('booking', function ($query) use ($user, $concert) {
+        return BookingSeat::whereHas('booking', function ($query) use ($user, $zoneIds) {
             $query->where('b_user_id', $user->u_id)
-                ->whereIn('b_zone_id', $concert->zones->pluck('z_id'))
+                ->whereIn('b_zone_id', $zoneIds)
                 ->where('status', Booking::STATUS_PENDING_PAYMENT);
         })->pluck('bs_seat_id')->map(fn ($seatId) => (int) $seatId)->all();
     }
 
     /**
+     * buildSeatStatusCacheEntry($zone)
+     * สร้างข้อมูลสถานะที่นั่งของหนึ่งโซนสำหรับเก็บใน cache (ยังไม่แยกที่นั่งที่ผู้ใช้ล็อกเอง)
+     *
+     * @param Zone $zone โซนที่ต้องการ
+     * @return array ข้อมูลโซนสำหรับ cache
+     */
+    private function buildSeatStatusCacheEntry(Zone $zone): array
+    {
+        if ($zone->isStanding()) {
+            return [
+                'zone_id' => (int) $zone->z_id,
+                'seats' => $zone->getAvailableCapacity(),
+                'capacity' => (int) $zone->capacity,
+                'occupied' => [],
+                'pending' => [],
+                'locked_seat_map' => [],
+            ];
+        }
+
+        $seats = $zone->seats()->get(['s_id', 'row', 'number', 'seat_booking_status', 'seat_status']);
+        $classified = $this->classifySeatLabels($seats, []);
+
+        return [
+            'zone_id' => (int) $zone->z_id,
+            'seats' => $classified['available_count'],
+            'capacity' => $seats->count(),
+            'occupied' => $classified['occupied'],
+            'pending' => $classified['pending'],
+            'locked_seat_map' => $classified['locked_seat_map'],
+        ];
+    }
+
+    /**
+     * formatSeatStatusZones($cachedZones, $ownLockedSeatIds)
+     * แปลงข้อมูลโซนจาก cache เป็นรูปแบบตอบกลับ JSON โดยย้ายที่นั่งที่ผู้ใช้ล็อกเองจาก pending ไป occupied
+     *
+     * @param array $cachedZones ข้อมูลโซนจาก cache
+     * @param array<int, int> $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
+     * @return array รายการโซนพร้อมส่งกลับใน response
+     */
+    private function formatSeatStatusZones(array $cachedZones, array $ownLockedSeatIds): array
+    {
+        $ownLookup = $ownLockedSeatIds !== [] ? array_flip($ownLockedSeatIds) : [];
+
+        return array_map(function (array $zone) use ($ownLookup): array {
+            $occupied = $zone['occupied'];
+            $pending = $zone['pending'];
+
+            if ($ownLookup !== [] && ! empty($zone['locked_seat_map'])) {
+                $ownLabels = [];
+                foreach ($zone['locked_seat_map'] as $seatId => $label) {
+                    if (isset($ownLookup[(int) $seatId])) {
+                        $ownLabels[$label] = true;
+                    }
+                }
+
+                if ($ownLabels !== []) {
+                    $pending = array_values(array_filter(
+                        $pending,
+                        fn (string $label) => ! isset($ownLabels[$label])
+                    ));
+                    foreach (array_keys($ownLabels) as $label) {
+                        $occupied[] = $label;
+                    }
+                }
+            }
+
+            return [
+                'zone_id' => $zone['zone_id'],
+                'seats' => $zone['seats'],
+                'capacity' => $zone['capacity'],
+                'occupied' => $occupied,
+                'pending' => $pending,
+            ];
+        }, $cachedZones);
+    }
+
+    /**
      * zoneSeatSnapshot($zone, $ownLockedSeatIds)
      * สถานะที่นั่งปัจจุบันของโซน: จำนวนที่ว่าง ความจุ แถว เลขที่นั่ง ที่นั่งที่ขายแล้ว และที่นั่งที่คนอื่นกำลังทำรายการ (สีส้ม)
-     * ใช้ทั้งตอนเปิดหน้าจองและตอนหน้าเว็บขอข้อมูลล่าสุด (getSeatStatus)
+     * ใช้ตอนเปิดหน้าจอง (showBooking)
      *
      * @param Zone $zone โซนที่ต้องการ
      * @param array $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
@@ -407,7 +521,7 @@ class BookingController extends Controller
         $labels = $this->classifySeatLabels($seats, $ownLockedSeatIds);
 
         return [
-            'seats' => $zone->getAvailableSeats()->count(),
+            'seats' => $labels['available_count'],
             'capacity' => $seats->count(),
             'rows' => $seats->pluck('row')->unique()->sort()->values()->all(),
             'columns' => $seats->pluck('number')->unique()->sort()->values()->all(),
@@ -418,31 +532,44 @@ class BookingController extends Controller
 
     /**
      * classifySeatLabels($seats, $ownLockedSeatIds)
-     * แยกป้ายที่นั่งเป็น "เลือกไม่ได้" (ขายแล้ว/ปิดใช้งาน) และ "คนอื่นกำลังทำรายการ" (ล็อกอยู่ แสดงสีส้ม)
+     * แยกป้ายที่นั่งเป็น "เลือกไม่ได้" (ขายแล้ว/ปิดใช้งาน) และ "คนอื่นกำลังทำรายการ" (ล็อกอยู่ แสดงสีส้ม) พร้อมนับที่นั่งว่าง
      *
      * @param Collection $seats ที่นั่งของโซน
      * @param array $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
-     * @return array occupied, pending (รายการป้ายที่นั่ง เช่น A1)
+     * @return array occupied, pending, available_count, locked_seat_map
      */
     private function classifySeatLabels(Collection $seats, array $ownLockedSeatIds): array
     {
         $occupied = [];
         $pending = [];
+        $lockedSeatMap = [];
+        $availableCount = 0;
+        $ownLookup = $ownLockedSeatIds !== [] ? array_flip($ownLockedSeatIds) : [];
 
         foreach ($seats as $seat) {
             $label = $seat->label();
             $isLocked = $seat->seat_booking_status === Seat::STATUS_LOCKED;
-            $isOwnLock = in_array((int) $seat->s_id, $ownLockedSeatIds, true);
+            $isOwnLock = isset($ownLookup[(int) $seat->s_id]);
+
+            if ($seat->seat_booking_status === Seat::STATUS_AVAILABLE && $seat->seat_status === Seat::SEAT_AVAILABLE) {
+                $availableCount++;
+            }
 
             if ($isLocked && ! $isOwnLock) {
                 $pending[] = $label;
+                $lockedSeatMap[(int) $seat->s_id] = $label;
             } elseif ($isLocked || $seat->seat_booking_status === Seat::STATUS_SOLD || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
                 // ที่นั่งที่ถูกจอง/ขายแล้ว หรือที่นั่งที่ปิดใช้งาน (disabled / blocked) เลือกไม่ได้
                 $occupied[] = $label;
             }
         }
 
-        return ['occupied' => $occupied, 'pending' => $pending];
+        return [
+            'occupied' => $occupied,
+            'pending' => $pending,
+            'available_count' => $availableCount,
+            'locked_seat_map' => $lockedSeatMap,
+        ];
     }
 
     /**

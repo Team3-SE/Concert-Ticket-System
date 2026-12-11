@@ -124,4 +124,19 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Rate Limits
+    |--------------------------------------------------------------------------
+    |
+    | Configurable per-route rate limits (requests per minute; 0 = unlimited).
+    |
+    */
+
+    'rate_limits' => [
+        'seat_status' => (int) env('RATE_LIMIT_SEAT_STATUS', 0),
+        'login' => (int) env('RATE_LIMIT_LOGIN', 10),
+        'paymock_webhook' => (int) env('RATE_LIMIT_PAYMOCK_WEBHOOK', 1200),
+    ],
+
 ];
