@@ -71,6 +71,13 @@ class PaymentController extends Controller
                     ->with('error', 'หมดเวลาชำระเงิน กรุณาเลือกที่นั่งใหม่');
             }
 
+            // เปิดหน้าชำระเงิน (รวมถึงรีเฟรชหน้า) = ถือที่นั่งต่อ ล็อกหลุดไปแล้วและมีคนอื่นจองต่อ = ใช้การจองนี้ไม่ได้
+            if (! $this->keepPresenceHold($booking)) {
+                $this->expireBooking($booking);
+                return redirect('/booking?concert_id=' . $booking->concertId())
+                    ->with('error', 'ที่นั่งถูกปล่อยแล้วเพราะออกจากหน้าชำระเงิน กรุณาเลือกที่นั่งใหม่');
+            }
+
             $concert = $booking->concert;
             $user = $request->user();
             $seats = $booking->bookingSeats;
@@ -490,6 +497,11 @@ class PaymentController extends Controller
      */
     private function newAttempt(PaymentIntent $intent, string $method, float $amount, Booking $booking, array $client, array $extra = []): PaymentAttempt
     {
+        // กดชำระเงินแล้ว: ถือที่นั่งจนครบเวลาการจอง ไม่ต้องพึ่งหน้าชำระเงิน (ลูกค้าอาจสลับไปแอปธนาคารหรือหน้ากรอกบัตร)
+        if (! $booking->claimHolds($booking->expiry_time)) {
+            abort(409, 'ที่นั่งถูกปล่อยแล้วเพราะออกจากหน้าชำระเงิน กรุณาเลือกที่นั่งใหม่');
+        }
+
         $attempt = PaymentAttempt::create([
             'pa_payment_intent_id' => $intent->pi_id,
             'attempt_number'       => ((int) PaymentAttempt::where('pa_payment_intent_id', $intent->pi_id)->max('attempt_number')) + 1,
@@ -683,6 +695,73 @@ class PaymentController extends Controller
         $this->expireBooking($booking);
 
         return response()->json(['cancelled' => true]);
+    }
+
+    /**
+     * heartbeat($request, $bookingId)
+     * หน้าชำระเงินเรียกทุก 15 วินาทีเพื่อบอกว่ายังเปิดอยู่ ล็อกที่นั่งต่อไปอีก 45 วินาที (ไม่เกินเวลาหมดอายุของการจอง)
+     * ล็อกหลุดแล้วและที่นั่งถูกคนอื่นจองต่อ = ยกเลิกการจองนี้ แล้วตอบ active = false ให้หน้าเว็บพาไปเลือกที่นั่งใหม่
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param int $bookingId รหัสการจอง
+     * @return JsonResponse { active, status, paying }
+     */
+    public function heartbeat(Request $request, int $bookingId): JsonResponse
+    {
+        $booking = $this->findOwnBooking($request, $bookingId);
+
+        if ($booking->status !== Booking::STATUS_PENDING_PAYMENT || $booking->checkExpiry()) {
+            return response()->json(['active' => false, 'status' => $booking->status, 'paying' => false]);
+        }
+
+        if (! $this->keepPresenceHold($booking)) {
+            $this->expireBooking($booking);
+
+            return response()->json(['active' => false, 'status' => Booking::STATUS_CANCELLED, 'paying' => false]);
+        }
+
+        return response()->json([
+            'active' => true,
+            'status' => $booking->status,
+            'paying' => $booking->hasPendingPaymentAttempt(),
+        ]);
+    }
+
+    /**
+     * leave($request, $bookingId)
+     * หน้าชำระเงินส่งมาตอนปิด/ออกจากหน้า (navigator.sendBeacon ตอน pagehide): ลดเวลาล็อกเหลือ 10 วินาที
+     * ถ้าเป็นการรีเฟรช หน้าที่โหลดใหม่จะต่อล็อกเอง ถ้าออกไปจริงล็อกจะหลุดแล้ว scheduler ยกเลิกการจอง
+     * กดชำระเงินแล้ว (มี attempt รอผล) ไม่ลดเวลา
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param int $bookingId รหัสการจอง
+     * @return \Illuminate\Http\Response 204
+     */
+    public function leave(Request $request, int $bookingId): \Illuminate\Http\Response
+    {
+        $booking = $this->findOwnBooking($request, $bookingId);
+
+        if ($booking->status === Booking::STATUS_PENDING_PAYMENT && ! $booking->hasPendingPaymentAttempt()) {
+            DB::transaction(fn () => $booking->claimHolds(now()->addSeconds(Booking::LEAVE_HOLD_SECONDS)));
+        }
+
+        return response()->noContent();
+    }
+
+    /**
+     * keepPresenceHold($booking)
+     * ยังอยู่หน้าชำระเงิน: ต่อล็อกที่นั่งอีก 45 วินาที (กดชำระเงินแล้วไม่ต้องต่อ เพราะล็อกยาวจนหมดเวลาการจองอยู่แล้ว)
+     *
+     * @param Booking $booking การจองที่รอชำระเงิน
+     * @return bool false ถ้าล็อกหลุดและที่นั่ง/บัตรถูกคนอื่นจองต่อแล้ว
+     */
+    private function keepPresenceHold(Booking $booking): bool
+    {
+        if ($booking->hasPendingPaymentAttempt()) {
+            return true;
+        }
+
+        return DB::transaction(fn () => $booking->claimHolds($booking->presenceHoldUntil()));
     }
 
     /**

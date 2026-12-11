@@ -3,7 +3,7 @@
  * หน้าชำระเงิน
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 13/10/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 11/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.user')
 
@@ -251,6 +251,9 @@
       const concertId = @json($concert?->c_id);
       const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
+      // ที่นั่งถูกล็อกเฉพาะตอนอยู่หน้านี้: ส่ง heartbeat ทุก 15 วินาที (server ต่อล็อกครั้งละ 45 วินาที)
+      const HEARTBEAT_INTERVAL_MS = 15000;
+
       return {
         protection: [],   // ไม่เลือกประกันไว้ก่อน: 'show' (ประกันบัตรการแสดง), 'travel' (ประกันการเดินทาง) เลือกได้ทั้งสอง
         paymentMethod: 'promptpay',
@@ -285,6 +288,8 @@
         gateway: null,             // ข้อมูลจาก gateway หลังสร้างรายการ { qrcode_url, checkout_url, bank_simulator_url }
         pollTimer: null,
         realtime: null,            // ตัวเชื่อม Real-time ของการจอง (หยุดด้วย stopPolling)
+        heartbeatTimer: null,      // ตัวส่ง heartbeat บอก server ว่ายังอยู่หน้าชำระเงิน
+        presenceBound: false,      // ผูก event ของหน้า (pagehide/pageshow/visibilitychange) แล้วหรือยัง
         currentDate: '',
 
         init() {
@@ -309,6 +314,7 @@
           // เริ่มนับเวลาถอยหลัง (การจองจริงนับจาก expiry_time ของ booking)
           this.expiresAt = Date.now() + this.timeLeft * 1000;
           this.startCountdown();
+          this.startPresence();
         },
 
         // แปลงเวลาให้เป็นนาที:วินาที (MM:SS)
@@ -327,6 +333,81 @@
               this.handleTimeout();
             }
           }, 1000);
+        },
+
+        /**
+         * startPresence()
+         * เริ่มส่ง heartbeat ทุก 15 วินาที และผูก event ของหน้า:
+         * - pagehide (ปิดแท็บ/ไปหน้าอื่น/กด Back) แจ้ง server ให้ลดเวลาล็อกเหลือ 10 วินาที
+         * - pageshow จาก cache (กด Forward กลับมา) หรือกลับมาที่แท็บนี้ ส่ง heartbeat ทันที
+         */
+        startPresence() {
+          if (!this.bookingId) return;
+
+          this.sendHeartbeat();
+          clearInterval(this.heartbeatTimer);
+          this.heartbeatTimer = setInterval(() => this.sendHeartbeat(), HEARTBEAT_INTERVAL_MS);
+
+          if (this.presenceBound) return;
+          this.presenceBound = true;
+          window.addEventListener('pagehide', () => this.sendLeave());
+          window.addEventListener('pageshow', (event) => {
+            if (event.persisted) this.startPresence();
+          });
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && this.heartbeatTimer) this.sendHeartbeat();
+          });
+        },
+
+        /**
+         * stopPresence()
+         * หยุดส่ง heartbeat (ชำระเงินสำเร็จ หรือการจองใช้ไม่ได้แล้ว)
+         */
+        stopPresence() {
+          clearInterval(this.heartbeatTimer);
+          this.heartbeatTimer = null;
+        },
+
+        /**
+         * sendHeartbeat()
+         * บอก server ว่ายังเปิดหน้าชำระเงินอยู่ ถ้าตอบว่าการจองใช้ไม่ได้แล้ว (ล็อกหลุดและที่นั่งถูกคนอื่นจอง) แจ้งให้เลือกที่นั่งใหม่
+         * เครือข่ายมีปัญหาชั่วคราวไม่ถือว่าหลุด รอส่งรอบถัดไป
+         */
+        async sendHeartbeat() {
+          if (!this.bookingId || this.showSuccessModal) return;
+
+          try {
+            const res = await fetch(`/bookings/${this.bookingId}/heartbeat`, {
+              method: 'POST',
+              headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
+            });
+            if (!res.ok) return;
+
+            const data = await res.json().catch(() => ({}));
+            if (data.status === 'CONFIRMED') {
+              this.stopPresence();   // ชำระเงินสำเร็จแล้ว การแจ้งผลมาทาง polling / Real-time
+              return;
+            }
+            if (data.active === false) {
+              this.stopPolling();
+              this.showFail('timeout', 'ที่นั่งถูกปล่อยแล้ว เพราะออกจากหน้าชำระเงินหรือการจองหมดเวลา กรุณาเลือกที่นั่งใหม่');
+            }
+          } catch (e) {
+            // เชื่อมต่อไม่ได้ชั่วคราว ลองใหม่รอบถัดไป
+          }
+        },
+
+        /**
+         * sendLeave()
+         * ออกจากหน้า: ส่งด้วย sendBeacon (ส่งได้แม้หน้ากำลังปิด) ให้ server ลดเวลาล็อกเหลือ 10 วินาที
+         * ถ้าเป็นการรีเฟรช หน้าที่โหลดใหม่จะต่อล็อกเอง / กดชำระเงินแล้ว server จะไม่ลดเวลา
+         */
+        sendLeave() {
+          if (!this.bookingId || !this.heartbeatTimer || !navigator.sendBeacon) return;
+
+          const body = new FormData();
+          body.append('_token', csrf());
+          navigator.sendBeacon(`/bookings/${this.bookingId}/leave`, body);
         },
 
         /**
@@ -368,6 +449,7 @@
          */
         showFail(reason, message = '') {
           clearInterval(this.countdownTimer);
+          if (reason === 'timeout') this.stopPresence();   // ระบบขัดข้อง (error) ยังอยู่หน้านี้ ต้องถือที่นั่งต่อ
           this.failReason = reason;
           this.failMessage = message;
           this.showQrModal = false;

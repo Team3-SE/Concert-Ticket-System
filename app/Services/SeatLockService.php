@@ -6,8 +6,7 @@
  * ฐานข้อมูลไม่ต้องเขียนสถานะ LOCKED / held อีก เก็บแค่ booking, booking_seat และประวัติใน seat_lock_log
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย (เก็บที่นั่งที่รอชำระเงินใน Redis แทนฐานข้อมูล)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -30,6 +29,7 @@ namespace App\Services;
 use Carbon\CarbonInterface;
 use Illuminate\Redis\Connections\Connection;
 use Illuminate\Support\Facades\Redis;
+use RuntimeException;
 use Throwable;
 
 class SeatLockService
@@ -121,6 +121,34 @@ LUA;
 redis.call('ZREM', KEYS[1], ARGV[1])
 
 return redis.call('HDEL', KEYS[2], ARGV[1])
+LUA;
+
+    // KEYS: seat zset, seat-owner hash | ARGV: now, owner, seatId... -> 1 ถ้าเจ้าของนี้ถือทุกที่นั่งและยังไม่หมดเวลา
+    private const LUA_SEATS_HELD_BY = <<<'LUA'
+for i = 3, #ARGV do
+    if redis.call('HGET', KEYS[2], ARGV[i]) ~= ARGV[2] then
+        return 0
+    end
+    local score = redis.call('ZSCORE', KEYS[1], ARGV[i])
+    if not score or tonumber(score) <= tonumber(ARGV[1]) then
+        return 0
+    end
+end
+
+return 1
+LUA;
+
+    // KEYS: standing zset, standing-qty hash | ARGV: now, owner -> 1 ถ้าเจ้าของนี้ยังกันบัตรไว้และยังไม่หมดเวลา
+    private const LUA_STANDING_HELD_BY = <<<'LUA'
+local score = redis.call('ZSCORE', KEYS[1], ARGV[2])
+if not score or tonumber(score) <= tonumber(ARGV[1]) then
+    return 0
+end
+if redis.call('HEXISTS', KEYS[2], ARGV[2]) == 0 then
+    return 0
+end
+
+return 1
 LUA;
 
     // KEYS: standing zset, standing-qty hash | ARGV: now
@@ -290,6 +318,72 @@ LUA;
 
             return 0;
         }
+    }
+
+    /**
+     * isHoldingSeats($zoneId, $seatIds, $owner)
+     * ตรวจว่าเจ้าของนี้ยังถือล็อกทุกที่นั่งที่ระบุอยู่และยังไม่หมดเวลา
+     * Redis ใช้ไม่ได้จะโยน error ออกไป (ผู้เรียกต้องไม่ถือว่าล็อกหลุด)
+     *
+     * @param int $zoneId รหัสโซนของที่นั่ง
+     * @param array $seatIds รหัสที่นั่ง
+     * @param string $owner เจ้าของล็อก (booking_code)
+     * @return bool true ถ้ายังถือครบทุกที่นั่ง
+     */
+    public function isHoldingSeats(int $zoneId, array $seatIds, string $owner): bool
+    {
+        $seatIds = $this->normalizeIds($seatIds);
+        if ($seatIds === []) {
+            return false;
+        }
+
+        return $this->assertIntResult($this->redis()->eval(
+            self::LUA_SEATS_HELD_BY,
+            2,
+            $this->key('seat', $zoneId),
+            $this->key('seat-owner', $zoneId),
+            now()->getTimestamp(),
+            $owner,
+            ...$seatIds
+        )) === 1;
+    }
+
+    /**
+     * isHoldingStanding($zoneId, $owner)
+     * ตรวจว่าเจ้าของนี้ยังกันบัตรยืนไว้อยู่และยังไม่หมดเวลา
+     * Redis ใช้ไม่ได้จะโยน error ออกไป (ผู้เรียกต้องไม่ถือว่าล็อกหลุด)
+     *
+     * @param int $zoneId รหัสโซนยืน
+     * @param string $owner เจ้าของ (booking_code)
+     * @return bool true ถ้ายังกันไว้อยู่
+     */
+    public function isHoldingStanding(int $zoneId, string $owner): bool
+    {
+        return $this->assertIntResult($this->redis()->eval(
+            self::LUA_STANDING_HELD_BY,
+            2,
+            $this->key('standing', $zoneId),
+            $this->key('standing-qty', $zoneId),
+            now()->getTimestamp(),
+            $owner
+        )) === 1;
+    }
+
+    /**
+     * assertIntResult($result)
+     * ผลจาก Lua ต้องเป็นตัวเลข ถ้าได้ false/null แปลว่า Redis ทำคำสั่งไม่สำเร็จ ให้โยน error (ไม่ตีความว่าล็อกหลุด)
+     *
+     * @param mixed $result ผลจาก eval
+     * @return int ผลที่เป็นตัวเลข
+     * @throws RuntimeException เมื่อ Redis ทำคำสั่งไม่สำเร็จ
+     */
+    private function assertIntResult(mixed $result): int
+    {
+        if (! is_int($result)) {
+            throw new RuntimeException('Redis ตรวจสถานะล็อกที่นั่งไม่สำเร็จ');
+        }
+
+        return $result;
     }
 
     /**

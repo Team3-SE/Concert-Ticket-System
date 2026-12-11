@@ -3,7 +3,7 @@
  * หน้าเลือกโซนและที่นั่งของคอนเสิร์ต
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 13/10/2569
- * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย (ผังที่นั่งอัปเดตแบบ Real-time)
+ * @Update Date 11/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.user')
 
@@ -529,6 +529,12 @@
          */
         init() {
           window.addEventListener('concert:snapshot', (event) => this.applySnapshot(event.detail));
+
+          // กลับมาด้วยปุ่ม Back ของเบราว์เซอร์ (หน้าเดิมจาก cache ที่ยังเลือกที่นั่งค้างไว้): โหลดหน้าใหม่
+          // ให้ server ยกเลิกการจองที่ยังไม่ได้ชำระเงินของเรา แล้วแสดงผังที่นั่งล่าสุด (เลือกที่นั่งเดิมซ้ำได้)
+          window.addEventListener('pageshow', (event) => {
+            if (event.persisted) window.location.reload();
+          });
         },
 
         /**

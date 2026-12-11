@@ -105,6 +105,9 @@ class BookingController extends Controller
             // ครบ 10 นาทีแล้วไม่ชำระ: ปล่อยที่นั่งกลับเป็นว่างก่อน (ก่อนตรวจว่าบัตรหมดหรือยัง และก่อนแสดงผังที่นั่ง)
             Booking::releaseExpired($concert->c_id);
 
+            // ที่นั่งถูกล็อกเฉพาะตอนอยู่หน้าชำระเงิน: กลับมาหน้านี้ = การจองที่ยังไม่ได้กดชำระเงินของคนนี้ถูกยกเลิก เลือกที่นั่งเดิมซ้ำได้ทันที
+            $this->releaseOwnUnpaidBookings($request, $concert);
+
             // จองไม่ได้ (ยังไม่เปิดขาย / เลยวันปิดขาย / การแสดงจบแล้ว / บัตรหมด / ยกเลิก) → กลับไปหน้ารายละเอียด
             if (! $concert->canBook()) {
                 return redirect('/concert-detail?concert_id='.$concert->c_id);
@@ -237,13 +240,15 @@ class BookingController extends Controller
         $hold = [
             'code' => self::BOOKING_CODE_PREFIX.strtoupper(Str::random(self::BOOKING_CODE_RANDOM_LENGTH)),
             'expiresAt' => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
+            // ล็อกใน Redis ช่วงแรก 45 วินาที หน้าชำระเงินต่อเวลาให้เรื่อย ๆ ตราบที่ยังเปิดอยู่
+            'holdUntil' => now()->addSeconds(Booking::PRESENCE_HOLD_SECONDS),
             'seatZoneId' => $seatIds ? $this->resolveSeatZoneId($seatIds) : null,
             'standingZoneId' => $standingQuantities ? (int) array_key_first($standingQuantities) : null,
         ];
 
         // โซนที่นั่ง: ล็อกที่นั่งใน Redis ก่อนแตะฐานข้อมูล ถ้ามีคนอื่นถืออยู่ตอบ 409 ทันที
         if ($hold['seatZoneId'] !== null
-            && ! $this->seatLockService->acquireSeats($hold['seatZoneId'], $seatIds, $hold['code'], $hold['expiresAt'])) {
+            && ! $this->seatLockService->acquireSeats($hold['seatZoneId'], $seatIds, $hold['code'], $hold['holdUntil'])) {
             abort(Response::HTTP_CONFLICT, 'ที่นั่งบางที่ถูกจองไปแล้ว กรุณาเลือกที่นั่งใหม่');
         }
 
@@ -287,7 +292,7 @@ class BookingController extends Controller
      * releaseHold($hold, $seatIds)
      * คืนล็อกใน Redis ของการจองที่สร้างไม่สำเร็จ (คืนไม่ได้ก็ไม่เป็นไร ล็อกจะหมดอายุเองตามเวลา)
      *
-     * @param array $hold code, expiresAt, seatZoneId, standingZoneId
+     * @param array $hold code, expiresAt, holdUntil, seatZoneId, standingZoneId
      * @param array $seatIds รหัสที่นั่งที่ล็อกไว้
      * @return void
      */
@@ -340,6 +345,9 @@ class BookingController extends Controller
             // ปล่อยที่นั่งที่หมดเวลาก่อน เพื่อให้จองที่นั่งเดิมได้ทันทีที่ครบเวลา
             Booking::releaseExpired($concert->c_id);
 
+            // กดจองใหม่ = ไม่ได้อยู่หน้าชำระเงินของการจองเดิมแล้ว: ยกเลิกการจองที่ยังไม่ได้กดชำระเงินของคนนี้ก่อน
+            $this->releaseOwnUnpaidBookings($request, $concert);
+
             // จองได้เฉพาะคอนเสิร์ตที่เปิดขายอยู่ ยังอยู่ในช่วงขายบัตร ยังไม่ถึงเวลาแสดง และบัตรยังไม่หมด
             if (! $concert->canBook()) {
                 return response()->json(['message' => $concert->bookingBlockedMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -370,6 +378,28 @@ class BookingController extends Controller
             ->where('b_user_id', $customerId)
             ->orderBy('booking_date', 'desc')
             ->get();
+    }
+
+    /**
+     * releaseOwnUnpaidBookings($request, $concert)
+     * ยกเลิกการจองของผู้ใช้คนนี้ในคอนเสิร์ตนี้ที่ยังไม่ได้กดชำระเงิน (ที่นั่งถูกล็อกเฉพาะตอนอยู่หน้าชำระเงิน)
+     * ยังไม่ได้เข้าสู่ระบบ = ไม่ทำอะไร
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param Concert $concert คอนเสิร์ตที่เปิดอยู่
+     * @return void
+     */
+    private function releaseOwnUnpaidBookings(Request $request, Concert $concert): void
+    {
+        $user = $request->user();
+        if (! $user) {
+            return;
+        }
+
+        Booking::releaseUnpaidByUser(
+            (int) $user->u_id,
+            $concert->zones()->pluck('z_id')->map(fn ($zoneId) => (int) $zoneId)->all()
+        );
     }
 
     /**
@@ -689,7 +719,7 @@ class BookingController extends Controller
      * @param int $concertId รหัสคอนเสิร์ต
      * @param array $seatIds รหัสที่นั่งที่จอง (โซนนั่ง)
      * @param array $standingQuantities [รหัสโซน => จำนวนบัตรยืน] (โซนยืน)
-     * @param array $hold code (เจ้าของล็อก), expiresAt, seatZoneId, standingZoneId
+     * @param array $hold code (เจ้าของล็อก), expiresAt (หมดเวลาการจอง), holdUntil (เวลาล็อกใน Redis), seatZoneId, standingZoneId
      * @return Booking ที่สร้างขึ้น
      * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 ที่นั่ง/บัตรไม่พอ, 422 รายการไม่ถูกต้อง
      */
@@ -765,7 +795,7 @@ class BookingController extends Controller
      *
      * @param int $concertId รหัสคอนเสิร์ต
      * @param array $standingQuantities [รหัสโซน => จำนวนบัตรยืน] (มี 1 โซน)
-     * @param array $hold code (เจ้าของล็อก), expiresAt
+     * @param array $hold code (เจ้าของล็อก), holdUntil (เวลาล็อกใน Redis)
      * @return array zone, quantity, seats, standingQuantity
      * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 บัตรไม่พอ, 422 ไม่ใช่โซนยืน
      */
@@ -783,7 +813,7 @@ class BookingController extends Controller
         $inventory = ZoneInventory::lockForZone((int) $zone->z_id);
         $limit = $inventory->available((int) $zone->capacity);
 
-        if (! $this->seatLockService->acquireStanding((int) $zone->z_id, $hold['code'], $quantity, $hold['expiresAt'], $limit)) {
+        if (! $this->seatLockService->acquireStanding((int) $zone->z_id, $hold['code'], $quantity, $hold['holdUntil'], $limit)) {
             abort(Response::HTTP_CONFLICT, "โซน {$zone->name} เหลือบัตรไม่พอ");
         }
 

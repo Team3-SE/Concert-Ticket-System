@@ -5,7 +5,7 @@
  * route ฝั่ง User (ลูกค้า + คนที่ยังไม่ login) และเข้าสู่ระบบ/ออกจากระบบ
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -125,6 +125,16 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
     Route::post('/bookings/{bookingId}/cancel', [PaymentController::class, 'cancel'])
         ->whereNumber('bookingId')
         ->name('bookings.cancel');
+
+    // หน้าชำระเงินบอกว่ายังเปิดอยู่ (ทุก 15 วินาที) ต่อล็อกที่นั่งอีก 45 วินาที
+    Route::post('/bookings/{bookingId}/heartbeat', [PaymentController::class, 'heartbeat'])
+        ->whereNumber('bookingId')
+        ->name('bookings.heartbeat');
+
+    // หน้าชำระเงินถูกปิด/ออกจากหน้า (sendBeacon) ลดเวลาล็อกที่นั่งเหลือ 10 วินาที
+    Route::post('/bookings/{bookingId}/leave', [PaymentController::class, 'leave'])
+        ->whereNumber('bookingId')
+        ->name('bookings.leave');
 
     // จำลองการชำระเงินสำเร็จ (เฉพาะ APP_ENV=local)
     Route::post('/payments/{paymentId}/mock-complete', [PaymentController::class, 'mockComplete'])
