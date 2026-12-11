@@ -21,6 +21,22 @@ jobs:
   sonar_coverage:
     name: "Unit Test + SonarQube Coverage"
     runs-on: ubuntu-latest
+
+    # MySQL จริง เพราะ query ในระบบใช้ฟังก์ชันของ MySQL (เช่น GREATEST) ซึ่ง SQLite ไม่รองรับ
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootsecret
+          MYSQL_DATABASE: concert_ticketing_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -prootsecret"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     steps:
       - name: Checkout (full history for Sonar blame)
         uses: actions/checkout@v4
@@ -47,11 +63,19 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
 
+      # continue-on-error: ให้ Sonar scan รันต่อแม้ test fail (clover.xml ถูกสร้างอยู่แล้ว)
+      # ผลจริงของ test จะถูกตัดสินใน step "Fail job if unit tests failed" ท้าย job
       - name: Run PHPUnit with coverage
+        id: phpunit
+        continue-on-error: true
         env:
           APP_ENV: testing
-          DB_CONNECTION: sqlite
-          DB_DATABASE: ":memory:"
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: concert_ticketing_test
+          DB_USERNAME: root
+          DB_PASSWORD: rootsecret
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
@@ -90,6 +114,7 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts
+          PHPUNIT_OUTCOME: ${{ steps.phpunit.outcome }}
         run: |
           python3 - <<'PYEOF'
           import os, json, base64, urllib.request, urllib.parse
@@ -100,6 +125,7 @@ jobs:
           branch = os.environ.get("BRANCH", "")
           run_url = os.environ["RUN_URL"]
           artifact_url = os.environ["ARTIFACT_URL"]
+          phpunit_outcome = os.environ.get("PHPUNIT_OUTCOME", "")
           base = "https://sonarcloud.io"
 
           scope = {}
@@ -140,8 +166,11 @@ jobs:
           coverage_url = f"{base}/component_measures?{urllib.parse.urlencode({'id': project, 'metric': 'coverage', **scope})}"
           issues_url = f"{base}/project/issues?{urllib.parse.urlencode({'id': project, **scope})}"
 
+          test_status = "✅ PASSED" if phpunit_outcome == "success" else "❌ FAILED (ดู step Run PHPUnit with coverage)"
+
           md = [
               "## 🧪 Unit Test + SonarQube Coverage\n\n",
+              f"**PHPUnit:** {test_status}\n\n",
               "### 🔗 Links\n",
               f"- **GitHub Actions run:** [{run_url}]({run_url})\n",
               f"- **Artifacts (clover.xml / junit.xml):** [{artifact_url}]({artifact_url})\n",
@@ -164,3 +193,10 @@ jobs:
               with open(summary, "a", encoding="utf-8") as f:
                   f.write(text)
           PYEOF
+
+      # always() จำเป็น: ถ้า Quality Gate fail ก่อนหน้า step นี้จะไม่ถูกข้าม
+      - name: Fail job if unit tests failed
+        if: always() && steps.phpunit.outcome == 'failure'
+        run: |
+          echo "::error::PHPUnit มี test ไม่ผ่าน (ดูรายละเอียดใน step Run PHPUnit with coverage)"
+          exit 1
