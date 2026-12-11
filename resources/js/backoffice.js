@@ -18,6 +18,7 @@ import './user/concert-search.js';   // ช่องค้นหาและร�
 // organizer/   views/organizer/*   (เพิ่ม import ของหน้า Organizer ตรงนี้)
 import './organizer/dashboard.js';   // แผงควบคุม
 import './organizer/concert-management.js';
+import './organizer/staff.js';
 
 // admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
 import './admin/users.js';           // จัดการผู้ใช้

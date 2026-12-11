@@ -20,6 +20,7 @@
 @import './organizer/dashboard.css';
 @import './organizer/check-in.css';
 @import './organizer/concerts/concert-management.css';
+@import './organizer/staff.css';
 
 /* admin/       views/admin/*       (เพิ่ม @import ของหน้า Admin ตรงนี้) */
 @import './admin/users.css';
