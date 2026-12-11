@@ -3,7 +3,7 @@
  * หน้าประวัติการสั่งซื้อของผู้ใช้
  * @Author
  * @Create Date
- * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 11/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.user-account')
 
@@ -24,6 +24,8 @@
       ])
 
     @else
+      {{-- จอกลาง: ตารางเลื่อนซ้ายขวาได้เมื่อแคบกว่าที่แต่ละช่องอยู่บรรทัดเดียวได้ | จอมือถือ: แต่ละคำสั่งซื้อแสดงเป็นการ์ด (ชื่อหัวข้อมาจาก data-label) --}}
+      <div class="table-scroll">
       <table class="orders">
         <thead>
           <tr>
@@ -39,24 +41,26 @@
         <tbody>
           @foreach($orders as $order)
           <tr>
-            <td><span class="order-id">{{ $order['order_code'] }}</span></td>
-            <td>
-              <div class="concert-name">{{ $order['concert_name'] }}</div>
-              <div class="concert-venue">{{ $order['venue'] }}</div>
+            <td class="order-cell"><span class="order-id">{{ $order['order_code'] }}</span></td>
+            <td class="concert-cell">
+              <div class="concert-name" title="{{ $order['concert_name'] }}">{{ $order['concert_name'] }}</div>
+              <div class="concert-venue" title="{{ $order['venue'] }}">{{ $order['venue'] }}</div>
             </td>
-            <td>{{ $order['event_datetime'] }}</td>
-            <td>
-              @foreach($order['zones'] as $zone)
-                <div>
-                  {{ $zone['name'] }} : <strong>{{ $zone['details'] }}</strong>
-                </div>
-              @endforeach
-              @if($order['zones']->isEmpty())
-                –
-              @endif
+            <td class="info-cell" data-label="วัน-เวลา แสดง">{{ $order['event_datetime'] }}</td>
+            <td class="info-cell" data-label="โซน และ เลขที่นั่ง">
+              <div class="zone-list">
+                @foreach($order['zones'] as $zone)
+                  <div title="{{ $zone['name'] }} : {{ $zone['details'] }}">
+                    {{ $zone['name'] }} : <strong>{{ $zone['details'] }}</strong>
+                  </div>
+                @endforeach
+                @if($order['zones']->isEmpty())
+                  –
+                @endif
+              </div>
             </td>
-            <td><span class="qty-badge">{{ $order['ticket_count'] }} ใบ</span></td>
-            <td>{{ $order['order_date'] }}</td>
+            <td class="info-cell" data-label="จำนวนตั๋ว"><span class="qty-badge">{{ $order['ticket_count'] }} ใบ</span></td>
+            <td class="info-cell" data-label="วันที่ทำรายการ">{{ $order['order_date'] }}</td>
             <td class="amount">
               {{ $order['total_amount'] }} บาท
             </td>
@@ -64,6 +68,7 @@
           @endforeach
         </tbody>
       </table>
+      </div>
 
       <div class="table-footer">
         @include('partials.pagination', ['paginator' => $orders, 'unit' => 'คำสั่งซื้อ'])

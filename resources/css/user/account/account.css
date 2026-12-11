@@ -168,34 +168,49 @@
     border-radius:12px;
     border:1px solid var(--gray-border);
     overflow:hidden;
+    container-type:inline-size; /* ใช้ความกว้างของการ์ดตัดสินว่าจะแสดงเป็นตารางหรือการ์ด (ดู @container ด้านล่าง) */
   }
   /* Table */
+  /* จอแคบกว่าที่ทุกช่องอยู่บรรทัดเดียวได้ (เช่นโน้ตบุ๊ก 1366px) ให้เลื่อนตารางซ้ายขวาแทนการตัดข้อความ */
+  .table-scroll{overflow-x:auto;}
   table.orders{
-    width:100%;border-collapse:collapse;font-size:14.5px;
-    table-layout:fixed; /* คอลัมน์แรกกว้างคงที่ อีก 6 คอลัมน์แบ่งพื้นที่ที่เหลือเท่ากัน */
+    width:100%;min-width:1160px;border-collapse:collapse;font-size:14.5px;
+    table-layout:fixed; /* คอลัมน์ที่ข้อมูลยาวคงที่กำหนดความกว้างไว้ คอนเสิร์ต/สถานที่ กับ โซน แบ่งพื้นที่ที่เหลือกันเท่ากัน */
   }
-  /* คอลัมน์หมายเลขคำสั่งซื้อกว้างพอให้รหัส (เช่น ORD-C000012-000006) อยู่บรรทัดเดียว */
-  table.orders thead th:first-child{width:230px;}
+  /* ความกว้างพอดีกับข้อมูลบรรทัดเดียว (รวม padding ซ้ายขวา 20px) */
+  table.orders thead th:nth-child(1){width:180px;} /* หมายเลขคำสั่งซื้อ เช่น ORD-C000012-000006 */
+  table.orders thead th:nth-child(3){width:160px;} /* วัน-เวลา แสดง เช่น 26 ธ.ค. 2569 18:30 */
+  table.orders thead th:nth-child(5){width:92px;}  /* จำนวนตั๋ว */
+  table.orders thead th:nth-child(6){width:160px;} /* วันที่ทำรายการ */
+  table.orders thead th:nth-child(7){width:130px;} /* จำนวนเงินรวม */
   table.orders thead th{
     text-align:left;
     font-size:16px;font-weight:600;color:#475569;
-    padding:18px 12px;
+    padding:18px 10px;
     border-bottom:1px solid var(--gray-border);
     white-space:nowrap;
     background:#F8FAFC;
   }
   table.orders tbody td{
-    padding:26px 12px;
+    padding:26px 10px;
     border-bottom:1px solid #f0f1f7;
     vertical-align:middle;
     color:var(--text);
+  }
+  /* ทุกช่องอยู่บรรทัดเดียว ข้อความที่ยาวเกินคอลัมน์ตัดเป็น … (ดูข้อความเต็มได้จาก title ตอนเอาเมาส์ชี้) */
+  table.orders tbody td,
+  table.orders tbody td > div,
+  table.orders .zone-list > div{
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
   }
   table.orders tbody tr:last-child td{border-bottom:none;}
   table.orders tbody tr:hover{background:#fafbff;}
   /* Cell variants */
   /* คอลัมน์สุดท้าย (จำนวนเงินรวม) ชิดขวา */
   table.orders thead th:last-child,
-  table.orders tbody td.amount{text-align:right;padding-right:70px;}
+  table.orders tbody td.amount{text-align:right;padding-right:20px;}
   .order-id{color:var(--navy);font-weight:700;font-size:14px;white-space:nowrap;}
   .concert-name{font-weight:700;color:var(--text);margin-bottom:3px;font-size:14px;line-height:1.45;}
   .concert-venue{font-size:12px;color:#8b95b0;}
@@ -347,14 +362,76 @@
     .my-ticket-action{padding:8px 12px;}
   }
   @media(max-width:760px){
-    main.content{padding:28px 20px 40px;}
+    main.content{padding:20px 16px 32px;}
     .my-ticket-grid{grid-template-columns:1fr;gap:10px;}
   }
   @media(max-width:420px){
     .my-ticket-card{gap:8px;padding:10px;}
     .my-ticket-date{flex-basis:50px;width:50px;height:54px;}
-    .my-ticket-action{padding:7px 9px;font-size:11px;}
-    .my-ticket-concert-name{font-size:12px;}
+    .my-ticket-action{padding:7px 9px;font-size:12px;}
+    .my-ticket-concert-name{font-size:15px;}
+    .my-ticket-event-meta{font-size:13px;margin-bottom:4px;}
+    .my-ticket-tags{gap:4px 6px;}
+    .my-ticket-tags span{font-size:12px;}
+  }
+  /*
+   * MOBILE / TABLET
+   * <= 900px : เมนูซ้ายย้ายขึ้นเป็นแถบบน (โลโก้อยู่ซ้ายของแถบโปรไฟล์ เมนูเรียงเป็นแท็บใต้แถบบน ดู sidebar.css)
+   * <= 760px : ฟอร์มแก้ไขข้อมูลเรียงช่องเดียว
+   * ประวัติการสั่งซื้อ: พื้นที่ตารางแคบกว่า 760px (มือถือ แท็บเล็ต) แสดงเป็นการ์ดทีละคำสั่งซื้อ
+   *   กว้าง 760px ขึ้นไปแต่ไม่พอให้ทุกช่องอยู่บรรทัดเดียว = ตารางเลื่อนซ้ายขวา
+   */
+  @media(max-width:900px){
+    .shell{
+      display:grid;
+      grid-template-columns:auto minmax(0,1fr);
+      grid-template-rows:auto auto 1fr;
+      grid-template-areas:"logo header" "nav nav" "content content";
+    }
+    /* ให้ลูกของ sidebar และ main จัดวางตาม grid ของ .shell ได้โดยไม่ต้องแก้ markup */
+    .sidebar,.main{display:contents;}
+    .sidebar-logo{grid-area:logo;}
+    .sidebar nav{grid-area:nav;}
+    .team-header{grid-area:header;min-height:60px;padding:0 16px;}
+    main.content{grid-area:content;}
+  }
+  @media(max-width:760px){
+    .heading-text{font-size:20px;margin-bottom:16px;}
+    .heading-text::before{height:24px;}
+
+    /* แก้ไขข้อมูลส่วนตัว */
+    .profile-section-title{font-size:20px;}
+    .profile-section-title::before{height:24px;}
+    .profile-panel{padding:22px 18px 24px;min-height:0;}
+    .profile-panel .row-2{flex-direction:column;gap:0;}
+    .profile-panel .phone-field{min-height:56px;}
+    .profile-panel .phone-prefix{min-width:80px;padding:0 12px;}
+    .profile-panel .btn{width:100%;padding:0 24px;}
+  }
+  @container (max-width:760px){
+    /* ประวัติการสั่งซื้อ: แถวบน = หมายเลขคำสั่งซื้อ + ยอดเงิน, ต่อด้วยคอนเสิร์ต แล้วเป็นแถว "หัวข้อ ... ค่า" */
+    .table-scroll{overflow:visible;}
+    table.orders{min-width:0;}
+    table.orders thead{display:none;}
+    table.orders,table.orders tbody{display:block;}
+    table.orders tbody tr{
+      display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;
+      padding:16px;border-bottom:1px solid #f0f1f7;
+    }
+    table.orders tbody tr:last-child{border-bottom:none;}
+    table.orders tbody td,
+    table.orders tbody td > div,
+    table.orders .zone-list > div{display:block;padding:0;border:0;white-space:normal;overflow:visible;}
+    table.orders tbody td.order-cell{grid-column:1;grid-row:1;align-self:center;}
+    table.orders tbody td.amount{grid-column:2;grid-row:1;align-self:center;padding:0;text-align:right;}
+    table.orders tbody td.concert-cell{grid-column:1 / -1;margin:4px 0 6px;}
+    table.orders tbody td.info-cell{
+      grid-column:1 / -1;
+      display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+      font-size:14px;text-align:right;
+    }
+    table.orders tbody td.info-cell::before{content:attr(data-label);flex:0 0 auto;color:#8b95b0;font-size:13px;text-align:left;}
+    .table-footer{padding:16px;}
   }
   .heading-text {
   position: relative;
