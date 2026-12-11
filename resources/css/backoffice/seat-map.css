@@ -1,0 +1,62 @@
+/*
+ * resources/css/backoffice/seat-map.css
+ * หน้าที่ : ผังที่นั่งแสดงสถานะกลาง (.bo-seat-map, .bo-seat) ขนาด/สีเดียวกับผังของหน้าตรวจสอบคอนเสิร์ต
+ *          ช่องว่างใช้สีโซน (--seat-zone-color), ขายแล้วเทา, กำลังทำรายการส้ม, ไม่เปิดให้บริการเทาเข้ม
+ *          และโหมดเลือกที่นั่ง: ที่นั่งปัจจุบัน (เขียว + ⇆ ตาม Figma) และที่นั่งที่เลือก
+ * ใช้กับ : partials/backoffice/seat-map.blade.php, js/backoffice/seat-map.js
+ * Author : 67160141 พรไพลิน ศรีภา
+ * Created : 09/12/2569
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ */
+
+.bo .bo-seat-map{--seat-size:22px;--seat-gap:5.5px;display:flex;flex-direction:column;gap:16px;}
+.bo .bo-seat-map__scroll{overflow-x:auto;padding-bottom:8px;}
+.bo .bo-seat-map__board{
+  display:flex;flex-direction:column;align-items:center;gap:var(--seat-gap);min-width:max-content;margin:0 auto;
+}
+.bo .bo-seat-map__empty{margin:24px 0;color:#64748b;font-size:14px;text-align:center;}
+
+.bo .bo-seat-map__stage{
+  width:100%;max-width:339px;margin:0 auto 10px;padding:8px;border-radius:4px;
+  background:var(--bo-navy);color:var(--bo-white);font-size:12px;font-weight:500;letter-spacing:1px;text-align:center;
+}
+
+.bo .bo-seat-map__row{display:flex;align-items:center;gap:var(--seat-gap);}
+.bo .bo-seat-map__row-label{
+  flex:0 0 24px;width:24px;color:var(--bo-text-secondary);font-size:14px;font-weight:700;text-align:center;
+}
+.bo .bo-seat-map__cells{
+  display:grid;grid-template-columns:repeat(var(--seat-columns),var(--seat-size));align-items:center;gap:var(--seat-gap);
+}
+.bo .bo-seat-map__cells > *{grid-row:1;}
+.bo .bo-seat-map__col-num{
+  display:inline-flex;align-items:center;justify-content:center;width:var(--seat-size);height:var(--seat-size);
+  color:var(--bo-text-secondary);font-size:14px;font-weight:700;
+}
+
+/* ช่องที่นั่ง */
+.bo .bo-seat{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--seat-size,22px);
+  width:var(--seat-size,22px);height:var(--seat-size,22px);padding:0;border:0;border-radius:4.7px 4.7px 9.4px 9.4px;
+  background:var(--bo-seat-sold);color:var(--bo-white);font:inherit;transition:background-color .2s ease,box-shadow .15s ease,transform .1s ease;
+}
+.bo .bo-seat__icon{width:14px;height:14px;pointer-events:none;}
+.bo .bo-seat__swap{font-size:13px;font-weight:700;line-height:1;pointer-events:none;}
+
+.bo .bo-seat--available{background:var(--seat-zone-color,var(--bo-zone-default));}
+.bo .bo-seat--sold{background:var(--bo-seat-sold);}
+.bo .bo-seat--locked{background:#f47b1f;}
+.bo .bo-seat--disabled{background:#4b5563;}
+.bo .bo-seat--current,
+.bo .bo-seat--selected{background:#3ddc5f;color:var(--bo-button-dark);}
+/* เลือกที่นั่งใหม่แล้ว: ที่นั่งเดิมกลับเป็นสีเทา เหลือสีเขียวที่ที่นั่งใหม่ช่องเดียว */
+.bo [data-selected-seat-id] .bo-seat--current{background:var(--bo-seat-sold);}
+.bo [data-selected-seat-id] .bo-seat--current .bo-seat__swap{display:none;}
+
+.bo button.bo-seat{cursor:pointer;}
+.bo button.bo-seat--available:hover{transform:translateY(-1px);box-shadow:0 0 0 2px var(--bo-white),0 0 0 4px rgba(242,122,24,.5);}
+.bo button.bo-seat:focus-visible{outline:2px solid var(--bo-focus);outline-offset:2px;}
+
+/* legend */
+.bo .bo-seat-map__legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px;}
+.bo .bo-seat-map__legend-item{display:inline-flex;align-items:center;gap:6px;color:#6b7280;font-size:16px;}

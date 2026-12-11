@@ -1,0 +1,92 @@
+<?php
+
+/**
+ * TicketCodeGenerator
+ * ออกเลขตั๋ว TKT-{รหัสคอนเสิร์ต 7 ตัว}-{ลำดับ 6 หลัก} เช่น TKT-C000024-000187 และค่า qr_code ของตั๋ว
+ * ใช้ร่วมกันระหว่างการออกตั๋วหลังชำระเงิน (User/TicketController) และการออกตั๋วใหม่ฝั่ง Organizer
+ * ย้ายมาจาก TicketController::findLastTicketSequence()
+ * Author : 67160141 พรไพลิน ศรีภา
+ * Created : 09/12/2569
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ */
+
+namespace App\Services;
+
+use App\Models\Concert;
+use App\Models\Ticket;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use LogicException;
+use RuntimeException;
+
+class TicketCodeGenerator
+{
+    /* ลำดับสูงสุดของเลขตั๋วต่อคอนเสิร์ต (6 หลัก) */
+    public const MAX_SEQUENCE = 999999;
+
+    /**
+     * nextCodes($concert, $count)
+     * ออกเลขตั๋วถัดไปของคอนเสิร์ตจำนวน $count เลข ต้องเรียกภายใน DB::transaction
+     * (ล็อกแถวคอนเสิร์ตด้วย lockForUpdate ให้ก่อน เพื่อไม่ให้สองรายการได้เลขซ้ำกัน)
+     *
+     * @param Concert $concert คอนเสิร์ตของตั๋ว
+     * @param int $count จำนวนเลขที่ต้องการ
+     * @return array<int, string> เลขตั๋วเรียงตามลำดับ
+     */
+    public static function nextCodes(Concert $concert, int $count): array
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('TicketCodeGenerator::nextCodes() must run inside DB::transaction().');
+        }
+
+        Concert::query()->whereKey($concert->getKey())->lockForUpdate()->value('c_id');
+
+        $concertCode = $concert->publicCode();   // C0024 -> C000024 (Concert::publicCode)
+        $lastSequence = self::findLastSequence($concertCode);
+
+        if ($lastSequence + $count > self::MAX_SEQUENCE) {
+            throw new RuntimeException("Ticket sequence is exhausted for concert {$concertCode}.");
+        }
+
+        return array_map(
+            fn (int $sequence) => sprintf('TKT-%s-%06d', $concertCode, $sequence),
+            $count > 0 ? range($lastSequence + 1, $lastSequence + $count) : []
+        );
+    }
+
+    /**
+     * makeQrCode($seed)
+     * สร้างค่า qr_code แบบสุ่มที่เดาไม่ได้ (sha256 ของ seed + UUID) ตั๋วใหม่จึงได้ QR ไม่ซ้ำกับใบเดิม
+     *
+     * @param string $seed ข้อมูลประกอบ เช่น รหัสคำสั่งซื้อ + รหัสที่นั่ง
+     * @return string ค่า qr_code 64 ตัวอักษร
+     */
+    public static function makeQrCode(string $seed): string
+    {
+        return hash('sha256', $seed . Str::uuid());
+    }
+
+    /**
+     * findLastSequence($concertCode)
+     * หาเลขลำดับตั๋วล่าสุดของคอนเสิร์ต (รวมตั๋วที่ถูก void แล้ว เพื่อไม่ให้เลขซ้ำ)
+     *
+     * @param string $concertCode รหัสคอนเสิร์ต 7 ตัว เช่น C000024
+     * @return int เลขลำดับล่าสุด (ยังไม่มีตั๋ว = 0)
+     */
+    private static function findLastSequence(string $concertCode): int
+    {
+        $pattern = '/^TKT-' . preg_quote($concertCode, '/') . '-([0-9]{6})$/i';
+        $ticketCodes = Ticket::query()
+            ->where('ticket_code', 'like', "TKT-{$concertCode}-%")
+            ->pluck('ticket_code');
+        $lastSequence = 0;
+
+        foreach ($ticketCodes as $ticketCode) {
+            if (preg_match($pattern, (string) $ticketCode, $matches)) {
+                $lastSequence = max($lastSequence, (int) $matches[1]);
+            }
+        }
+
+        return $lastSequence;
+    }
+}

@@ -6,7 +6,8 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
  * Updated : 26/11/2569 67160279 กนกพล แซ่ตั๊น
- * Updated : 08/12/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่มไฟล์กลาง backoffice/*)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่มหน้ารายการผู้ซื้อตั๋ว organizer/buyers.css)
  */
 
 /* shared/      ใช้ร่วมกับฝั่ง User */
@@ -16,11 +17,20 @@
 
 /* backoffice/  layouts/backoffice + partials/backoffice/* (Organizer + Admin) */
 @import './backoffice/layout.css';
+@import './backoffice/variables.css';
+@import './backoffice/select.css';
+@import './backoffice/filter-bar.css';
+@import './backoffice/table.css';
+@import './backoffice/badge.css';
+@import './backoffice/modal.css';
+@import './backoffice/confirm-dialog.css';
+@import './backoffice/seat-map.css';
 
 /* organizer/   views/organizer/*   (เพิ่ม @import ของหน้า Organizer ตรงนี้) */
 @import './organizer/dashboard.css';
 @import './organizer/check-in.css';
 @import './organizer/concerts/concert-management.css';
+@import './organizer/buyers.css';
 
 /* admin/       views/admin/*       (เพิ่ม @import ของหน้า Admin ตรงนี้) */
 @import './admin/users.css';

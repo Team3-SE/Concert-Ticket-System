@@ -6,6 +6,7 @@
  * Author :
  * Created :
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม macro thMonthShort, thDateShort)
  */
 
 namespace App\Providers;
@@ -45,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
         //   $dt->thDate()     -> 16/10/2569
         //   $dt->thDateLong() -> 16 ตุลาคม 2569
         //   $dt->thDateTime() -> 16/10/2569 20:00
+        //   $dt->thMonthShort() -> ต.ค.
+        //   $dt->thDateShort() -> 6 ต.ค. 2569   (thDateShort(true) -> 06 ต.ค. 2569)
         foreach ([BaseCarbon::class, Carbon::class, CarbonImmutable::class] as $class) {
             $class::macro('thDate', function () {
                 /** @var \Carbon\CarbonInterface $this */
@@ -60,6 +63,19 @@ class AppServiceProvider extends ServiceProvider
             $class::macro('thDateTime', function () {
                 /** @var \Carbon\CarbonInterface $this */
                 return $this->format('d/m/') . ($this->year + 543) . ' ' . $this->format('H:i');
+            });
+            // ต.ค. (ชื่อเดือนย่อภาษาไทย)
+            $class::macro('thMonthShort', function () {
+                /** @var \Carbon\CarbonInterface $this */
+                $months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+                           'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+                return $months[$this->month - 1];
+            });
+            // 14 ส.ค. 2569 ตามแบบ Figma (padDay = true -> 04 ส.ค. 2569); ต่อเวลาเองด้วย ->format('H:i')
+            $class::macro('thDateShort', function (bool $padDay = false) {
+                /** @var \Carbon\CarbonInterface $this */
+                $day = $padDay ? $this->format('d') : (string) $this->day;
+                return $day . ' ' . $this->thMonthShort() . ' ' . ($this->year + 543);
             });
         }
     }

@@ -5,10 +5,15 @@
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
  * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
- * Updated : 08/12/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่มไฟล์กลาง backoffice/*)
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่มหน้ารายการผู้ซื้อตั๋ว organizer/buyers.js)
  */
 
 import './backoffice/layout.js';      // เปิด/ปิด sidebar บนมือถือ/แท็บเล็ต
+import './backoffice/select.js';      // ช่องเลือก dropdown กลาง (.bo-select) ใส่ค่าใน hidden input / submit ตัวกรอง
+import './backoffice/modal.js';       // popup ใหญ่กลาง (data-modal-open / data-modal-close)
+import './backoffice/confirm-dialog.js'; // popup ยืนยัน/แจ้งผลกลาง
+import './backoffice/seat-map.js';    // ผังที่นั่งแสดงสถานะ + โหมดเลือกที่นั่ง
 import './shared/dropdown.js';        // เมนู dropdown (เมนูออกจากระบบของ Staff, ตัวกรองต่าง ๆ)
 import './shared/pagination.js';      // ปุ่ม "…" ในตัวแบ่งหน้า
 import './shared/password-toggle.js'; // ปุ่มรูปตาแสดง/ซ่อนรหัสผ่าน
@@ -19,6 +24,7 @@ import './user/concert-search.js';   // ช่องค้นหาและร�
 // organizer/   views/organizer/*   (เพิ่ม import ของหน้า Organizer ตรงนี้)
 import './organizer/dashboard.js';   // แผงควบคุม
 import './organizer/concert-management.js';
+import './organizer/buyers.js';      // รายการผู้ซื้อตั๋ว + ออกตั๋วใหม่
 
 // admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
 import './admin/users.js';           // จัดการผู้ใช้
