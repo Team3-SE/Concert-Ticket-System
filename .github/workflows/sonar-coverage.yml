@@ -110,7 +110,7 @@ jobs:
                       f.write(text)
 
           if not os.path.exists(junit):
-              emit("## 🧾 Test Case Report\n\n⚠️ ไม่พบ `build/logs/junit.xml` (PHPUnit อาจพังก่อนเริ่มรันเทสต์ ดู log ของ step Run PHPUnit)\n")
+              emit("## รายงานผลการทดสอบ (PHPUnit)\n\nไม่พบไฟล์ `build/logs/junit.xml` ซึ่ง PHPUnit อาจหยุดทำงานก่อนเริ่มการทดสอบ กรุณาตรวจสอบ log ของขั้นตอน Run PHPUnit with coverage\n")
               sys.exit(0)
 
           def cell(s, limit=300):
@@ -151,22 +151,22 @@ jobs:
           skipped = [c for c in cases if c["status"] == "skipped"]
           bad = failed + errors
 
-          md = ["## 🧾 Test Case Report\n\n"]
-          md.append("| Total | ✅ Passed | ❌ Failed | 💥 Error | ⏭️ Skipped |\n|---:|---:|---:|---:|---:|\n")
+          md = ["## รายงานผลการทดสอบ (PHPUnit)\n\n"]
+          md.append("| ทั้งหมด | ผ่าน | ไม่ผ่าน | ข้อผิดพลาด | ข้าม |\n|---:|---:|---:|---:|---:|\n")
           md.append(f"| {total} | {len(passed)} | {len(failed)} | {len(errors)} | {len(skipped)} |\n\n")
 
           if bad:
-              md.append(f"### ❌ เทสเคสที่ไม่ผ่าน ({len(bad)})\n\n")
-              md.append("| สถานะ | Test | สาเหตุ |\n|---|---|---|\n")
+              md.append(f"### กรณีทดสอบที่ไม่ผ่าน ({len(bad)} รายการ)\n\n")
+              md.append("| สถานะ | กรณีทดสอบ | สาเหตุ |\n|---|---|---|\n")
               for c in bad:
-                  icon = "💥 ERROR" if c["status"] == "error" else "❌ FAIL"
-                  md.append(f"| {icon} | `{cell(c['cls'], 120)}::{cell(c['name'], 120)}` | {cell(c['detail'])} |\n")
+                  label = "ข้อผิดพลาด" if c["status"] == "error" else "ไม่ผ่าน"
+                  md.append(f"| {label} | `{cell(c['cls'], 120)}::{cell(c['name'], 120)}` | {cell(c['detail'])} |\n")
               md.append("\n")
           else:
-              md.append("### 🎉 เทสเคสทุกตัวผ่านหมด\n\n")
+              md.append("### ไม่พบกรณีทดสอบที่ไม่ผ่านหรือเกิดข้อผิดพลาด\n\n")
 
           if skipped:
-              md.append(f"### ⏭️ เทสเคสที่ถูกข้าม ({len(skipped)})\n\n")
+              md.append(f"### กรณีทดสอบที่ถูกข้าม ({len(skipped)} รายการ)\n\n")
               for c in skipped:
                   md.append(f"- `{cell(c['cls'], 120)}::{cell(c['name'], 120)}` {cell(c['detail'], 120)}\n")
               md.append("\n")
@@ -176,25 +176,24 @@ jobs:
           for c in cases:
               by_cls.setdefault(c["cls"], []).append(c)
 
-          md.append("### 📚 สรุปรายคลาส\n\n")
-          md.append("| Test class | ✅ | ❌/💥 | ⏭️ |\n|---|---:|---:|---:|\n")
+          md.append("### สรุปผลรายคลาส\n\n")
+          md.append("| คลาสทดสอบ | ผ่าน | ไม่ผ่าน/ข้อผิดพลาด | ข้าม |\n|---|---:|---:|---:|\n")
           for cls, items in by_cls.items():
               p = sum(1 for i in items if i["status"] == "passed")
               b = sum(1 for i in items if i["status"] in ("failed", "error"))
               s = sum(1 for i in items if i["status"] == "skipped")
-              mark = "❌ " if b else ""
-              md.append(f"| {mark}`{cell(cls, 120)}` | {p} | {b} | {s} |\n")
+              md.append(f"| `{cell(cls, 120)}` | {p} | {b} | {s} |\n")
           md.append("\n")
 
           # รายการที่ผ่านทั้งหมด (พับไว้)
-          md.append(f"<details><summary>✅ เทสเคสที่ผ่านทั้งหมด ({len(passed)})</summary>\n\n")
+          md.append(f"<details><summary>กรณีทดสอบที่ผ่าน ({len(passed)} รายการ)</summary>\n\n")
           for cls, items in by_cls.items():
               ok = [i for i in items if i["status"] == "passed"]
               if not ok:
                   continue
               md.append(f"**{cell(cls, 120)}**\n\n")
               for i in ok:
-                  md.append(f"- ✅ `{cell(i['name'], 150)}` ({i['time']:.2f}s)\n")
+                  md.append(f"- `{cell(i['name'], 150)}` ({i['time']:.2f}s)\n")
               md.append("\n")
           md.append("</details>\n")
 
@@ -208,9 +207,9 @@ jobs:
               first_line = (c["detail"].splitlines() or [""])[0]
               msg = annot(f"{c['cls']}::{c['name']} - {first_line}")
               if path:
-                  print(f"::error file={path},line={c['line']},title=Test failed::{msg}")
+                  print(f"::error file={path},line={c['line']},title=การทดสอบไม่ผ่าน::{msg}")
               else:
-                  print(f"::error title=Test failed::{msg}")
+                  print(f"::error title=การทดสอบไม่ผ่าน::{msg}")
           PYEOF
 
       - name: SonarQube Cloud Scan
@@ -294,18 +293,18 @@ jobs:
           coverage_url = f"{base}/component_measures?{urllib.parse.urlencode({'id': project, 'metric': 'coverage', **scope})}"
           issues_url = f"{base}/project/issues?{urllib.parse.urlencode({'id': project, **scope})}"
 
-          test_status = "✅ PASSED" if phpunit_outcome == "success" else "❌ FAILED (ดู step Run PHPUnit with coverage)"
+          test_status = "ผ่าน" if phpunit_outcome == "success" else "ไม่ผ่าน (ดูขั้นตอน Run PHPUnit with coverage)"
 
           md = [
-              "## 🧪 Unit Test + SonarQube Coverage\n\n",
-              f"**PHPUnit:** {test_status}\n\n",
-              "### 🔗 Links\n",
+              "## ผลการทดสอบหน่วยและความครอบคลุมของโค้ด (SonarQube)\n\n",
+              f"**ผลการรัน PHPUnit:** {test_status}\n\n",
+              "### ลิงก์ที่เกี่ยวข้อง\n",
               f"- **GitHub Actions run:** [{run_url}]({run_url})\n",
               f"- **Artifacts (clover.xml / junit.xml):** [{artifact_url}]({artifact_url})\n",
               f"- **SonarCloud overview:** [{overview}]({overview})\n",
               f"- **SonarCloud coverage:** [{coverage_url}]({coverage_url})\n",
               f"- **SonarCloud issues:** [{issues_url}]({issues_url})\n\n",
-              "### 📊 Coverage\n\n",
+              "### ความครอบคลุมของโค้ด\n\n",
               "| Metric | Value |\n|---|---|\n",
               f"| Overall coverage | {pct('coverage')} |\n",
               f"| Line coverage | {pct('line_coverage')} |\n",
@@ -326,5 +325,5 @@ jobs:
       - name: Fail job if unit tests failed
         if: always() && steps.phpunit.outcome == 'failure'
         run: |
-          echo "::error::PHPUnit มี test ไม่ผ่าน (ดูรายละเอียดใน step Run PHPUnit with coverage)"
+          echo "::error::การทดสอบ PHPUnit ไม่ผ่าน กรุณาดูรายละเอียดในขั้นตอน Run PHPUnit with coverage"
           exit 1
