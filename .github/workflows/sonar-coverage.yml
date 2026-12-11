@@ -86,17 +86,19 @@ jobs:
             --log-junit build/logs/junit.xml
 
       # อ่าน junit.xml แล้วสรุปรายเทสเคสลง Job Summary + เขียน test-report.md ลง build/logs
-      # (ไฟล์ใน build/logs ถูกอัปโหลดเป็น artifact อยู่แล้ว)
+      # และ test-results.csv ที่มี Actual Result ของทุกเทสเคส (เปิดด้วย Excel ได้)
+      # (ไฟล์ใน build/logs ถูกอัปโหลดเป็น artifact อยู่แล้ว จึงอยู่ใน zip ที่ดาวน์โหลด)
       - name: Publish test case report
         if: always()
         run: |
           python3 - <<'PYEOF'
-          import os, sys
+          import os, sys, csv, re
           import xml.etree.ElementTree as ET
           from collections import OrderedDict
 
           junit = "build/logs/junit.xml"
           out_md = "build/logs/test-report.md"
+          out_csv = "build/logs/test-results.csv"
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           workspace = os.environ.get("GITHUB_WORKSPACE", "")
 
@@ -142,7 +144,40 @@ jobs:
                   "file": tc.get("file", ""),
                   "line": tc.get("line", "1"),
                   "time": float(tc.get("time") or 0),
+                  "assertions": int(tc.get("assertions") or 0),
               })
+
+          # Actual Result มาจาก junit.xml: เคสที่ผ่านไม่มีการบันทึกค่าที่ได้จริง จึงรายงานจำนวน assertion ที่ผ่าน
+          def actual_result(c):
+              n = c["assertions"]
+              if c["status"] == "passed":
+                  if n == 0:
+                      return "รันจบโดยไม่มีข้อผิดพลาด แต่ไม่มีการตรวจสอบ (0 assertions)"
+                  return f"ตรงตามที่คาดหวัง: ผ่านการตรวจสอบ {n} assertions"
+              if c["status"] == "skipped":
+                  return "ไม่ได้รัน (ข้าม/ยังไม่สมบูรณ์)" + (f": {c['detail']}" if c["detail"] else "")
+              # ตัดชื่อเทสบรรทัดแรกและ stack trace ออก เหลือข้อความ error และค่า expected/actual
+              lines = c["detail"].splitlines()
+              if lines and lines[0].startswith(c["cls"] + "::"):
+                  lines = lines[1:]
+              lines = [l for l in lines if not re.match(r"^\s*(/|[A-Za-z]:\\).*:\d+$", l)]
+              return "\n".join(lines).strip() or "ไม่มีข้อความแสดงสาเหตุ"
+
+          STATUS_TH = {"passed": "ผ่าน", "failed": "ไม่ผ่าน", "error": "ข้อผิดพลาด", "skipped": "ข้าม"}
+
+          def safe_csv(s):
+              # กัน Excel ตีความข้อความเป็นสูตร และจำกัดความยาวต่อช่อง
+              s = s[:32000]
+              return "'" + s if s.startswith(("=", "+", "-", "@")) else s
+
+          # utf-8-sig เพื่อให้ Excel แสดงภาษาไทยถูกต้อง
+          os.makedirs(os.path.dirname(out_csv), exist_ok=True)
+          with open(out_csv, "w", encoding="utf-8-sig", newline="") as f:
+              w = csv.writer(f)
+              w.writerow(["No.", "Test Class", "Test Case", "Status", "Actual Result", "Assertions", "Time (s)"])
+              for no, c in enumerate(cases, 1):
+                  w.writerow([no, c["cls"], safe_csv(c["name"]), STATUS_TH[c["status"]],
+                              safe_csv(actual_result(c)), c["assertions"], f"{c['time']:.3f}"])
 
           total = len(cases)
           passed = [c for c in cases if c["status"] == "passed"]
@@ -185,17 +220,17 @@ jobs:
               md.append(f"| `{cell(cls, 120)}` | {p} | {b} | {s} |\n")
           md.append("\n")
 
-          # รายการที่ผ่านทั้งหมด (พับไว้)
-          md.append(f"<details><summary>กรณีทดสอบที่ผ่าน ({len(passed)} รายการ)</summary>\n\n")
-          for cls, items in by_cls.items():
-              ok = [i for i in items if i["status"] == "passed"]
-              if not ok:
-                  continue
-              md.append(f"**{cell(cls, 120)}**\n\n")
-              for i in ok:
-                  md.append(f"- `{cell(i['name'], 150)}` ({i['time']:.2f}s)\n")
-              md.append("\n")
-          md.append("</details>\n")
+          # Actual Result ของทุกเทสเคส
+          md.append("### Actual Result ของทุกกรณีทดสอบ\n\n")
+          rows = ["| No. | กรณีทดสอบ | สถานะ | Actual Result |\n|---:|---|---|---|\n"]
+          for no, c in enumerate(cases, 1):
+              rows.append(f"| {no} | `{cell(c['cls'], 120)}::{cell(c['name'], 150)}` | {STATUS_TH[c['status']]} | {cell(actual_result(c))} |\n")
+          table = "".join(rows)
+          # Job Summary จำกัด 1 MiB ต่อ step ถ้าใหญ่เกินให้ดูจากไฟล์ CSV แทน
+          if len(("".join(md) + table).encode("utf-8")) < 1_000_000:
+              md.append(table)
+          else:
+              md.append("ตารางมีขนาดใหญ่เกินไป ดูได้จากไฟล์ `test-results.csv` ใน artifact\n")
 
           emit("".join(md))
 
@@ -300,7 +335,7 @@ jobs:
               f"**ผลการรัน PHPUnit:** {test_status}\n\n",
               "### ลิงก์ที่เกี่ยวข้อง\n",
               f"- **GitHub Actions run:** [{run_url}]({run_url})\n",
-              f"- **Artifacts (clover.xml / junit.xml):** [{artifact_url}]({artifact_url})\n",
+              f"- **Artifacts (test-results.csv / test-report.md / clover.xml / junit.xml):** [{artifact_url}]({artifact_url})\n",
               f"- **SonarCloud overview:** [{overview}]({overview})\n",
               f"- **SonarCloud coverage:** [{coverage_url}]({coverage_url})\n",
               f"- **SonarCloud issues:** [{issues_url}]({issues_url})\n\n",
