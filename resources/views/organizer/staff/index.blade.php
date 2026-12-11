@@ -718,11 +718,12 @@
         pointer-events: none;
     }
 
-    .staff-scope .concert-picker-search input {
+    /* ต้อง specificity สูงกว่า .staff-form-field input[type="search"] ไม่งั้น padding-left ถูกทับ ไอคอนจะซ้อนกับ placeholder */
+    .staff-scope .staff-form-field .concert-picker-search input[type="search"] {
         box-sizing: border-box;
         width: 100%;
         height: 38px;
-        padding: 8px 12px 8px 34px;
+        padding: 8px 12px 8px 36px;
         border: 1px solid #cbd5e1;
         border-radius: 8px;
         font: inherit;
@@ -795,7 +796,7 @@
     .staff-scope .concert-picker-left input[type="checkbox"] {
         width: 15px;
         height: 15px;
-        accent-color: #17253b;
+        accent-color: #2f5de0;
         cursor: pointer;
     }
 
@@ -813,6 +814,56 @@
         color: #64748b;
         font-size: 12px;
         white-space: nowrap;
+    }
+
+    /* ปรับ popup เลือกคอนเสิร์ตให้ตรงกับแบบ Figma */
+    .staff-scope dialog.concert-picker-dialog {
+        width: min(360px, calc(100% - 32px));
+        max-width: 360px;
+        border-radius: 12px;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-dialog-heading {
+        align-items: center;
+        padding: 14px 20px 12px;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-dialog-heading h2 {
+        font-size: 16px;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-dialog-form {
+        gap: 12px;
+        padding: 14px 20px 0;
+    }
+
+    .staff-scope .concert-picker-dialog .concert-picker-link {
+        font-size: 12px;
+    }
+
+    .staff-scope .concert-picker-dialog .concert-picker-list {
+        max-height: 240px;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-dialog-actions {
+        margin: 4px -20px 0;
+        padding: 14px 20px 16px;
+        border-top: 1px solid #e2e8f0;
+        gap: 10px;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-button--secondary {
+        background: #e8edf5;
+        border-color: #e8edf5;
+        color: #475569;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-button--primary {
+        background: #1e3a7a;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-button--primary:hover {
+        background: #26478f;
     }
 
     .staff-scope .staff-dialog-actions {
@@ -1111,12 +1162,9 @@
     </div>
 
     {{-- Popup เลือกคอนเสิร์ต (UI ฝั่ง Frontend) --}}
-    <dialog class="staff-dialog" data-concert-picker-dialog aria-labelledby="concert-picker-title">
+    <dialog class="staff-dialog concert-picker-dialog" data-concert-picker-dialog aria-labelledby="concert-picker-title">
         <div class="staff-dialog-heading">
-            <div>
-                <h2 id="concert-picker-title">เลือกคอนเสิร์ต</h2>
-                <p class="staff-dialog-sub" data-concert-picker-staff></p>
-            </div>
+            <h2 id="concert-picker-title">เลือกคอนเสิร์ต</h2>
             <button type="button" class="staff-dialog-close" aria-label="ปิดหน้าต่าง" data-concert-picker-close>&times;</button>
         </div>
 
@@ -1129,11 +1177,8 @@
             </div>
 
             <div class="concert-picker-toolbar">
-                <span class="staff-count" data-concert-selected-count>เลือกแล้ว 0 รายการ</span>
-                <div class="concert-picker-actions">
-                    <button type="button" class="concert-picker-link" data-concert-select-all>เลือกทั้งหมด</button>
-                    <button type="button" class="concert-picker-link" data-concert-clear-all>ล้างทั้งหมด</button>
-                </div>
+                <button type="button" class="concert-picker-link" data-concert-select-all>เลือกทั้งหมด</button>
+                <button type="button" class="concert-picker-link" data-concert-clear-all>ล้างทั้งหมด</button>
             </div>
 
             <div class="concert-picker-list" data-concert-picker-list>
@@ -1323,17 +1368,9 @@
 
     // Popup เลือกคอนเสิร์ต
     const pickerDialog = scope.querySelector('[data-concert-picker-dialog]');
-    const pickerStaffLabel = pickerDialog?.querySelector('[data-concert-picker-staff]');
     const pickerSearchInput = pickerDialog?.querySelector('[data-concert-picker-search]');
     const pickerItems = Array.from(pickerDialog?.querySelectorAll('[data-concert-item]') ?? []);
     const pickerCheckboxes = Array.from(pickerDialog?.querySelectorAll('[data-concert-checkbox]') ?? []);
-    const pickerCountLabel = pickerDialog?.querySelector('[data-concert-selected-count]');
-
-    const updatePickerCount = () => {
-        if (!pickerCountLabel) return;
-        const checkedCount = pickerCheckboxes.filter((cb) => cb.checked).length;
-        pickerCountLabel.textContent = `เลือกแล้ว ${checkedCount} รายการ`;
-    };
 
     const filterPickerList = () => {
         const q = (pickerSearchInput?.value ?? '').trim().toLowerCase();
@@ -1355,10 +1392,6 @@
                 selectedIds = [];
             }
 
-            if (pickerStaffLabel) {
-                pickerStaffLabel.textContent = `เจ้าหน้าที่: ${trigger.getAttribute('data-staff-name') ?? ''}`;
-            }
-
             pickerCheckboxes.forEach((cb) => {
                 cb.checked = selectedIds.includes(String(cb.value));
             });
@@ -1367,13 +1400,11 @@
                 pickerSearchInput.value = '';
             }
             filterPickerList();
-            updatePickerCount();
             openDialog(pickerDialog);
         });
     });
 
     pickerSearchInput?.addEventListener('input', filterPickerList);
-    pickerCheckboxes.forEach((cb) => cb.addEventListener('change', updatePickerCount));
 
     pickerDialog?.querySelector('[data-concert-select-all]')?.addEventListener('click', () => {
         pickerItems.forEach((item) => {
@@ -1382,7 +1413,6 @@
                 if (cb) cb.checked = true;
             }
         });
-        updatePickerCount();
     });
 
     pickerDialog?.querySelector('[data-concert-clear-all]')?.addEventListener('click', () => {
@@ -1392,7 +1422,6 @@
                 if (cb) cb.checked = false;
             }
         });
-        updatePickerCount();
     });
 
     pickerDialog?.querySelectorAll('[data-concert-picker-close]').forEach((btn) => {
