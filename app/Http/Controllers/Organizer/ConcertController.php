@@ -6,7 +6,7 @@
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
  * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย (ที่นั่ง/บัตรที่รอชำระเงินอ่านจาก Redis)
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -17,6 +17,7 @@ use App\Models\Seat;
 use App\Models\Ticket;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
+use App\Services\SeatLockService;
 use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -225,10 +226,6 @@ class ConcertController extends Controller
                 'SUM(CASE WHEN seat_booking_status IN (?, ?) THEN 1 ELSE 0 END) AS sold_tickets',
                 [Seat::STATUS_SOLD, Seat::STATUS_CHECKED_IN]
             )
-            ->selectRaw(
-                'SUM(CASE WHEN seat_booking_status = ? AND seat_status = ? THEN 1 ELSE 0 END) AS available_seats',
-                [Seat::STATUS_AVAILABLE, Seat::SEAT_AVAILABLE]
-            )
             ->groupBy('s_zone_id')
             ->get()
             ->keyBy('s_zone_id');
@@ -244,7 +241,9 @@ class ConcertController extends Controller
             ->get()
             ->groupBy('t_zone_id');
 
-        return $concert->zones->map(function (Zone $zone) use ($seatStatistics, $standingInventories, $ticketsByZone) {
+        $seatLocks = app(SeatLockService::class);
+
+        return $concert->zones->map(function (Zone $zone) use ($seatStatistics, $standingInventories, $ticketsByZone, $seatLocks) {
             $isStandingZone = $zone->isStanding();
             $zoneTickets = $ticketsByZone->get($zone->z_id, collect());
 
@@ -252,13 +251,15 @@ class ConcertController extends Controller
                 $inventory = $standingInventories->get($zone->z_id);
                 $totalSeats = (int) ($zone->capacity ?? 0);
                 $soldTickets = (int) ($inventory->sold ?? 0);
-                $heldTickets = (int) ($inventory->held ?? 0);
+                // ที่กันไว้รอชำระเงินอยู่ใน Redis (held ในฐานข้อมูลเป็นค่าเก่า ปกติเป็น 0)
+                $heldTickets = (int) ($inventory->held ?? 0) + $seatLocks->heldStandingQuantity((int) $zone->z_id);
                 $remainingSeats = max(0, $totalSeats - $soldTickets - $heldTickets);
             } else {
                 $seatStatistic = $seatStatistics->get($zone->z_id);
                 $totalSeats = (int) ($seatStatistic->total_seats ?? $zone->capacity ?? 0);
                 $soldTickets = (int) ($seatStatistic->sold_tickets ?? 0);
-                $remainingSeats = (int) ($seatStatistic->available_seats ?? 0);
+                // ที่นั่งว่าง = ว่างในฐานข้อมูล เปิดใช้งาน และไม่ได้ถูกล็อกรอชำระเงินใน Redis
+                $remainingSeats = $zone->getAvailableSeats()->count();
             }
 
             $zoneColor = $zone->color ?: self::DEFAULT_ZONE_COLOR;
@@ -324,6 +325,12 @@ class ConcertController extends Controller
             ->mapWithKeys(fn ($zoneId) => [(string) $zoneId => 0])
             ->all();
 
+        // ที่นั่งที่ถูกล็อกรอชำระเงินใน Redis แยกตามโซน (แสดงเป็น "กำลังทำรายการ")
+        $seatLocks = app(SeatLockService::class);
+        $heldLookupByZone = $zoneIds
+            ->mapWithKeys(fn ($zoneId) => [(string) $zoneId => array_flip($seatLocks->heldSeatIds((int) $zoneId))])
+            ->all();
+
         foreach ($seats as $seat) {
             $zone = $zonesById->get($seat->s_zone_id);
             $rowLabel = (string) ($seat->row ?? '-');
@@ -349,7 +356,7 @@ class ConcertController extends Controller
                 'number' => $seatNumber,
                 'seatNumber' => $seatNumber,
                 'label' => $rowLabel . $seatNumber,
-                'status' => $seat->displayStatus(),
+                'status' => $seat->displayStatus(isset($heldLookupByZone[$zoneKey][(int) $seat->s_id])),
                 'isCheckedIn' => (bool) ($seat->ticket?->is_used ?? false),
             ];
 

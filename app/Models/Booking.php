@@ -5,14 +5,13 @@
  * การจองบัตรคอนเสิร์ต (ตาราง booking)
  * Author :
  * Created :
- * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt)
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม paymentStatus() และ scope wherePaymentStatus)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย 
  */
 
 /*
  * schema 3.4.2: 1 การจอง = 1 โซน (b_zone_id) เก็บ snapshot ชื่อโซน/ราคาไว้ที่ booking
- * โซนที่นั่งเก็บที่นั่งใน booking_seat, โซนยืนเก็บจำนวนใน standing_quantity และนับใน zone_inventory
+ * โซนที่นั่งเก็บที่นั่งใน booking_seat, โซนยืนเก็บจำนวนใน standing_quantity และนับยอดขายใน zone_inventory
+ * ระหว่างรอชำระเงิน ล็อกที่นั่ง/จำนวนบัตรยืนอยู่ใน Redis (SeatLockService) เจ้าของล็อกคือ booking_code
  */
 
 namespace App\Models;
@@ -27,10 +26,15 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class Booking extends Model
 {
     public const SEAT_LOCK_MINUTES = 10;
+
+    /* เวลาขั้นต่ำที่ต่อล็อกใน Redis ตอนยืนยันการชำระเงิน ให้บันทึกคำสั่งซื้อเสร็จก่อนล็อกหมด (วินาที) */
+    private const CONFIRM_HOLD_SECONDS = 120;
 
     /* ลำดับสูงสุดของเลขคำสั่งซื้อต่อคอนเสิร์ต (6 หลัก) */
     private const MAX_ORDER_SEQUENCE = 999999;
@@ -168,13 +172,23 @@ class Booking extends Model
 
     /**
      * confirmBooking()
-     * ยืนยันการจองหลังชำระเงินสำเร็จ: สถานะ CONFIRMED, ที่นั่งเป็น sold, ปิดล็อกที่นั่ง (sold_at), โซนยืนย้ายจำนวนจาก held ไป sold
+     * ยืนยันการจองหลังชำระเงินสำเร็จ: ตรวจว่ายังถือล็อกใน Redis อยู่ (claimHolds) แล้วตั้งสถานะ CONFIRMED,
+     * ที่นั่งเป็น sold, ปิดประวัติล็อก (sold_at), โซนยืนเพิ่มยอด sold และปล่อยล็อกใน Redis หลัง commit
      *
      * @return void ไม่มีค่าส่งกลับ
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 เมื่อล็อกหมดเวลาและที่นั่ง/บัตรถูกคนอื่นจองไปแล้ว
      */
     public function confirmBooking(): void
     {
         DB::transaction(function () {
+            if (! $this->claimHolds()) {
+                abort(Response::HTTP_CONFLICT, 'ที่นั่งของการจองนี้หมดเวลาและถูกผู้อื่นจองไปแล้ว');
+            }
+
+            // ปล่อยล็อกใน Redis หลัง commit (ที่นั่งต้องเป็น SOLD ในฐานข้อมูลก่อน คนอื่นจึงจองซ้ำไม่ได้)
+            // ลงทะเบียนก่อนการแจ้ง Real-time ด้านล่าง เพื่อให้จำนวนบัตรยืนคงเหลือที่ส่งออกไปไม่นับล็อกนี้ซ้ำ
+            DB::afterCommit(fn () => $this->releaseHolds());
+
             $this->update(['status' => self::STATUS_CONFIRMED]);
 
             foreach ($this->bookingSeats()->with('seat')->get() as $bookingSeat) {
@@ -275,8 +289,8 @@ class Booking extends Model
 
     /**
      * releaseSeats()
-     * ยกเลิกการจองที่หมดเวลา/ถูกยกเลิก: ปลดล็อกที่นั่งกลับเป็น available, ปิดล็อกที่นั่ง (released_at),
-     * คืนจำนวนบัตรยืนใน zone_inventory (held) และตั้งการจองเป็น CANCELLED
+     * ยกเลิกการจองที่หมดเวลา/ถูกยกเลิก: คืนล็อกที่นั่ง/บัตรยืนใน Redis, ปิดประวัติล็อก (released_at),
+     * แจ้งผังที่นั่งแบบ Real-time และตั้งการจองเป็น CANCELLED
      * ทำเฉพาะการจองที่ยังรอชำระเงิน (ล็อกแถวก่อนตรวจ กันการปล่อยซ้ำตอน scheduler กับผู้ใช้กดพร้อมกัน)
      *
      * @return void ไม่มีค่าส่งกลับ
@@ -289,16 +303,27 @@ class Booking extends Model
                 return;
             }
 
+            // คืนล็อกใน Redis หลัง commit และก่อนส่ง Real-time (callback หลัง commit ทำงานตามลำดับที่ลงทะเบียน)
+            DB::afterCommit(fn () => $this->releaseHolds());
+
             foreach ($this->bookingSeats()->with('seat')->get() as $bookingSeat) {
-                if ($bookingSeat->seat?->seat_booking_status === Seat::STATUS_LOCKED) {
-                    $bookingSeat->seat->unlockSeat();
+                $seat = $bookingSeat->seat;
+                if ($seat === null) {
+                    continue;
+                }
+
+                // การจองที่สร้างก่อนย้ายไป Redis อาจยังมี LOCKED ในตาราง seat: ปลดกลับเป็น AVAILABLE ด้วย
+                if ($seat->seat_booking_status === Seat::STATUS_LOCKED) {
+                    $seat->unlockSeat();
+                } else {
+                    SeatRealtime::seatChanged($seat);
                 }
             }
 
             $this->seatLockLogs()->active()->update(['released_at' => now()]);
 
             if ($this->isStanding()) {
-                ZoneInventory::lockForZone((int) $this->b_zone_id)->release((int) $this->standing_quantity);
+                SeatRealtime::zoneChanged((int) $this->b_zone_id);
             }
 
             // ความพยายามชำระเงินที่ยังรอยืนยันของการจองนี้ ถือว่าหมดอายุ และเจตนาชำระเงินถูกยกเลิก
@@ -310,24 +335,70 @@ class Booking extends Model
                 ->update(['status' => PaymentIntent::STATUS_CANCELLED]);
             $this->cancelBooking();
         });
-
-        $this->releaseRedisSeatLocks();
     }
 
     /**
-     * releaseRedisSeatLocks()
-     * ปล่อยการล็อกที่นั่งใน Redis ของการจองนี้
+     * claimHolds()
+     * ตรวจว่าการจองนี้ยังถือล็อกใน Redis อยู่ และต่อเวลาให้พอบันทึกการชำระเงินเสร็จ
+     * ล็อกหมดเวลาไปแล้วแต่ยังไม่มีใครจองต่อ = ได้ล็อกกลับคืน, คนอื่นถืออยู่หรือบัตรยืนไม่พอแล้ว = false
+     * ต้องเรียกภายใน DB::transaction (โซนยืนล็อกแถว zone_inventory ระหว่างอ่านยอดขาย)
+     *
+     * @return bool true ถ้ายังถือล็อกครบ
+     */
+    public function claimHolds(): bool
+    {
+        if (! $this->booking_code) {
+            return false;
+        }
+
+        $locks = app(SeatLockService::class);
+        $until = now()->addSeconds(self::CONFIRM_HOLD_SECONDS);
+        if ($this->expiry_time !== null && $this->expiry_time->gt($until)) {
+            $until = $this->expiry_time;
+        }
+
+        if ($this->isStanding()) {
+            $zone = $this->zone;
+            if ($zone === null) {
+                return false;
+            }
+
+            $limit = ZoneInventory::lockForZone((int) $this->b_zone_id)->available((int) $zone->capacity);
+
+            return $locks->acquireStanding((int) $this->b_zone_id, $this->booking_code, (int) $this->standing_quantity, $until, $limit);
+        }
+
+        $seatIds = $this->bookingSeats()->pluck('bs_seat_id')->all();
+
+        return $locks->acquireSeats((int) $this->b_zone_id, $seatIds, $this->booking_code, $until);
+    }
+
+    /**
+     * releaseHolds()
+     * ปล่อยล็อกใน Redis ของการจองนี้ (ที่นั่ง หรือจำนวนบัตรยืน) ปล่อยไม่ได้ก็ไม่เป็นไร ล็อกจะหมดอายุเองตามเวลา
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function releaseRedisSeatLocks(): void
+    public function releaseHolds(): void
     {
         if (! $this->booking_code) {
             return;
         }
 
-        $seatIds = $this->bookingSeats()->pluck('bs_seat_id')->all();
-        app(SeatLockService::class)->releaseSeats($seatIds, $this->booking_code);
+        try {
+            $locks = app(SeatLockService::class);
+
+            if ($this->isStanding()) {
+                $locks->releaseStanding((int) $this->b_zone_id, $this->booking_code);
+
+                return;
+            }
+
+            $seatIds = $this->bookingSeats()->pluck('bs_seat_id')->all();
+            $locks->releaseSeats((int) $this->b_zone_id, $seatIds, $this->booking_code);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

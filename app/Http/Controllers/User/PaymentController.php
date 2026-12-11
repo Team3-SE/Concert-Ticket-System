@@ -5,9 +5,7 @@
  * จัดการการชำระเงิน: หน้าชำระเงิน ตรวจ rate limit สร้าง/ยืนยันการชำระเงิน และสร้างคำสั่งซื้อ
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt แทน payment, ส่ง concertId ให้ช่อง Real-time)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย 
  */
 
 namespace App\Http\Controllers\User;
@@ -594,7 +592,7 @@ class PaymentController extends Controller
             $attempt->update(['status' => PaymentAttempt::STATUS_COMPLETED, 'paid_at' => now()]);
             $intent->update(['status' => PaymentIntent::STATUS_SUCCEEDED, 'succeeded_attempt_id' => $attempt->pa_id]);
 
-            // ยืนยัน Booking (ที่นั่งเป็น sold, ปิดล็อกที่นั่ง, โซนยืนย้ายจาก held ไป sold)
+            // ยืนยัน Booking (ตรวจล็อกใน Redis, ที่นั่งเป็น sold, ปิดประวัติล็อก, โซนยืนเพิ่มยอด sold)
             $booking->confirmBooking();
 
             // สร้าง CustomerOrder พร้อม Snapshot (schema 3.4.2 เก็บโซน ราคา ยอดรวม จำนวน และอีเมลผู้ซื้อด้วย)
@@ -626,9 +624,6 @@ class PaymentController extends Controller
 
             return $order;
         });
-
-        // ปล่อยล็อกที่นั่งใน Redis หลังบันทึกฐานข้อมูลสำเร็จ (ที่นั่งขายแล้ว ไม่ต้องล็อกต่อ)
-        Booking::find($order->uo_booking_id)?->releaseRedisSeatLocks();
 
         return $order;
     }

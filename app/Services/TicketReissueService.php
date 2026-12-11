@@ -5,7 +5,7 @@
  * ออกตั๋วใหม่แทนตั๋วเดิม (ยกเลิกตั๋วเดิม สร้างตั๋วใหม่ และย้ายที่นั่ง) ทุกอย่างอยู่ใน DB::transaction เดียว
  * Author : 67160304 ลลนา ด่านประสิทธิ์
  * Created : 11/12/2569
- * Updated : 11/12/2569 67160304 ลลนา ด่านประสิทธิ์
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Services;
@@ -19,9 +19,22 @@ use App\Models\Ticket;
 use App\Models\Zone;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class TicketReissueService
 {
+    // เจ้าของล็อกที่นั่งใหม่ใน Redis ระหว่างออกตั๋วใหม่ และอายุของล็อก (วินาที)
+    private const REISSUE_HOLD_PREFIX = 'REISSUE-';
+    private const REISSUE_HOLD_SECONDS = 60;
+
+    /**
+     * __construct($seatLocks)
+     * รับบริการล็อกที่นั่งใน Redis มาใช้ในคลาสนี้
+     *
+     * @param SeatLockService $seatLocks บริการล็อกที่นั่ง
+     */
+    public function __construct(private readonly SeatLockService $seatLocks) {}
+
     /**
      * reissue($old, $newSeatId, $actor, $ipAddress)
      * ยกเลิกตั๋วเดิมและออกตั๋วใหม่ที่ที่นั่งใหม่ (เปลี่ยนข้ามโซนได้ทุกโซนที่นั่ง) ใช้ order เดิม ได้ ticket_code และ qr_code ใหม่
@@ -37,7 +50,87 @@ class TicketReissueService
     {
         $concertId = (int) Zone::query()->whereKey($old->t_zone_id)->value('z_concert_id');
 
-        $newTicket = DB::transaction(function () use ($old, $newSeatId, $actor, $ipAddress, $concertId) {
+        // ล็อกที่นั่งใหม่ใน Redis ก่อน: ที่นั่งที่ผู้ซื้อกำลังรอชำระเงิน (หรือกำลังกดจองพร้อมกัน) เลือกไม่ได้
+        $hold = $this->holdNewSeat($old, $newSeatId);
+
+        try {
+            $newTicket = $this->reissueInTransaction($old, $newSeatId, $actor, $ipAddress, $concertId);
+        } catch (Throwable $exception) {
+            $this->releaseNewSeat($hold);
+
+            throw $exception;
+        }
+
+        // ปล่อยล็อกหลัง commit (ที่นั่งใหม่เป็น SOLD ในฐานข้อมูลแล้ว)
+        DB::afterCommit(fn () => $this->releaseNewSeat($hold));
+
+        // แจ้งหลัง commit: ให้หน้าตรวจสอบคอนเสิร์ตของผู้จัด และหน้าจองของ User อัปเดตเอง (ที่นั่งแจ้งไปแล้วใน unlockSeat/confirmSeat)
+        SeatRealtime::statsChanged($concertId, 'reissue');
+
+        return $newTicket;
+    }
+
+    /**
+     * holdNewSeat($old, $newSeatId)
+     * ล็อกที่นั่งใหม่ใน Redis ระหว่างออกตั๋วใหม่ (ไม่ต้องล็อกถ้าเลือกที่นั่งเดิมของตั๋ว หรือไม่พบที่นั่ง)
+     *
+     * @param Ticket $old ตั๋วเดิม
+     * @param int $newSeatId รหัสที่นั่งใหม่
+     * @return array|null zoneId, seatId, owner ของล็อก หรือ null ถ้าไม่ได้ล็อก
+     * @throws ValidationException เมื่อที่นั่งมีผู้ซื้อถือล็อกอยู่
+     */
+    private function holdNewSeat(Ticket $old, int $newSeatId): ?array
+    {
+        $zoneId = (int) Seat::query()->whereKey($newSeatId)->value('s_zone_id');
+        if ($zoneId < 1 || $newSeatId === (int) $old->t_seat_id) {
+            return null;
+        }
+
+        $hold = ['zoneId' => $zoneId, 'seatId' => $newSeatId, 'owner' => self::REISSUE_HOLD_PREFIX . $old->t_id];
+        $expiresAt = now()->addSeconds(self::REISSUE_HOLD_SECONDS);
+
+        if (! $this->seatLocks->acquireSeats($zoneId, [$newSeatId], $hold['owner'], $expiresAt)) {
+            throw ValidationException::withMessages(['seat_id' => 'ที่นั่งนี้มีผู้ซื้อกำลังทำรายการอยู่ กรุณาเลือกที่นั่งอื่น']);
+        }
+
+        return $hold;
+    }
+
+    /**
+     * releaseNewSeat($hold)
+     * ปล่อยล็อกที่นั่งใหม่ใน Redis (ปล่อยไม่ได้ก็ไม่เป็นไร ล็อกจะหมดอายุเองใน 60 วินาที)
+     *
+     * @param array|null $hold ข้อมูลล็อกจาก holdNewSeat()
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private function releaseNewSeat(?array $hold): void
+    {
+        if ($hold === null) {
+            return;
+        }
+
+        try {
+            $this->seatLocks->releaseSeats($hold['zoneId'], [$hold['seatId']], $hold['owner']);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    /**
+     * reissueInTransaction($old, $newSeatId, $actor, $ipAddress, $concertId)
+     * ยกเลิกตั๋วเดิม ออกตั๋วใหม่ และย้ายที่นั่งใน DB::transaction เดียว
+     *
+     * @param Ticket $old ตั๋วเดิม
+     * @param int $newSeatId รหัสที่นั่งใหม่
+     * @param AppUser $actor ผู้จัดที่ทำรายการ
+     * @param string|null $ipAddress IP ผู้ทำรายการ
+     * @param int $concertId รหัสคอนเสิร์ตของตั๋ว
+     * @return Ticket ตั๋วใบใหม่
+     * @throws ValidationException เมื่อตั๋วหรือที่นั่งใหม่ใช้ไม่ได้
+     */
+    private function reissueInTransaction(Ticket $old, int $newSeatId, AppUser $actor, ?string $ipAddress, int $concertId): Ticket
+    {
+        return DB::transaction(function () use ($old, $newSeatId, $actor, $ipAddress, $concertId) {
             /* --- Start: ล็อกข้อมูลตามลำดับ (ลำดับสำคัญเพราะ UNIQUE uq_ticket_active_slot และ uq_ticket_active_seat) --- */
             // ล็อกคอนเสิร์ตเป็นคำสั่งแรก: ถ้าอ่านข้อมูลอื่นก่อน จะไม่เห็นเลขตั๋วที่คนอื่นเพิ่งออกระหว่างรอ แล้วได้เลข TKT ซ้ำ
             $concert = Concert::query()->whereKey($concertId)->lockForUpdate()->firstOrFail();
@@ -94,11 +187,6 @@ class TicketReissueService
 
             return $created;
         });
-
-        // แจ้งหลัง commit: ให้หน้าตรวจสอบคอนเสิร์ตของผู้จัด และหน้าจองของ User อัปเดตเอง (ที่นั่งแจ้งไปแล้วใน unlockSeat/confirmSeat)
-        SeatRealtime::statsChanged($concertId, 'reissue');
-
-        return $newTicket;
     }
 
     /**

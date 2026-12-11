@@ -2,76 +2,347 @@
 
 /**
  * SeatLockService
- * ล็อกที่นั่งชั่วคราวด้วย Redis ระหว่างรอชำระเงิน เพื่อกันการจองที่นั่งซ้ำ
+ * เก็บที่นั่งและบัตรยืนที่รอชำระเงิน (ล็อกชั่วคราว 10 นาที) ไว้ใน Redis เป็นที่เก็บหลัก
+ * ฐานข้อมูลไม่ต้องเขียนสถานะ LOCKED / held อีก เก็บแค่ booking, booking_seat และประวัติใน seat_lock_log
  * Author :
  * Created :
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย (เก็บที่นั่งที่รอชำระเงินใน Redis แทนฐานข้อมูล)
+ */
+
+/*
+ * โครงสร้างข้อมูลใน Redis (แยกตามโซน):
+ * - concert:hold:seat:{zoneId}          ZSET  member = รหัสที่นั่ง, score = เวลาหมดอายุ (unix timestamp)
+ * - concert:hold:seat-owner:{zoneId}    HASH  รหัสที่นั่ง => รหัสการจอง (booking_code) ที่ถือล็อก
+ * - concert:hold:standing:{zoneId}      ZSET  member = รหัสการจอง, score = เวลาหมดอายุ (unix timestamp)
+ * - concert:hold:standing-qty:{zoneId}  HASH  รหัสการจอง => จำนวนบัตรยืนที่กันไว้
+ *
+ * หลักการ:
+ * - ล็อกที่เลยเวลาแล้วถือว่าไม่มี (อ่านเฉพาะ score > เวลาปัจจุบัน) และถูกลบทิ้งตอนมีการจองครั้งถัดไปในโซนนั้น
+ * - การจองและการคืนทำผ่าน Lua script ซึ่ง Redis ทำทั้งชุดรวดเดียว ไม่มีคำสั่งอื่นแทรก จึงไม่มีคนสองคนได้ที่นั่งเดียวกัน
+ * - เจ้าของล็อกคือ booking_code: จองซ้ำด้วยเจ้าของเดิมได้ (ต่อเวลา) แต่ถ้าคนอื่นถืออยู่จะจองไม่ได้
+ * - ฟังก์ชันที่อ่านอย่างเดียวจับ error แล้วคืนค่าว่าง (หน้าเว็บยังเปิดได้ถ้า Redis มีปัญหา)
+ *   ส่วนฟังก์ชันที่จองจะโยน error ออกไป (Redis ใช้ไม่ได้ = ไม่รับจอง)
  */
 
 namespace App\Services;
 
-use App\Models\Booking;
-use Illuminate\Support\Facades\Cache;
+use Carbon\CarbonInterface;
+use Illuminate\Redis\Connections\Connection;
+use Illuminate\Support\Facades\Redis;
 use Throwable;
 
 class SeatLockService
 {
-    private const LOCK_KEY_PREFIX = 'concert:seat-lock:';
+    private const KEY_PREFIX = 'concert:hold:';
+
+    // key ในแต่ละโซนอยู่นานกว่าล็อกที่หมดช้าที่สุด 1 ชั่วโมง แล้วหายเองถ้าไม่มีใครจองโซนนั้นอีก
+    private const KEY_TTL_MARGIN_SECONDS = 3600;
+
+    // KEYS: seat zset, seat-owner hash | ARGV: now, expiresAt, keyTtl, owner, seatId...
+    private const LUA_ACQUIRE_SEATS = <<<'LUA'
+local expired = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+for _, member in ipairs(expired) do
+    redis.call('HDEL', KEYS[2], member)
+end
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+
+for i = 5, #ARGV do
+    local holder = redis.call('HGET', KEYS[2], ARGV[i])
+    if holder and holder ~= ARGV[4] then
+        return 0
+    end
+end
+
+for i = 5, #ARGV do
+    redis.call('ZADD', KEYS[1], ARGV[2], ARGV[i])
+    redis.call('HSET', KEYS[2], ARGV[i], ARGV[4])
+end
+
+local keyTtl = tonumber(ARGV[3])
+for k = 1, 2 do
+    if redis.call('TTL', KEYS[k]) < keyTtl then
+        redis.call('EXPIRE', KEYS[k], keyTtl)
+    end
+end
+
+return 1
+LUA;
+
+    // KEYS: seat zset, seat-owner hash | ARGV: owner, seatId...
+    private const LUA_RELEASE_SEATS = <<<'LUA'
+local released = 0
+for i = 2, #ARGV do
+    if redis.call('HGET', KEYS[2], ARGV[i]) == ARGV[1] then
+        redis.call('HDEL', KEYS[2], ARGV[i])
+        redis.call('ZREM', KEYS[1], ARGV[i])
+        released = released + 1
+    end
+end
+
+return released
+LUA;
+
+    // KEYS: standing zset, standing-qty hash | ARGV: now, expiresAt, keyTtl, owner, quantity, limit
+    private const LUA_ACQUIRE_STANDING = <<<'LUA'
+local expired = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+for _, member in ipairs(expired) do
+    redis.call('HDEL', KEYS[2], member)
+end
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+
+local held = 0
+local entries = redis.call('HGETALL', KEYS[2])
+for i = 1, #entries, 2 do
+    if entries[i] ~= ARGV[4] then
+        held = held + tonumber(entries[i + 1])
+    end
+end
+
+if held + tonumber(ARGV[5]) > tonumber(ARGV[6]) then
+    return 0
+end
+
+redis.call('ZADD', KEYS[1], ARGV[2], ARGV[4])
+redis.call('HSET', KEYS[2], ARGV[4], ARGV[5])
+
+local keyTtl = tonumber(ARGV[3])
+for k = 1, 2 do
+    if redis.call('TTL', KEYS[k]) < keyTtl then
+        redis.call('EXPIRE', KEYS[k], keyTtl)
+    end
+end
+
+return 1
+LUA;
+
+    // KEYS: standing zset, standing-qty hash | ARGV: owner
+    private const LUA_RELEASE_STANDING = <<<'LUA'
+redis.call('ZREM', KEYS[1], ARGV[1])
+
+return redis.call('HDEL', KEYS[2], ARGV[1])
+LUA;
+
+    // KEYS: standing zset, standing-qty hash | ARGV: now
+    private const LUA_HELD_STANDING = <<<'LUA'
+local owners = redis.call('ZRANGEBYSCORE', KEYS[1], '(' .. ARGV[1], '+inf')
+local total = 0
+for _, owner in ipairs(owners) do
+    local quantity = redis.call('HGET', KEYS[2], owner)
+    if quantity then
+        total = total + tonumber(quantity)
+    end
+end
+
+return total
+LUA;
 
     /**
-     * acquireSeats($seatIds, $owner)
-     * ล็อกที่นั่งทั้งหมดที่ระบุ ถ้าล็อกไม่ได้ครบจะปล่อยที่ล็อกไปแล้วคืน
+     * acquireSeats($zoneId, $seatIds, $owner, $expiresAt)
+     * ล็อกที่นั่งทั้งหมดที่ระบุพร้อมกัน ได้ครบทุกที่หรือไม่ได้เลย (ที่นั่งที่เจ้าของเดิมถืออยู่จะถูกต่อเวลา)
      *
+     * @param int $zoneId รหัสโซนของที่นั่ง
      * @param array $seatIds รหัสที่นั่ง
-     * @param string $owner ผู้ถือการล็อกที่นั่ง
+     * @param string $owner เจ้าของล็อก (booking_code)
+     * @param CarbonInterface $expiresAt เวลาที่ล็อกหมดอายุ
      * @return bool true ถ้าล็อกได้ครบทุกที่นั่ง
      */
-    public function acquireSeats(array $seatIds, string $owner): bool
+    public function acquireSeats(int $zoneId, array $seatIds, string $owner, CarbonInterface $expiresAt): bool
     {
-        $seatIds = collect($seatIds)->map(fn ($seatId) => (int) $seatId)->unique()->sort()->values();
-        $ttlSeconds = Booking::SEAT_LOCK_MINUTES * 60;
-        $acquiredSeatIds = [];
-        $store = Cache::store('redis');
-
-        try {
-            foreach ($seatIds as $seatId) {
-                $lock = $store->lock(self::LOCK_KEY_PREFIX.$seatId, $ttlSeconds, $owner);
-
-                if (! $lock->get()) {
-                    $this->releaseSeats($acquiredSeatIds, $owner);
-
-                    return false;
-                }
-
-                $acquiredSeatIds[] = $seatId;
-            }
-        } catch (Throwable $exception) {
-            try {
-                $this->releaseSeats($acquiredSeatIds, $owner);
-            } catch (Throwable $releaseException) {
-                report($releaseException);
-            }
-
-            throw $exception;
+        $seatIds = $this->normalizeIds($seatIds);
+        if ($seatIds === []) {
+            return true;
         }
 
-        return true;
+        [$now, $expires, $keyTtl] = $this->timing($expiresAt);
+
+        return (int) $this->redis()->eval(
+            self::LUA_ACQUIRE_SEATS,
+            2,
+            $this->key('seat', $zoneId),
+            $this->key('seat-owner', $zoneId),
+            $now,
+            $expires,
+            $keyTtl,
+            $owner,
+            ...$seatIds
+        ) === 1;
     }
 
     /**
-     * releaseSeats($seatIds, $owner)
-     * ปล่อยการล็อกที่นั่งตามรหัสที่นั่งและผู้ถือล็อก
+     * releaseSeats($zoneId, $seatIds, $owner)
+     * ปล่อยล็อกที่นั่งเฉพาะที่เจ้าของนี้ถืออยู่ (ที่นั่งที่คนอื่นถือจะไม่ถูกแตะ)
      *
+     * @param int $zoneId รหัสโซนของที่นั่ง
      * @param array $seatIds รหัสที่นั่ง
-     * @param string $owner ผู้ถือการล็อกที่นั่ง
+     * @param string $owner เจ้าของล็อก (booking_code)
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function releaseSeats(array $seatIds, string $owner): void
+    public function releaseSeats(int $zoneId, array $seatIds, string $owner): void
     {
-        $store = Cache::store('redis');
-
-        foreach (array_unique(array_map('intval', $seatIds)) as $seatId) {
-            $store->restoreLock(self::LOCK_KEY_PREFIX.$seatId, $owner)->release();
+        $seatIds = $this->normalizeIds($seatIds);
+        if ($seatIds === []) {
+            return;
         }
+
+        $this->redis()->eval(
+            self::LUA_RELEASE_SEATS,
+            2,
+            $this->key('seat', $zoneId),
+            $this->key('seat-owner', $zoneId),
+            $owner,
+            ...$seatIds
+        );
+    }
+
+    /**
+     * heldSeatIds($zoneId)
+     * รหัสที่นั่งของโซนที่ถูกล็อกรอชำระเงินอยู่ตอนนี้ (Redis ใช้ไม่ได้ = ถือว่าไม่มีที่นั่งถูกล็อก)
+     *
+     * @param int $zoneId รหัสโซน
+     * @return array รหัสที่นั่ง (int)
+     */
+    public function heldSeatIds(int $zoneId): array
+    {
+        try {
+            $members = $this->redis()->zrangebyscore($this->key('seat', $zoneId), '(' . now()->getTimestamp(), '+inf');
+
+            return array_map('intval', is_array($members) ? $members : []);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return [];
+        }
+    }
+
+    /**
+     * acquireStanding($zoneId, $owner, $quantity, $expiresAt, $limit)
+     * กันบัตรยืนของการจองนี้ ถ้ารวมกับที่คนอื่นกันไว้แล้วไม่เกิน $limit (ความจุ - ขายแล้ว)
+     * เรียกซ้ำด้วยเจ้าของเดิมได้ (ปรับจำนวนและต่อเวลา)
+     *
+     * @param int $zoneId รหัสโซนยืน
+     * @param string $owner เจ้าของ (booking_code)
+     * @param int $quantity จำนวนบัตร
+     * @param CarbonInterface $expiresAt เวลาที่หมดอายุ
+     * @param int $limit จำนวนสูงสุดที่กันได้ทั้งโซน (ความจุ - ขายแล้ว)
+     * @return bool true ถ้ากันได้
+     */
+    public function acquireStanding(int $zoneId, string $owner, int $quantity, CarbonInterface $expiresAt, int $limit): bool
+    {
+        if ($quantity < 1) {
+            return false;
+        }
+
+        [$now, $expires, $keyTtl] = $this->timing($expiresAt);
+
+        return (int) $this->redis()->eval(
+            self::LUA_ACQUIRE_STANDING,
+            2,
+            $this->key('standing', $zoneId),
+            $this->key('standing-qty', $zoneId),
+            $now,
+            $expires,
+            $keyTtl,
+            $owner,
+            $quantity,
+            max(0, $limit)
+        ) === 1;
+    }
+
+    /**
+     * releaseStanding($zoneId, $owner)
+     * คืนบัตรยืนที่การจองนี้กันไว้
+     *
+     * @param int $zoneId รหัสโซนยืน
+     * @param string $owner เจ้าของ (booking_code)
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function releaseStanding(int $zoneId, string $owner): void
+    {
+        $this->redis()->eval(
+            self::LUA_RELEASE_STANDING,
+            2,
+            $this->key('standing', $zoneId),
+            $this->key('standing-qty', $zoneId),
+            $owner
+        );
+    }
+
+    /**
+     * heldStandingQuantity($zoneId)
+     * จำนวนบัตรยืนของโซนที่ถูกกันไว้รอชำระเงินอยู่ตอนนี้ (Redis ใช้ไม่ได้ = 0)
+     *
+     * @param int $zoneId รหัสโซนยืน
+     * @return int จำนวนบัตร
+     */
+    public function heldStandingQuantity(int $zoneId): int
+    {
+        try {
+            return (int) $this->redis()->eval(
+                self::LUA_HELD_STANDING,
+                2,
+                $this->key('standing', $zoneId),
+                $this->key('standing-qty', $zoneId),
+                now()->getTimestamp()
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return 0;
+        }
+    }
+
+    /**
+     * timing($expiresAt)
+     * เวลาปัจจุบัน เวลาหมดอายุ (อย่างน้อยอีก 1 วินาที) และอายุของ key โซน เป็นวินาที
+     *
+     * @param CarbonInterface $expiresAt เวลาที่ล็อกหมดอายุ
+     * @return array [now, expiresAt, keyTtl]
+     */
+    private function timing(CarbonInterface $expiresAt): array
+    {
+        $now = now()->getTimestamp();
+        $expires = max($expiresAt->getTimestamp(), $now + 1);
+
+        return [$now, $expires, $expires - $now + self::KEY_TTL_MARGIN_SECONDS];
+    }
+
+    /**
+     * normalizeIds($ids)
+     * แปลงรหัสเป็น int ตัดค่าซ้ำและค่าที่ไม่ถูกต้อง แล้วเรียงจากน้อยไปมาก
+     *
+     * @param array $ids รหัสที่ได้รับ
+     * @return array รหัสที่ใช้ได้
+     */
+    private function normalizeIds(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn (int $id) => $id > 0)));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * key($type, $zoneId)
+     * ชื่อ key ใน Redis ของโซน
+     *
+     * @param string $type seat | seat-owner | standing | standing-qty
+     * @param int $zoneId รหัสโซน
+     * @return string ชื่อ key
+     */
+    private function key(string $type, int $zoneId): string
+    {
+        return self::KEY_PREFIX . $type . ':' . $zoneId;
+    }
+
+    /**
+     * redis()
+     * การเชื่อมต่อ Redis หลักของแอป (connection default ใน config/database.php)
+     *
+     * @return Connection การเชื่อมต่อ Redis
+     */
+    private function redis(): Connection
+    {
+        return Redis::connection();
     }
 }

@@ -5,7 +5,7 @@
  * จัดการการจองบัตรของลูกค้า: หน้าเลือกที่นั่ง ตรวจความปลอดภัย สร้างการจอง และประวัติการจอง
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\User;
@@ -20,6 +20,7 @@ use App\Models\SeatLockLog;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
 use App\Services\SeatLockService;
+use App\Services\SeatRealtime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -211,8 +212,9 @@ class BookingController extends Controller
     /**
      * createBooking($customerId, $concertId, $seatIds, $standingItems)
      * สร้างการจอง 1 รายการต่อ 1 โซน (schema 3.4.2) พร้อม snapshot ชื่อโซนและราคาไว้ที่ booking
-     * - โซนที่นั่ง: ล็อกที่นั่ง บันทึก BookingSeat และ SeatLockLog (UNIQUE active_seat_id กันล็อกซ้อนที่ระดับฐานข้อมูล)
-     * - โซนยืน: ล็อกแถว zone_inventory ตรวจจำนวนคงเหลือ แล้วเพิ่ม held ตามจำนวนที่จอง
+     * - โซนที่นั่ง: ล็อกที่นั่งใน Redis ก่อน แล้วบันทึก BookingSeat และประวัติ SeatLockLog (UNIQUE active_seat_id กันซ้ำอีกชั้น)
+     * - โซนยืน: ล็อกแถว zone_inventory อ่านยอดขาย แล้วกันจำนวนบัตรไว้ใน Redis
+     * ถ้าสร้างการจองไม่สำเร็จจะคืนล็อกใน Redis ทันที (ไม่ต้องรอหมดเวลา)
      *
      * @param int $customerId รหัสลูกค้า
      * @param int $concertId รหัสคอนเสิร์ต
@@ -231,15 +233,75 @@ class BookingController extends Controller
         $seatIds = array_values(array_unique(array_map('intval', $seatIds)));
         $this->assertSingleZoneRequest($seatIds, $standingQuantities);
 
+        // รหัสการจองใช้เป็นเจ้าของล็อกใน Redis จึงสร้างไว้ก่อนเริ่มธุรกรรม
+        $hold = [
+            'code' => self::BOOKING_CODE_PREFIX.strtoupper(Str::random(self::BOOKING_CODE_RANDOM_LENGTH)),
+            'expiresAt' => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
+            'seatZoneId' => $seatIds ? $this->resolveSeatZoneId($seatIds) : null,
+            'standingZoneId' => $standingQuantities ? (int) array_key_first($standingQuantities) : null,
+        ];
+
+        // โซนที่นั่ง: ล็อกที่นั่งใน Redis ก่อนแตะฐานข้อมูล ถ้ามีคนอื่นถืออยู่ตอบ 409 ทันที
+        if ($hold['seatZoneId'] !== null
+            && ! $this->seatLockService->acquireSeats($hold['seatZoneId'], $seatIds, $hold['code'], $hold['expiresAt'])) {
+            abort(Response::HTTP_CONFLICT, 'ที่นั่งบางที่ถูกจองไปแล้ว กรุณาเลือกที่นั่งใหม่');
+        }
+
         try {
             return DB::transaction(
-                fn () => $this->createBookingRecords($customerId, $concertId, $seatIds, $standingQuantities)
+                fn () => $this->createBookingRecords($customerId, $concertId, $seatIds, $standingQuantities, $hold)
             );
         } catch (UniqueConstraintViolationException) {
-            // ที่นั่งมีล็อกที่ยังมีผลอยู่แล้ว (seat_lock_log.active_seat_id ซ้ำ) = มีคนจองที่นั่งนี้ไปพร้อมกัน
+            // ที่นั่งยังมีประวัติล็อกที่ยังไม่ปิด (seat_lock_log.active_seat_id ซ้ำ) = การจองเดิมยังไม่ถูกปล่อย
+            $this->releaseHold($hold, $seatIds);
             abort(Response::HTTP_CONFLICT, 'ที่นั่งบางที่ถูกจองไปแล้ว กรุณาเลือกที่นั่งใหม่');
         } catch (Throwable $exception) {
+            $this->releaseHold($hold, $seatIds);
             $this->handleUnexpectedError($exception, 'สร้างการจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
+    }
+
+    /**
+     * resolveSeatZoneId($seatIds)
+     * หารหัสโซนของที่นั่งที่เลือก (ต้องเป็นโซนเดียวกันทั้งหมด) ใช้เป็นที่เก็บล็อกใน Redis
+     *
+     * @param array $seatIds รหัสที่นั่งที่จอง
+     * @return int รหัสโซน
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 ไม่พบที่นั่งหรือจองหลายโซน
+     */
+    private function resolveSeatZoneId(array $seatIds): int
+    {
+        $zoneIds = Seat::query()->whereIn('s_id', $seatIds)->distinct()->pluck('s_zone_id');
+
+        if ($zoneIds->isEmpty()) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'ไม่พบที่นั่งบางรายการ');
+        }
+        if ($zoneIds->count() !== 1) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'จองได้ครั้งละ 1 โซนเท่านั้น');
+        }
+
+        return (int) $zoneIds->first();
+    }
+
+    /**
+     * releaseHold($hold, $seatIds)
+     * คืนล็อกใน Redis ของการจองที่สร้างไม่สำเร็จ (คืนไม่ได้ก็ไม่เป็นไร ล็อกจะหมดอายุเองตามเวลา)
+     *
+     * @param array $hold code, expiresAt, seatZoneId, standingZoneId
+     * @param array $seatIds รหัสที่นั่งที่ล็อกไว้
+     * @return void
+     */
+    private function releaseHold(array $hold, array $seatIds): void
+    {
+        try {
+            if ($hold['seatZoneId'] !== null) {
+                $this->seatLockService->releaseSeats($hold['seatZoneId'], $seatIds, $hold['code']);
+            }
+            if ($hold['standingZoneId'] !== null) {
+                $this->seatLockService->releaseStanding($hold['standingZoneId'], $hold['code']);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 
@@ -436,7 +498,7 @@ class BookingController extends Controller
         }
 
         $seats = $zone->seats()->get(['s_id', 'row', 'number', 'seat_booking_status', 'seat_status']);
-        $classified = $this->classifySeatLabels($seats, []);
+        $classified = $this->classifySeatLabels($seats, [], $this->seatLockService->heldSeatIds((int) $zone->z_id));
 
         return [
             'zone_id' => (int) $zone->z_id,
@@ -518,7 +580,8 @@ class BookingController extends Controller
 
         // โซนนั่ง: ผังที่นั่งจริงของโซน (แยกตามโซน) ความจุ = จำนวนที่นั่งทั้งหมด
         $seats = $zone->seats()->get(['s_id', 'row', 'number', 'seat_booking_status', 'seat_status']);
-        $labels = $this->classifySeatLabels($seats, $ownLockedSeatIds);
+        $heldSeatIds = $this->seatLockService->heldSeatIds((int) $zone->z_id);
+        $labels = $this->classifySeatLabels($seats, $ownLockedSeatIds, $heldSeatIds);
 
         return [
             'seats' => $labels['available_count'],
@@ -531,35 +594,35 @@ class BookingController extends Controller
     }
 
     /**
-     * classifySeatLabels($seats, $ownLockedSeatIds)
-     * แยกป้ายที่นั่งเป็น "เลือกไม่ได้" (ขายแล้ว/ปิดใช้งาน) และ "คนอื่นกำลังทำรายการ" (ล็อกอยู่ แสดงสีส้ม) พร้อมนับที่นั่งว่าง
+     * classifySeatLabels($seats, $ownLockedSeatIds, $heldSeatIds)
+     * แยกป้ายที่นั่งเป็น "เลือกไม่ได้" (ขายแล้ว/ปิดใช้งาน/ล็อกไว้เอง) และ "คนอื่นกำลังทำรายการ" (ล็อกใน Redis แสดงสีส้ม) พร้อมนับที่นั่งว่าง
      *
      * @param Collection $seats ที่นั่งของโซน
      * @param array $ownLockedSeatIds รหัสที่นั่งที่ผู้ใช้ล็อกไว้เอง
+     * @param array $heldSeatIds รหัสที่นั่งที่ถูกล็อกรอชำระเงินใน Redis (SeatLockService::heldSeatIds)
      * @return array occupied, pending, available_count, locked_seat_map
      */
-    private function classifySeatLabels(Collection $seats, array $ownLockedSeatIds): array
+    private function classifySeatLabels(Collection $seats, array $ownLockedSeatIds, array $heldSeatIds = []): array
     {
         $occupied = [];
         $pending = [];
         $lockedSeatMap = [];
         $availableCount = 0;
         $ownLookup = $ownLockedSeatIds !== [] ? array_flip($ownLockedSeatIds) : [];
+        $heldLookup = $heldSeatIds !== [] ? array_flip($heldSeatIds) : [];
 
         foreach ($seats as $seat) {
             $label = $seat->label();
-            $isLocked = $seat->seat_booking_status === Seat::STATUS_LOCKED;
+            $status = $seat->displayStatus(isset($heldLookup[(int) $seat->s_id]));
             $isOwnLock = isset($ownLookup[(int) $seat->s_id]);
 
-            if ($seat->seat_booking_status === Seat::STATUS_AVAILABLE && $seat->seat_status === Seat::SEAT_AVAILABLE) {
+            if ($status === Seat::DISPLAY_AVAILABLE) {
                 $availableCount++;
-            }
-
-            if ($isLocked && ! $isOwnLock) {
+            } elseif ($status === Seat::DISPLAY_LOCKED && ! $isOwnLock) {
                 $pending[] = $label;
                 $lockedSeatMap[(int) $seat->s_id] = $label;
-            } elseif ($isLocked || $seat->seat_booking_status === Seat::STATUS_SOLD || $seat->seat_status !== Seat::SEAT_AVAILABLE) {
-                // ที่นั่งที่ถูกจอง/ขายแล้ว หรือที่นั่งที่ปิดใช้งาน (disabled / blocked) เลือกไม่ได้
+            } else {
+                // ที่นั่งที่ล็อกไว้เอง ขายแล้ว หรือปิดใช้งาน (disabled / blocked) เลือกไม่ได้
                 $occupied[] = $label;
             }
         }
@@ -626,47 +689,51 @@ class BookingController extends Controller
      * @param int $concertId รหัสคอนเสิร์ต
      * @param array $seatIds รหัสที่นั่งที่จอง (โซนนั่ง)
      * @param array $standingQuantities [รหัสโซน => จำนวนบัตรยืน] (โซนยืน)
+     * @param array $hold code (เจ้าของล็อก), expiresAt, seatZoneId, standingZoneId
      * @return Booking ที่สร้างขึ้น
      * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 ที่นั่ง/บัตรไม่พอ, 422 รายการไม่ถูกต้อง
      */
-    private function createBookingRecords(int $customerId, int $concertId, array $seatIds, array $standingQuantities): Booking
+    private function createBookingRecords(int $customerId, int $concertId, array $seatIds, array $standingQuantities, array $hold): Booking
     {
-        /* --- Start: ล็อกที่นั่งหรือจำนวนบัตรที่ต้องการจอง --- */
+        /* --- Start: ตรวจที่นั่ง หรือกันจำนวนบัตรยืนใน Redis --- */
         $reservation = $seatIds
             ? $this->lockSeatedReservation($concertId, $seatIds)
-            : $this->lockStandingReservation($concertId, $standingQuantities);
-        /* --- End: ล็อกที่นั่งหรือจำนวนบัตรที่ต้องการจอง --- */
+            : $this->lockStandingReservation($concertId, $standingQuantities, $hold);
+        /* --- End: ตรวจที่นั่ง หรือกันจำนวนบัตรยืนใน Redis --- */
 
         $booking = $this->persistBooking(
             $customerId,
             $concertId,
             $reservation['zone'],
             $reservation['quantity'],
-            $reservation['standingQuantity']
+            $reservation['standingQuantity'],
+            $hold
         );
 
-        // โซนที่นั่ง: ล็อก Seat + บันทึก BookingSeat + SeatLockLog
+        // โซนที่นั่ง: บันทึก BookingSeat + ประวัติ SeatLockLog (ตัวล็อกจริงอยู่ใน Redis แล้ว)
         $this->lockSeatsForBooking($booking, $reservation['seats']);
 
-        // โซนยืน: กันจำนวนบัตรไว้จนกว่าจะชำระเงินหรือหมดเวลา
-        $reservation['inventory']?->hold($reservation['quantity']);
+        // โซนยืน: จำนวนที่กันไว้อยู่ใน Redis แล้ว แจ้งหน้าเว็บว่าจำนวนบัตรว่างของโซนเปลี่ยน
+        if ($reservation['standingQuantity'] !== null) {
+            SeatRealtime::zoneChanged((int) $reservation['zone']->z_id);
+        }
 
         return $booking;
     }
 
     /**
      * lockSeatedReservation($concertId, $seatIds)
-     * ล็อกแถวที่นั่งที่เลือก (กันผู้ใช้ 2 คนจองที่นั่งเดียวกันพร้อมกัน) และตรวจว่าที่นั่งทั้งหมดอยู่โซนเดียวกันและว่างอยู่
+     * ตรวจที่นั่งที่เลือก (ล็อกใน Redis แล้ว จึงไม่มีคนอื่นจองที่นั่งเดียวกันพร้อมกันได้)
+     * ว่าอยู่โซนเดียวกันของคอนเสิร์ตนี้ ยังไม่ขาย และเปิดใช้งานอยู่
      *
      * @param int $concertId รหัสคอนเสิร์ต
      * @param array $seatIds รหัสที่นั่งที่จอง
-     * @return array zone, quantity, seats, inventory, standingQuantity
+     * @return array zone, quantity, seats, standingQuantity
      * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 ที่นั่งไม่ว่าง, 422 ไม่พบที่นั่งหรือจองหลายโซน
      */
     private function lockSeatedReservation(int $concertId, array $seatIds): array
     {
-        // lockForUpdate: เรียงตามรหัสเพื่อไม่ให้เกิด deadlock
-        $seats = Seat::query()->whereIn('s_id', $seatIds)->orderBy('s_id')->lockForUpdate()->get();
+        $seats = Seat::query()->whereIn('s_id', $seatIds)->orderBy('s_id')->get();
 
         if ($seats->count() !== count($seatIds)) {
             abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'ไม่พบที่นั่งบางรายการ');
@@ -687,21 +754,22 @@ class BookingController extends Controller
             'zone' => $zone,
             'quantity' => $seats->count(),
             'seats' => $seats,
-            'inventory' => null,
             'standingQuantity' => null,
         ];
     }
 
     /**
-     * lockStandingReservation($concertId, $standingQuantities)
-     * ล็อกแถว zone_inventory ของโซนยืนและตรวจว่าจำนวนบัตรคงเหลือพอ
+     * lockStandingReservation($concertId, $standingQuantities, $hold)
+     * กันจำนวนบัตรยืนไว้ใน Redis ถ้ารวมกับที่คนอื่นกันไว้แล้วไม่เกิน (ความจุ - ขายแล้ว)
+     * ล็อกแถว zone_inventory ไว้ระหว่างอ่านยอดขาย เพื่อไม่ให้ยอดขายเปลี่ยนระหว่างตรวจ
      *
      * @param int $concertId รหัสคอนเสิร์ต
      * @param array $standingQuantities [รหัสโซน => จำนวนบัตรยืน] (มี 1 โซน)
-     * @return array zone, quantity, seats, inventory, standingQuantity
+     * @param array $hold code (เจ้าของล็อก), expiresAt
+     * @return array zone, quantity, seats, standingQuantity
      * @throws \Symfony\Component\HttpKernel\Exception\HttpException 409 บัตรไม่พอ, 422 ไม่ใช่โซนยืน
      */
-    private function lockStandingReservation(int $concertId, array $standingQuantities): array
+    private function lockStandingReservation(int $concertId, array $standingQuantities, array $hold): array
     {
         $zoneId = (int) array_key_first($standingQuantities);
         $quantity = $standingQuantities[$zoneId];
@@ -711,8 +779,11 @@ class BookingController extends Controller
             abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'รายการบัตรยืนไม่ถูกต้อง');
         }
 
+        // จำนวนที่กันได้ทั้งโซน = ความจุ - ขายแล้ว (ส่วนที่รอชำระเงินอยู่ใน Redis ตรวจใน acquireStanding)
         $inventory = ZoneInventory::lockForZone((int) $zone->z_id);
-        if ($inventory->available((int) $zone->capacity) < $quantity) {
+        $limit = $inventory->available((int) $zone->capacity);
+
+        if (! $this->seatLockService->acquireStanding((int) $zone->z_id, $hold['code'], $quantity, $hold['expiresAt'], $limit)) {
             abort(Response::HTTP_CONFLICT, "โซน {$zone->name} เหลือบัตรไม่พอ");
         }
 
@@ -720,23 +791,24 @@ class BookingController extends Controller
             'zone' => $zone,
             'quantity' => $quantity,
             'seats' => collect(),
-            'inventory' => $inventory,
             'standingQuantity' => $quantity,
         ];
     }
 
     /**
-     * persistBooking($customerId, $concertId, $zone, $quantity, $standingQuantity)
+     * persistBooking($customerId, $concertId, $zone, $quantity, $standingQuantity, $hold)
      * บันทึก Booking (1 การจอง = 1 โซน) พร้อม snapshot ชื่อโซนและราคา และจองเลขคำสั่งซื้อไว้
+     * รหัสการจองและเวลาหมดอายุตรงกับล็อกใน Redis
      *
      * @param int $customerId รหัสลูกค้า
      * @param int $concertId รหัสคอนเสิร์ต
      * @param Zone $zone โซนที่จอง
      * @param int $quantity จำนวนบัตรที่จอง
      * @param int|null $standingQuantity จำนวนบัตรยืน (null ถ้าเป็นโซนนั่ง)
+     * @param array $hold code (รหัสการจอง), expiresAt (เวลาหมดอายุ)
      * @return Booking การจองที่สร้างขึ้น
      */
-    private function persistBooking(int $customerId, int $concertId, Zone $zone, int $quantity, ?int $standingQuantity): Booking
+    private function persistBooking(int $customerId, int $concertId, Zone $zone, int $quantity, ?int $standingQuantity, array $hold): Booking
     {
         $unitPrice = (float) $zone->price;
 
@@ -744,14 +816,14 @@ class BookingController extends Controller
         $concert = Concert::query()->whereKey($concertId)->lockForUpdate()->firstOrFail();
 
         return Booking::create([
-            'booking_code' => self::BOOKING_CODE_PREFIX.strtoupper(Str::random(self::BOOKING_CODE_RANDOM_LENGTH)),
+            'booking_code' => $hold['code'],
             'order_code_reserved' => Booking::generateOrderCode($concert),
             'b_user_id' => $customerId,
             'b_zone_id' => $zone->z_id,
             'booking_date' => now(),
             'total_amount' => $unitPrice * $quantity,
             'status' => Booking::STATUS_PENDING_PAYMENT,
-            'expiry_time' => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
+            'expiry_time' => $hold['expiresAt'],
             'zone_price_snapshot' => $unitPrice,
             'zone_name_snapshot' => $zone->name,
             'standing_quantity' => $standingQuantity,
@@ -760,7 +832,8 @@ class BookingController extends Controller
 
     /**
      * lockSeatsForBooking($booking, $seats)
-     * ล็อกที่นั่ง บันทึก BookingSeat และ SeatLockLog ของการจองนี้
+     * บันทึก BookingSeat และประวัติ SeatLockLog ของการจองนี้ แล้วแจ้งผังที่นั่งแบบ Real-time
+     * (ไม่เขียน LOCKED ลงตาราง seat แล้ว ตัวล็อกจริงอยู่ใน Redis)
      *
      * @param Booking $booking การจองที่สร้างแล้ว
      * @param Collection $seats ที่นั่งที่จอง (ว่างสำหรับโซนยืน)
@@ -769,8 +842,6 @@ class BookingController extends Controller
     private function lockSeatsForBooking(Booking $booking, Collection $seats): void
     {
         foreach ($seats as $seat) {
-            $seat->lockSeat();
-
             BookingSeat::create([
                 'bs_booking_id' => $booking->b_id,
                 'bs_seat_id' => $seat->s_id,
@@ -781,8 +852,10 @@ class BookingController extends Controller
                 'sll_booking_id' => $booking->b_id,
                 'sll_seat_id' => $seat->s_id,
                 'locked_at' => now(),
-                'expires_at' => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
+                'expires_at' => $booking->expiry_time,
             ]);
+
+            SeatRealtime::seatChanged($seat);
         }
     }
 

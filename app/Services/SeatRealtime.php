@@ -5,15 +5,13 @@
  * ส่งสถานะที่นั่งและตัวเลขของคอนเสิร์ตแบบ Real-time หลังฐานข้อมูล commit แล้ว
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 01/12/2569
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (จำกัด SalesStatsUpdated ไม่เกิน 1 ครั้ง/วินาที/คอนเสิร์ต)
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (เปลี่ยนเป็น event/channel ตามเอกสาร: Zone*, BookingStatusChanged, SalesStatsUpdated + server_time/sequence)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
  * หลักการ:
  * - model/controller แค่บอกว่า "ที่นั่งนี้/โซนนี้/คอนเสิร์ตนี้เปลี่ยน" แล้วคลาสนี้รวมเป็นชุดเดียว
- *   ส่งหลัง commit (DB::afterCommit) และอ่านสถานะล่าสุดจากฐานข้อมูลตอนส่ง
+ *   ส่งหลัง commit (DB::afterCommit) และอ่านสถานะล่าสุดจากฐานข้อมูล + ล็อกรอชำระเงินใน Redis ตอนส่ง
  *   จึงไม่ส่งสถานะของธุรกรรมที่ rollback และที่นั่งหลายที่ในการจองเดียวกันถูกรวมเป็น 1 ข้อความต่อสถานะ
  * - SalesStatsUpdated ส่งได้ไม่เกิน 1 ครั้งต่อวินาทีต่อคอนเสิร์ต (กันหน้าตรวจสอบของผู้จัดถูกสั่งดึงข้อมูลถี่เกินตอนขายบัตรหนัก)
   รอบที่ถูกกันไว้จะถูกเก็บเป็น "ค้างส่ง" แล้ว scheduler (flushPendingStats ทุก 10 วินาที) ส่งให้ภายหลัง จึงไม่ตกหล่น
@@ -194,7 +192,9 @@ class SeatRealtime
                         continue;
                     }
 
-                    foreach ($zoneSeats->groupBy(fn (Seat $seat) => $seat->displayStatus()) as $status => $group) {
+                    $heldLookup = array_flip(app(SeatLockService::class)->heldSeatIds((int) $zoneId));
+
+                    foreach ($zoneSeats->groupBy(fn (Seat $seat) => $seat->displayStatus(isset($heldLookup[(int) $seat->s_id]))) as $status => $group) {
                         event(new ZoneSeatsChanged(
                             $info['concertId'],
                             (int) $zoneId,

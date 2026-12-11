@@ -5,9 +5,7 @@
  * ติดต่อ PayMock (mock payment gateway ในโฟลเดอร์ paymentsgateway) สร้างรายการชำระเงิน ตรวจลายเซ็น webhook
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
- * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt, Idempotency-Key ต่อ attempt, webhook receipt)
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (path ของ PayMock ตั้งได้ด้วย PAYMOCK_API_PREFIX)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -368,7 +366,8 @@ class PaymockService
                 return 'anomaly';
             }
 
-            if ($booking === null || $booking->status !== Booking::STATUS_PENDING_PAYMENT) {
+            // การจองหมดเวลา/ถูกยกเลิกแล้ว หรือล็อกใน Redis หมดเวลาและที่นั่ง/บัตรถูกคนอื่นจองไปแล้ว
+            if ($booking === null || $booking->status !== Booking::STATUS_PENDING_PAYMENT || ! $booking->claimHolds()) {
                 $this->recordAnomaly($booking, SystemAnomaly::TYPE_PAYMENT_LATE, $locked->pa_id,
                     "ได้รับเงินจาก gateway หลังการจองหมดเวลา/ถูกยกเลิก (ที่นั่งถูกปล่อยแล้ว) attempt #{$locked->pa_id} ต้องคืนเงินหรือจัดการด้วยมือ");
                 $locked->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'LATE_PAYMENT', 'gateway_snapshot' => $snapshot + ['anomaly' => 'late_payment']]);

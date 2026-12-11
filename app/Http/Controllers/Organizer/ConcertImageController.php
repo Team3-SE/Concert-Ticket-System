@@ -6,7 +6,7 @@
  * และอัปโหลด/ลบรูปภาพรายประเภท (poster, banner, seat_map)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 11/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -18,6 +18,7 @@ use App\Models\Seat;
 use App\Models\Ticket;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
+use App\Services\SeatLockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -413,9 +414,10 @@ class ConcertImageController extends Controller
             }
 
             if ($zone->isStanding()) {
-                // จำนวนที่ใช้ไปแล้ว = ที่จองรอชำระ (held) + ที่ขายแล้ว (sold) ใน zone_inventory
+                // จำนวนที่ใช้ไปแล้ว = ที่ขายแล้ว (sold ใน zone_inventory) + ที่กันไว้รอชำระเงินใน Redis
                 $inventory = $zone->inventory;
-                $used = $inventory ? (int) $inventory->held + (int) $inventory->sold : $this->soldTickets($zone);
+                $used = ($inventory ? (int) $inventory->held + (int) $inventory->sold : $this->soldTickets($zone))
+                    + app(SeatLockService::class)->heldStandingQuantity((int) $zone->z_id);
                 $cap  = (int) ($z['capacity'] ?? 0);
                 if ($cap < 1) {
                     $errors[] = "{$label}: กรุณากรอกจำนวนที่รองรับ";

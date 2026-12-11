@@ -5,8 +5,7 @@
  * ที่นั่ง (ตาราง seat)
  * Author :
  * Created :
- * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งสถานะที่นั่งแบบ Real-time เมื่อเปลี่ยน)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Models;
@@ -75,13 +74,15 @@ class Seat extends Model
     }
 
     /**
-     * displayStatus()
-     * สถานะที่นั่งสำหรับแสดงผลบนผังที่นั่ง คำนวณจาก seat_status + seat_booking_status
-     * ที่นั่งที่ใช้ไม่ได้ (seat_status ไม่ใช่ AVAILABLE) = DISABLED, SOLD และ CheckedIn = SOLD, LOCKED = LOCKED, AVAILABLE = AVAILABLE ส่วนที่เหลือ (เช่น SUSPENDED) = DISABLED
+     * displayStatus($isHeld)
+     * สถานะที่นั่งสำหรับแสดงผลบนผังที่นั่ง คำนวณจาก seat_status + seat_booking_status + ล็อกใน Redis
+     * ที่นั่งที่ใช้ไม่ได้ (seat_status ไม่ใช่ AVAILABLE) = DISABLED, SOLD และ CheckedIn = SOLD,
+     * AVAILABLE ที่ถูกล็อกรอชำระเงินใน Redis หรือ LOCKED (ข้อมูลเก่า) = LOCKED, AVAILABLE = AVAILABLE ส่วนที่เหลือ (เช่น SUSPENDED) = DISABLED
      *
+     * @param bool $isHeld ที่นั่งนี้ถูกล็อกรอชำระเงินใน Redis หรือไม่ (ได้จาก SeatLockService::heldSeatIds)
      * @return string ค่า Seat::DISPLAY_* ตามที่อธิบายข้างต้น
      */
-    public function displayStatus(): string
+    public function displayStatus(bool $isHeld = false): string
     {
         if (strtoupper((string) $this->seat_status) !== self::SEAT_AVAILABLE) {
             return self::DISPLAY_DISABLED;
@@ -90,14 +91,14 @@ class Seat extends Model
         return match (strtoupper((string) $this->seat_booking_status)) {
             self::STATUS_SOLD, strtoupper(self::STATUS_CHECKED_IN) => self::DISPLAY_SOLD,
             self::STATUS_LOCKED => self::DISPLAY_LOCKED,
-            self::STATUS_AVAILABLE => self::DISPLAY_AVAILABLE,
+            self::STATUS_AVAILABLE => $isHeld ? self::DISPLAY_LOCKED : self::DISPLAY_AVAILABLE,
             default => self::DISPLAY_DISABLED,
         };
     }
 
     /**
      * lockSeat()
-     * ล็อกที่นั่งชั่วคราวระหว่างการจอง (locked)
+     * ล็อกที่นั่งชั่วคราวระหว่างการจอง (locked) — ระบบจองไม่ได้เรียกแล้ว ล็อกรอชำระเงินเก็บใน Redis (SeatLockService)
      *
      * @return void ไม่มีค่าส่งกลับ
      */

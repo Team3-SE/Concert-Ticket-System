@@ -5,11 +5,12 @@
  * โซนที่นั่งของคอนเสิร์ต (ตาราง zone)
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Models;
 
+use App\Services\SeatLockService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -74,21 +75,30 @@ class Zone extends Model
 
     /**
      * getAvailableSeats()
-     * ดึงที่นั่งที่ยังว่างและเปิดใช้งานอยู่ในโซน (สำหรับโซน SEATED) ที่นั่งที่ปิดใช้งาน (disabled / blocked) ไม่นับ
+     * ดึงที่นั่งที่ยังว่างและเปิดใช้งานอยู่ในโซน (สำหรับโซน SEATED) ที่นั่งที่ปิดใช้งาน (disabled / blocked)
+     * และที่นั่งที่ถูกล็อกรอชำระเงินใน Redis ไม่นับ
      *
      * @return HasMany Seat
      */
     public function getAvailableSeats(): HasMany
     {
-        return $this->seats()
+        $heldSeatIds = app(SeatLockService::class)->heldSeatIds((int) $this->z_id);
+
+        $seats = $this->seats()
             ->where('seat_booking_status', Seat::STATUS_AVAILABLE)
             ->where('seat_status', Seat::SEAT_AVAILABLE);
+
+        if ($heldSeatIds !== []) {
+            $seats->whereNotIn('s_id', $heldSeatIds);
+        }
+
+        return $seats;
     }
 
     /**
      * getAvailableCapacity()
      * คำนวณจำนวนบัตรที่ยังจองได้ในโซน
-     * STANDING ใช้ capacity ลบจำนวนที่จองรอชำระ (held) และที่ขายแล้ว (sold) ใน zone_inventory, SEATED นับที่นั่งว่าง
+     * STANDING ใช้ capacity ลบที่ขายแล้ว (sold ใน zone_inventory) และที่กันไว้รอชำระเงินใน Redis, SEATED นับที่นั่งว่าง
      *
      * @return int ค่าจำนวนตามที่อธิบายข้างต้น
      */
@@ -96,8 +106,9 @@ class Zone extends Model
     {
         if ($this->isStanding()) {
             $inventory = $this->inventory;
+            $notSold = $inventory ? $inventory->available((int) $this->capacity) : (int) $this->capacity;
 
-            return $inventory ? $inventory->available((int) $this->capacity) : (int) $this->capacity;
+            return max(0, $notSold - app(SeatLockService::class)->heldStandingQuantity((int) $this->z_id));
         }
 
         return $this->getAvailableSeats()->count();

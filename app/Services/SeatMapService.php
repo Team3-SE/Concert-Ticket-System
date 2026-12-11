@@ -6,7 +6,7 @@
  *   forZone()    : โซนเดียว รูปแบบของ partials/backoffice/seat-map (ใช้ใน popup ออกตั๋วใหม่)
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เอา forConcert ออก หน้าตรวจสอบคอนเสิร์ตกลับไปใช้โค้ดเดิมของเพื่อน)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Services;
@@ -37,6 +37,7 @@ class SeatMapService
             ->orderBy('row')
             ->orderBy('number')
             ->get();
+        $heldLookup = array_flip(app(SeatLockService::class)->heldSeatIds((int) $zone->z_id));
 
         foreach ($seats as $seat) {
             $rowLabel = (string) ($seat->row ?? '-');
@@ -45,7 +46,7 @@ class SeatMapService
                 'id' => (int) $seat->s_id,
                 'number' => (int) $seat->number,
                 'label' => $seat->label(),
-                'status' => $seat->displayStatus(),
+                'status' => $seat->displayStatus(isset($heldLookup[(int) $seat->s_id])),
             ];
             $columns = max($columns, (int) $seat->number);
         }
