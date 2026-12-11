@@ -54,6 +54,12 @@ export function attachImageDropzone(containerElement) {
 
     let activeObjectUrl = null;
 
+    function notifyDropzoneChange() {
+        containerElement.dispatchEvent(new CustomEvent('concert-dropzone-change', {
+            bubbles: true,
+        }));
+    }
+
     function showErrorMessage(messageText) {
         if (errorElement) {
             errorElement.textContent = messageText;
@@ -88,9 +94,13 @@ export function attachImageDropzone(containerElement) {
         } else {
             if (previewContainer) previewContainer.hidden = true;
             if (placeholderElement) placeholderElement.hidden = false;
-            if (metaElement) metaElement.textContent = 'ยังไม่ได้เลือกรูปภาพ';
+            if (previewImage) {
+                previewImage.removeAttribute('src');
+            }
+            if (metaElement) metaElement.textContent = '';
         }
         clearErrorMessage();
+        notifyDropzoneChange();
     }
 
     async function handleSelectedFile(file) {
@@ -135,6 +145,7 @@ export function attachImageDropzone(containerElement) {
                 metaElement.textContent = `${file.name} (${dimensions.width}×${dimensions.height} px, ${fileSizeMb.toFixed(2)} MB)`;
             }
 
+            notifyDropzoneChange();
             return true;
         } catch (error) {
             showErrorMessage(error.message || 'ไฟล์รูปภาพไม่ถูกต้อง');
