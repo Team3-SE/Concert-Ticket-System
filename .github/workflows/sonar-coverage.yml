@@ -1,0 +1,166 @@
+name: "SonarQube Coverage (unit-test)"
+
+on:
+  push:
+    branches:
+      - unit-test
+  pull_request:
+    branches:
+      - unit-test
+  workflow_dispatch:
+
+concurrency:
+  group: sonar-coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  sonar_coverage:
+    name: "Unit Test + SonarQube Coverage"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history for Sonar blame)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP 8.3 with Xdebug (coverage)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo, pdo_mysql, sqlite, pdo_sqlite, bcmath, zip, gd, curl
+          coverage: xdebug
+
+      - name: Prepare Laravel directories
+        run: |
+          mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs database
+          chmod -R 775 bootstrap/cache storage database
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: Run PHPUnit with coverage
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ":memory:"
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: |
+          mkdir -p build/logs
+          vendor/bin/phpunit \
+            --coverage-clover build/logs/clover.xml \
+            --log-junit build/logs/junit.xml
+
+      - name: SonarQube Cloud Scan
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: SonarQube Quality Gate
+        uses: sonarsource/sonarqube-quality-gate-action@v1.2.1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-run-${{ github.run_id }}
+          path: build/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Publish CI & SonarCloud links to report
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          PROJECT_KEY: Team3-SE_Concert-Ticket-System
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts
+        run: |
+          python3 - <<'PYEOF'
+          import os, json, base64, urllib.request, urllib.parse
+
+          token = os.environ.get("SONAR_TOKEN", "")
+          project = os.environ["PROJECT_KEY"]
+          pr = os.environ.get("PR_NUMBER", "")
+          branch = os.environ.get("BRANCH", "")
+          run_url = os.environ["RUN_URL"]
+          artifact_url = os.environ["ARTIFACT_URL"]
+          base = "https://sonarcloud.io"
+
+          scope = {}
+          if pr:
+              scope["pullRequest"] = pr
+          elif branch:
+              scope["branch"] = branch
+
+          def get(path, params):
+              url = f"{base}{path}?{urllib.parse.urlencode(params)}"
+              req = urllib.request.Request(url)
+              creds = base64.b64encode(f"{token}:".encode()).decode()
+              req.add_header("Authorization", f"Basic {creds}")
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      return json.loads(r.read().decode())
+              except Exception as e:
+                  print(f"Warning: {path} failed: {e}")
+                  return None
+
+          # Coverage numbers
+          measures = {}
+          data = get("/api/measures/component", {
+              "component": project,
+              "metricKeys": "coverage,line_coverage,branch_coverage,new_coverage,tests",
+              **scope,
+          })
+          if data:
+              for m in data.get("component", {}).get("measures", []):
+                  value = m.get("value") or m.get("period", {}).get("value")
+                  measures[m["metric"]] = value
+
+          def pct(k):
+              v = measures.get(k)
+              return f"{float(v):.1f}%" if v is not None else "N/A"
+
+          overview = f"{base}/project/overview?{urllib.parse.urlencode({'id': project, **scope})}"
+          coverage_url = f"{base}/component_measures?{urllib.parse.urlencode({'id': project, 'metric': 'coverage', **scope})}"
+          issues_url = f"{base}/project/issues?{urllib.parse.urlencode({'id': project, **scope})}"
+
+          md = [
+              "## 🧪 Unit Test + SonarQube Coverage\n\n",
+              "### 🔗 Links\n",
+              f"- **GitHub Actions run:** [{run_url}]({run_url})\n",
+              f"- **Artifacts (clover.xml / junit.xml):** [{artifact_url}]({artifact_url})\n",
+              f"- **SonarCloud overview:** [{overview}]({overview})\n",
+              f"- **SonarCloud coverage:** [{coverage_url}]({coverage_url})\n",
+              f"- **SonarCloud issues:** [{issues_url}]({issues_url})\n\n",
+              "### 📊 Coverage\n\n",
+              "| Metric | Value |\n|---|---|\n",
+              f"| Overall coverage | {pct('coverage')} |\n",
+              f"| Line coverage | {pct('line_coverage')} |\n",
+              f"| Branch coverage | {pct('branch_coverage')} |\n",
+              f"| Coverage on new code | {pct('new_coverage')} |\n",
+              f"| Tests | {measures.get('tests', 'N/A')} |\n",
+          ]
+
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          text = "".join(md)
+          print(text)
+          if summary:
+              with open(summary, "a", encoding="utf-8") as f:
+                  f.write(text)
+          PYEOF
