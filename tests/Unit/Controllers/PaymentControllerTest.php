@@ -245,7 +245,7 @@ class PaymentControllerTest extends TestCase
         $attempt = PaymentAttempt::create([
             'pa_payment_intent_id' => 1,
             'attempt_number'       => 1,
-            'method'               => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'               => 'PROMPTPAY',
             'amount'               => 1000,
             'status'               => PaymentAttempt::STATUS_COMPLETED,
         ]);
@@ -264,7 +264,7 @@ class PaymentControllerTest extends TestCase
         $attempt = PaymentAttempt::create([
             'pa_payment_intent_id' => 1,
             'attempt_number'       => 1,
-            'method'               => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'               => 'PROMPTPAY',
             'amount'               => 1000,
             'status'               => PaymentAttempt::STATUS_PENDING,
         ]);
@@ -372,7 +372,7 @@ class PaymentControllerTest extends TestCase
             $attempt = PaymentAttempt::create([
                 'pa_payment_intent_id' => $intent->pi_id,
                 'attempt_number'       => $attemptNumber,
-                'method'               => PaymentAttempt::METHOD_CREDIT_CARD,
+                'method'               => 'CREDIT_CARD',
                 'amount'               => 1000,
                 'status'               => PaymentAttempt::STATUS_FAILED,
                 'gateway_snapshot'     => [

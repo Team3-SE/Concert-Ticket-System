@@ -59,7 +59,7 @@ class ReconcilePaymentsCommandTest extends TestCase
         PaymentAttempt::create([
             'pa_payment_intent_id'    => 1,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -91,7 +91,7 @@ class ReconcilePaymentsCommandTest extends TestCase
         $eligible = PaymentAttempt::create([
             'pa_payment_intent_id'    => 1,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -127,7 +127,7 @@ class ReconcilePaymentsCommandTest extends TestCase
         PaymentAttempt::create([
             'pa_payment_intent_id'    => 1,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -138,7 +138,7 @@ class ReconcilePaymentsCommandTest extends TestCase
         PaymentAttempt::create([
             'pa_payment_intent_id'    => 2,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_COMPLETED,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -150,7 +150,7 @@ class ReconcilePaymentsCommandTest extends TestCase
         PaymentAttempt::create([
             'pa_payment_intent_id'    => 3,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -162,7 +162,7 @@ class ReconcilePaymentsCommandTest extends TestCase
         PaymentAttempt::create([
             'pa_payment_intent_id'    => 4,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,

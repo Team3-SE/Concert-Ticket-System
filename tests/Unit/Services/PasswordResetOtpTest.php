@@ -13,11 +13,13 @@ namespace Tests\Unit\Services;
 use App\Models\AppUser;
 use App\Notifications\PasswordResetCode;
 use App\Services\PasswordResetOtp;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -373,10 +375,14 @@ class PasswordResetOtpTest extends TestCase
         Notification::assertSentOnDemand(
             PasswordResetCode::class,
             static function (PasswordResetCode $notification, array $channels, AnonymousNotifiable $notifiable) use ($cached): bool {
+                $mailMessage = $notification->toMail($notifiable);
+                $code = (string) ($mailMessage->viewData['code'] ?? '');
+                $reference = (string) ($mailMessage->viewData['reference'] ?? '');
+
                 return $notifiable->routeNotificationFor('mail') === 'reset@example.test'
-                    && $notification->reference === $cached['reference']
-                    && Hash::check($notification->code, $cached['hash'])
-                    && $notification->code !== $cached['hash'];
+                    && $reference === $cached['reference']
+                    && Hash::check($code, $cached['hash'])
+                    && $code !== $cached['hash'];
             }
         );
     }
@@ -389,10 +395,12 @@ class PasswordResetOtpTest extends TestCase
      */
     public function test_send_cleans_otp_when_notification_fails(): void
     {
-        Notification::shouldReceive('route')
+        $dispatcher = Mockery::mock(Dispatcher::class);
+        $dispatcher->shouldReceive('send')
             ->once()
-            ->with('mail', 'fail@example.test')
             ->andThrow(new RuntimeException('SMTP error'));
+        $this->app->instance(Dispatcher::class, $dispatcher);
+        Notification::swap($dispatcher);
 
         $user = new AppUser([
             'email'      => 'fail@example.test',

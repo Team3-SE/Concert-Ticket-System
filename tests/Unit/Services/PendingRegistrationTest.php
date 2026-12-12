@@ -117,10 +117,12 @@ class PendingRegistrationTest extends TestCase
             RegistrationVerification::class,
             static function (RegistrationVerification $notification, array $channels, AnonymousNotifiable $notifiable) use ($token): bool {
                 $mailTarget = $notifiable->routeNotificationFor('mail');
+                $mailMessage = $notification->toMail($notifiable);
+                $verifyUrl = (string) ($mailMessage->viewData['url'] ?? '');
 
                 return $mailTarget === 'ada@example.test'
-                    && str_contains($notification->verifyUrl, $token)
-                    && str_contains($notification->verifyUrl, 'signature=');
+                    && str_contains($verifyUrl, $token)
+                    && str_contains($verifyUrl, 'signature=');
             }
         );
     }

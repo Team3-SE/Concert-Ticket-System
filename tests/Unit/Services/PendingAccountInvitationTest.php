@@ -141,10 +141,15 @@ class PendingAccountInvitationTest extends TestCase
         Notification::assertSentOnDemand(
             AccountPasswordSetup::class,
             static function (AccountPasswordSetup $notification, array $channels, AnonymousNotifiable $notifiable) use ($token): bool {
+                $mailMessage = $notification->toMail($notifiable);
+                $setupUrl = (string) ($mailMessage->viewData['url'] ?? '');
+                $ttl = $mailMessage->viewData['ttl'] ?? null;
+                $roleLabel = $mailMessage->viewData['roleLabel'] ?? null;
+
                 return $notifiable->routeNotificationFor('mail') === 'organizer@example.test'
-                    && str_contains($notification->setupUrl, $token)
-                    && $notification->ttlMinutes === PendingAccountInvitation::TTL_MINUTES
-                    && $notification->role === AppUser::ROLE_ORGANIZER;
+                    && str_contains($setupUrl, $token)
+                    && $ttl === PendingAccountInvitation::TTL_MINUTES
+                    && $roleLabel === 'Organizer';
             }
         );
     }

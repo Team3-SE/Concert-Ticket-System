@@ -542,7 +542,7 @@ class PaymockServiceTest extends TestCase
         $attempt = PaymentAttempt::create([
             'pa_payment_intent_id'    => 1,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -567,7 +567,7 @@ class PaymockServiceTest extends TestCase
             'pa_id'                   => 55,
             'pa_payment_intent_id'    => 1,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -595,7 +595,7 @@ class PaymockServiceTest extends TestCase
         PaymentAttempt::create([
             'pa_payment_intent_id'    => 1,
             'attempt_number'          => 1,
-            'method'                  => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'                  => 'PROMPTPAY',
             'amount'                  => 1000,
             'status'                  => PaymentAttempt::STATUS_PENDING,
             'provider'                => PaymentAttempt::PROVIDER_PAYMOCK,
@@ -745,7 +745,7 @@ class PaymockServiceTest extends TestCase
         $attempt = PaymentAttempt::create([
             'pa_payment_intent_id' => $intent->pi_id,
             'attempt_number'       => 1,
-            'method'               => PaymentAttempt::METHOD_PROMPTPAY,
+            'method'               => 'PROMPTPAY',
             'amount'               => $amount,
             'status'               => PaymentAttempt::STATUS_PENDING,
             'provider'             => PaymentAttempt::PROVIDER_PAYMOCK,
