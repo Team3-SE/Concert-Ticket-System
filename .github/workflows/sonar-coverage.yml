@@ -22,21 +22,6 @@ jobs:
     name: "Unit Test + SonarQube Coverage"
     runs-on: ubuntu-latest
 
-    # MySQL จริง เพราะ query ในระบบใช้ฟังก์ชันของ MySQL (เช่น GREATEST) ซึ่ง SQLite ไม่รองรับ
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: rootsecret
-          MYSQL_DATABASE: concert_ticketing_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -prootsecret"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
-
     steps:
       - name: Checkout (full history for Sonar blame)
         uses: actions/checkout@v4
@@ -63,6 +48,7 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
 
+      # ใช้ SQLite :memory: ให้ตรงกับ phpunit.xml เพื่อให้ผลใน CI ตรงกับในเครื่อง
       # continue-on-error: ให้ Sonar scan รันต่อแม้ test fail (clover.xml ถูกสร้างอยู่แล้ว)
       # ผลจริงของ test จะถูกตัดสินใน step "Fail job if unit tests failed" ท้าย job
       - name: Run PHPUnit with coverage
@@ -70,12 +56,8 @@ jobs:
         continue-on-error: true
         env:
           APP_ENV: testing
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: concert_ticketing_test
-          DB_USERNAME: root
-          DB_PASSWORD: rootsecret
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ":memory:"
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
@@ -302,7 +284,7 @@ jobs:
           PYEOF
 
       - name: SonarQube Cloud Scan
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
