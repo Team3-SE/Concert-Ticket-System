@@ -172,7 +172,7 @@ class SeatTest extends TestCase
     {
         $seat = new Seat([
             'row'    => null,
-            'number' => '',
+            'number' => ''
         ]);
 
         $this->assertSame('', $seat->label());
