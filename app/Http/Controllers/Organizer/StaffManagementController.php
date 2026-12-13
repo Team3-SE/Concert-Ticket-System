@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use App\Models\Concert;
+use App\Http\Requests\Organizer\StoreStaffRequest;
 
 class StaffManagementController extends Controller
 {
@@ -70,34 +71,14 @@ class StaffManagementController extends Controller
     /**
      * เพิ่มบัญชี Staff
      */
-    public function store(Request $request)
+    public function store(StoreStaffRequest $request)
     {
         $organizer = Auth::user();
 
-        $validated = $request->validate([
-            'username' => [
-                'required',
-                'string',
-                'max:100',
-                'unique:app_user,username',
-            ],
-            'email' => [
-                'required',
-                'email',
-                'max:255',
-                'unique:app_user,email',
-            ],
-            'password' => [
-                'required',
-                'string',
-                'min:8',
-                'confirmed',
-            ],
-        ]);
+        $validated = $request->validate();
 
         Staff::create([
             'username' => $validated['username'],
-            'email' => $validated['email'],
             'password_hash' => Hash::make($validated['password']),
             'role' => Staff::ROLE_STAFF,
             'account_status' => Staff::STATUS_ACTIVE,
