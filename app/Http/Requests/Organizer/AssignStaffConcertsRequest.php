@@ -58,8 +58,8 @@ class AssignStaffConcertsRequest extends FormRequest
             'concert_ids.*' => [
                 'integer',
                 'distinct',
-                Rule::exists(Concert::class, 'id')
-                    ->where('organization_id', $organizationId)
+                Rule::exists(Concert::class, 'c_id')
+                    ->where('c_organization_id', $organizationId)
                     ->whereNull('deleted_at'),
             ],
         ];

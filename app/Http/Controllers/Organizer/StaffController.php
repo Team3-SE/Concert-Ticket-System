@@ -6,6 +6,7 @@
  * Author : 67160440 ณิชาภัทร ขุนทอง
  * Created : 09/12/2569
  * Updated : 09/12/2569 67160440 ณิชาภัทร ขุนทอง
+ * Updated : 13/12/2569 67160440 ณิชาภัทร ขุนทอง
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -49,7 +50,7 @@ class StaffController extends Controller
 
         $staffQuery = Staff::query()
             ->where('u_organization_id', $organizationId)
-            ->with('activeConcerts')
+            ->with('concertAssignments.concert')
             ->orderBy('username');
 
         /* --- Start: Search by username or concert name --- */
@@ -57,7 +58,7 @@ class StaffController extends Controller
             $likeKeyword = '%' . addcslashes($keyword, '\\%_') . '%';
             $staffQuery->where(function ($query) use ($likeKeyword) {
                 $query->where('username', 'like', $likeKeyword)
-                    ->orWhereHas('activeConcerts', function ($concertQuery) use ($likeKeyword) {
+                    ->orWhereHas('concertAssignments.concert', function ($concertQuery) use ($likeKeyword) {
                         $concertQuery->where('name', 'like', $likeKeyword);
                     });
             });
@@ -74,8 +75,8 @@ class StaffController extends Controller
 
         // คอนเสิร์ตทั้งหมดขององค์กรสำหรับ popup เลือกคอนเสิร์ต (Concert ใช้ SoftDeletes จึงไม่รวมที่ถูกลบ)
         $concerts = Concert::query()
-            ->where('organization_id', $organizationId)
-            ->orderBy('show_date')
+            ->where('c_organization_id', $organizationId)
+            ->orderBy('event_datetime')
             ->get();
 
         return view('organizer.staff.index', [

@@ -4,6 +4,7 @@
  * @Author 67160438 ณัฐชา ยวญเจริญ
  * @Create Date 5/12/2569
  * @Update Date 11/12/2569 67160438 ณัฐชา ยวญเจริญ
+ * @Updated : 13/12/2569 67160440 ณิชาภัทร ขุนทอง
 --}}
 @extends('layouts.backoffice')
 
@@ -919,21 +920,18 @@
     $currentStatusLabel = $statusOptions[$selectedStatus] ?? 'สถานะทั้งหมด';
 
     // รายการคอนเสิร์ตสำหรับ popup เลือกคอนเสิร์ต (รองรับทั้งตัวแปรจริงและ fallback preview ฝั่ง frontend)
-    $availableConcerts = isset($concerts) && collect($concerts)->isNotEmpty()
-        ? collect($concerts)->map(function ($c) {
+    $availableConcerts = collect($concerts ?? [])
+        ->map(function ($c) {
+            $eventDate = data_get($c, 'event_datetime');
+
             return [
-                'id' => data_get($c, 'c_id') ?? data_get($c, 'id'),
-                'name' => data_get($c, 'c_name') ?? data_get($c, 'name') ?? 'คอนเสิร์ต',
-                'date' => data_get($c, 'event_date') ?? data_get($c, 'c_start_date') ?? '',
+                'id' => data_get($c, 'c_id'),
+                'name' => data_get($c, 'name') ?? 'คอนเสิร์ต',
+                'date' => $eventDate
+                    ? \Illuminate\Support\Carbon::parse($eventDate)->format('d/m/Y')
+                    : '',
             ];
-        })->values()->all()
-        : [
-            ['id' => 1, 'name' => 'BOOM ปะทะ 2026', 'date' => '12 ก.ย. 2026'],
-            ['id' => 2, 'name' => 'VIP Live Concert', 'date' => '3 ต.ค. 2026'],
-            ['id' => 3, 'name' => 'Summer Fest Bangkok', 'date' => '20 ต.ค. 2026'],
-            ['id' => 4, 'name' => 'Rock Night Reunion', 'date' => '8 พ.ย. 2026'],
-            ['id' => 5, 'name' => 'Indie Wave Vol.3', 'date' => '22 พ.ย. 2026'],
-        ];
+        })->values()->all();
 @endphp
 
 <div class="staff-scope" data-staff-page>
@@ -1168,7 +1166,9 @@
             <button type="button" class="staff-dialog-close" aria-label="ปิดหน้าต่าง" data-concert-picker-close>&times;</button>
         </div>
 
-        <form class="staff-dialog-form" data-concert-picker-form onsubmit="event.preventDefault(); this.closest('dialog').close();">
+        <form class="staff-dialog-form" data-concert-picker-form method="POST" data-url-template="{{ route('organizer.staff.concerts.update', ['staffId' => '__STAFF_ID__']) }}">
+            @csrf
+            @method('PUT')
             <div class="staff-form-field">
                 <div class="concert-picker-search">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
@@ -1368,6 +1368,7 @@
 
     // Popup เลือกคอนเสิร์ต
     const pickerDialog = scope.querySelector('[data-concert-picker-dialog]');
+    const pickerForm = pickerDialog?.querySelector('[data-concert-picker-form]');
     const pickerSearchInput = pickerDialog?.querySelector('[data-concert-picker-search]');
     const pickerItems = Array.from(pickerDialog?.querySelectorAll('[data-concert-item]') ?? []);
     const pickerCheckboxes = Array.from(pickerDialog?.querySelectorAll('[data-concert-checkbox]') ?? []);
@@ -1383,15 +1384,30 @@
     scope.querySelectorAll('[data-concert-picker-trigger]').forEach((trigger) => {
         trigger.addEventListener('click', () => {
             closeRowMenus();
-            if (!pickerDialog) return;
+            if (!pickerDialog || !pickerForm) return;
 
+            // กำหนด URL สำหรับบันทึกสิทธิ์คอนเสิร์ตของ Staff ที่เลือก
+            const staffId = trigger.getAttribute('data-staff-id');
+            const urlTemplate = pickerForm.getAttribute('data-url-template');
+
+            if (!staffId || !urlTemplate) return;
+
+            pickerForm.action = urlTemplate.replace(
+                '__STAFF_ID__',
+                encodeURIComponent(staffId)
+            );
+
+            // ดึงรายการคอนเสิร์ตที่ Staff ได้รับสิทธิ์อยู่แล้ว
             let selectedIds = [];
             try {
-                selectedIds = JSON.parse(trigger.getAttribute('data-concert-ids') || '[]').map(String);
+                selectedIds = JSON.parse(
+                    trigger.getAttribute('data-concert-ids') || '[]'
+                ).map(String);
             } catch (_) {
                 selectedIds = [];
             }
 
+            // ติ๊กคอนเสิร์ตที่ Staff ได้รับสิทธิ์อยู่แล้ว
             pickerCheckboxes.forEach((cb) => {
                 cb.checked = selectedIds.includes(String(cb.value));
             });
@@ -1399,6 +1415,7 @@
             if (pickerSearchInput) {
                 pickerSearchInput.value = '';
             }
+
             filterPickerList();
             openDialog(pickerDialog);
         });

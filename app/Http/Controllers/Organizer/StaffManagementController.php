@@ -6,6 +6,7 @@
  * Author : 67160438 ณัฐชา ยวญเจริญ
  * Created : 5/12/2569
  * Updated : 11/12/2569 67160438 ณัฐชา ยวญเจริญ
+ * Updated : 13/12/2569 67160440 ณิชาภัทร ขุนทอง
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use App\Models\Concert;
 
 class StaffManagementController extends Controller
 {
@@ -56,7 +58,13 @@ class StaffManagementController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('organizer.staff.index', compact('staffs'));
+        // ดึงคอนเสิร์ตทั้งหมดของ Organizer สำหรับ Popup กำหนดสิทธิ์ Staff
+        $concerts = Concert::query()
+            ->where('c_organization_id', $organizer->u_organization_id)
+            ->orderBy('event_datetime')
+            ->get();
+
+        return view('organizer.staff.index', compact('staffs', 'concerts'));
     }
 
     /**

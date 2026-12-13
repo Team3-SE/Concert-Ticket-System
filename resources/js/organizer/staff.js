@@ -123,6 +123,94 @@ const initializeStaffPage = () => {
     });
   });
 
+  // Dialog เลือกคอนเสิร์ตให้ Staff
+  const concertPickerDialog = document.querySelector('[data-concert-picker-dialog]');
+  const concertPickerForm = concertPickerDialog?.querySelector('[data-concert-picker-form]');
+  const concertPickerSearch = concertPickerDialog?.querySelector('[data-concert-picker-search]');
+  const concertPickerItems = Array.from(
+    concertPickerDialog?.querySelectorAll('[data-concert-item]') ?? []
+  );
+
+  document.querySelectorAll('[data-concert-picker-trigger]').forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      closeStatusDropdown();
+      closeRowMenus();
+
+      if (!concertPickerDialog || !concertPickerForm) return;
+
+      const staffId = trigger.getAttribute('data-staff-id');
+      const urlTemplate = concertPickerForm.getAttribute('data-url-template');
+
+      if (!staffId || !urlTemplate) {
+        console.error('ไม่พบ Staff ID หรือ URL สำหรับบันทึกสิทธิ์คอนเสิร์ต');
+        return;
+      }
+
+      // กำหนด URL สำหรับ Staff คนที่เลือก
+      concertPickerForm.action = urlTemplate.replace(
+        '__STAFF_ID__',
+        encodeURIComponent(staffId)
+      );
+
+      // อ่านรายการคอนเสิร์ตที่ Staff ได้รับสิทธิ์อยู่แล้ว
+      let assignedIds = [];
+
+      try {
+        assignedIds = JSON.parse(trigger.getAttribute('data-concert-ids') || '[]')
+          .map(String);
+      } catch (error) {
+        console.error('ไม่สามารถอ่านรายการคอนเสิร์ตของ Staff ได้', error);
+      }
+
+      // ติ๊ก checkbox ตามสิทธิ์ปัจจุบัน
+      concertPickerDialog.querySelectorAll('[data-concert-checkbox]').forEach((checkbox) => {
+        checkbox.checked = assignedIds.includes(String(checkbox.value));
+      });
+
+      // ล้างช่องค้นหาและแสดงรายการทั้งหมด
+      if (concertPickerSearch) {
+        concertPickerSearch.value = '';
+      }
+
+      concertPickerItems.forEach((item) => {
+        item.hidden = false;
+      });
+
+      openDialog(concertPickerDialog);
+    });
+  });
+
+  // ค้นหาคอนเสิร์ตใน Dialog
+  concertPickerSearch?.addEventListener('input', () => {
+    const keyword = concertPickerSearch.value.trim().toLowerCase();
+
+    concertPickerItems.forEach((item) => {
+      const concertName = item.getAttribute('data-concert-name') || '';
+      item.hidden = !concertName.includes(keyword);
+    });
+  });
+
+  // เลือกคอนเสิร์ตทั้งหมด
+  concertPickerDialog?.querySelector('[data-concert-select-all]')?.addEventListener('click', () => {
+    concertPickerItems.forEach((item) => {
+      const checkbox = item.querySelector('[data-concert-checkbox]');
+      if (checkbox && !item.hidden) checkbox.checked = true;
+    });
+  });
+
+  // ล้างการเลือกคอนเสิร์ตทั้งหมด
+  concertPickerDialog?.querySelector('[data-concert-clear-all]')?.addEventListener('click', () => {
+    concertPickerDialog.querySelectorAll('[data-concert-checkbox]').forEach((checkbox) => {
+      checkbox.checked = false;
+    });
+  });
+
+  // ปิด Dialog เลือกคอนเสิร์ต
+  concertPickerDialog?.querySelectorAll('[data-concert-picker-close]')?.forEach((button) => {
+    button.addEventListener('click', () => closeDialog(concertPickerDialog));
+  });
+
+
   // ปุ่มแสดง/ซ่อนรหัสผ่านใน Dialog
   document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     button.addEventListener('click', () => {

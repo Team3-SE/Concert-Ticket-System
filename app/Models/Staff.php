@@ -6,12 +6,14 @@
  * Author :
  * Created :
  * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 13/12/2569 67160440 ณิชาภัทร ขุนทอง
  */
 
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Staff extends AppUser
 {
@@ -19,6 +21,36 @@ class Staff extends AppUser
     {
         return $this->hasMany(StaffConcert::class, 'sc_staff_id', 'u_id');
     }
+
+    /**
+     * คอนเสิร์ตทั้งหมดที่เคยได้รับมอบหมาย
+     */
+    public function concerts(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Concert::class,
+            'staff_concert',
+            'sc_staff_id',
+            'sc_concert_id',
+            'u_id',
+            'c_id'
+        )->withPivot([
+            'status',
+            'assigned_at',
+            'revoked_at',
+        ]);
+    }
+
+    /**
+     * คอนเสิร์ตที่เจ้าหน้าที่ได้รับสิทธิ์อยู่ในปัจจุบัน
+     */
+    public function activeConcerts(): BelongsToMany
+    {
+        return $this->concerts()
+            ->wherePivot('status', StaffConcert::STATUS_ACTIVE)
+            ->whereNull('concert.deleted_at');
+    }
+
 
     /**
      * boot()

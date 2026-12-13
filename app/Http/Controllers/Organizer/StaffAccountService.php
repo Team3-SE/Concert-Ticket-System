@@ -6,6 +6,7 @@
  * Author : 67160440 ณิชาภัทร ขุนทอง
  * Created : 09/12/2569
  * Updated : 09/12/2569 67160440 ณิชาภัทร ขุนทอง
+ * Updated : 13/12/2569 67160440 ณิชาภัทร ขุนทอง
  */
 
 namespace App\Services;
@@ -51,43 +52,57 @@ class StaffAccountService
      */
     public function syncConcerts(Staff $staff, array $concertIds): void
     {
-        $selectedIds = array_map('intval', $concertIds);
+        $selectedIds = array_unique(array_map('intval', $concertIds));
 
         DB::transaction(function () use ($staff, $selectedIds) {
-            $activeIds = StaffConcert::where('sc_staff_id', $staff->getKey())
-                ->where('status', StaffConcert::STATUS_ACTIVE)
-                ->pluck('sc_concert_id')
-                ->map(fn ($concertId) => (int) $concertId)
-                ->all();
 
-            $idsToGrant = array_diff($selectedIds, $activeIds);
-            $idsToRevoke = array_diff($activeIds, $selectedIds);
+            // เพิ่มหรือเปิดใช้งานคอนเสิร์ตที่เลือกอีกครั้ง
+            foreach ($selectedIds as $concertId) {
 
-            /* --- Start: Grant (สร้างหรือเปิดสิทธิ์เดิมกลับมา) --- */
-            $grantData = [];
-            foreach ($idsToGrant as $concertId) {
-                $grantData[$concertId] = [
-                    'status' => StaffConcert::STATUS_ACTIVE,
-                    'assigned_at' => now(),
-                    'revoked_at' => null,
-                ];
-            }
-            if ($grantData !== []) {
-                $staff->concerts()->syncWithoutDetaching($grantData);
-            }
-            /* --- End: Grant --- */
+                $assignment = StaffConcert::query()
+                    ->where('sc_staff_id', $staff->u_id)
+                    ->where('sc_concert_id', $concertId)
+                    ->first();
 
-            /* --- Start: Revoke (ปรับเป็น status = 0 ไม่ลบแถว) --- */
-            if ($idsToRevoke !== []) {
-                $staff->concerts()->updateExistingPivot($idsToRevoke, [
-                    'status' => StaffConcert::STATUS_REVOKED,
-                    'revoked_at' => now(),
-                ]);
+                if (!$assignment) {
+                    StaffConcert::query()->create([
+                        'sc_staff_id' => $staff->u_id,
+                        'sc_concert_id' => $concertId,
+                        'assigned_at' => now(),
+                        'status' => StaffConcert::STATUS_ACTIVE,
+                        'revoked_at' => null,
+                    ]);
+                } else {
+                    // เปิดสิทธิ์เดิมอีกครั้ง
+                    if ($assignment->status != StaffConcert::STATUS_ACTIVE) {
+                        DB::table('staff_concert')
+                            ->where('sc_staff_id', $staff->u_id)
+                            ->where('sc_concert_id', $concertId)
+                            ->update([
+                                'assigned_at' => now(),
+                                'status' => StaffConcert::STATUS_ACTIVE,
+                                'revoked_at' => null,
+                            ]);
+                    }
+                }
             }
-            /* --- End: Revoke --- */
+
+            // ยกเลิกสิทธิ์คอนเสิร์ตที่ไม่ได้เลือก
+            $revokeQuery = DB::table('staff_concert')
+                ->where('sc_staff_id', $staff->u_id)
+                ->where('status', StaffConcert::STATUS_ACTIVE);
+
+            if (!empty($selectedIds)) {
+                $revokeQuery->whereNotIn('sc_concert_id', $selectedIds);
+            }
+
+            $revokeQuery->update([
+                'status' => StaffConcert::STATUS_REVOKED,
+                'revoked_at' => now(),
+            ]);
         });
     }
-
+    
     /**
      * resetPassword($staff, $password)
      * เปลี่ยนรหัสผ่านและล้าง remember_token เพื่อให้เครื่องที่จำการ login ไว้ต้อง login ใหม่
