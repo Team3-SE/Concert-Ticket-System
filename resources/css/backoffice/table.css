@@ -1,0 +1,52 @@
+/**
+ * table.css
+ * ตารางกลาง: การ์ดตาราง หัวตารางสีเทา เส้นคั่นแถว เลื่อนแนวนอนบนจอแคบ และแถวว่าง
+ * Author : 67160124 จิราณุ วรรณารักษ์
+ * Created : 09/12/2569
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
+ */
+
+.bo-table-card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.bo-table-scroll {
+    overflow-x: auto;
+}
+
+.bo-table {
+    width: 100%;
+    min-width: 720px;
+    border-collapse: collapse;
+}
+
+.bo-table th {
+    padding: 12px 16px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    color: #374151;
+    background: #f3f4f6;
+    white-space: nowrap;
+}
+
+.bo-table td {
+    padding: 12px 16px;
+    font-size: 0.875rem;
+    color: #111827;
+    border-top: 1px solid #e5e7eb;
+    vertical-align: middle;
+}
+
+.bo-table__cell--center {
+    text-align: center !important;
+}
+
+.bo-table__empty {
+    padding: 40px 16px !important;
+    text-align: center;
+    color: #6b7280;
+}

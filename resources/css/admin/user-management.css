@@ -1,0 +1,11 @@
+/**
+ * user-management.css
+ * สไตล์เฉพาะหน้าจัดการผู้ใช้ (ของกลางอยู่ใน css/backoffice/*, หัวข้อใช้ .bo-title ของ layout)
+ * Author : 67160124 จิราณุ วรรณารักษ์
+ * Created : 09/12/2569
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
+ */
+
+.user-management__name {
+    font-weight: 500;
+}
