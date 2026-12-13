@@ -75,7 +75,7 @@ class StaffManagementController extends Controller
     {
         $organizer = Auth::user();
 
-        $validated = $request->validate();
+        $validated = $request->validated();
 
         Staff::create([
             'username' => $validated['username'],
