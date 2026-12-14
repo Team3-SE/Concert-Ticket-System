@@ -3,9 +3,7 @@
  * ตัวเชื่อม Real-time ของทุกหน้า (Laravel Echo + Reverb) ใช้ร่วมกันทั้งฝั่ง User และหลังบ้าน
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 01/12/2569
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (backoff เมื่อดึงข้อมูลไม่สำเร็จ)
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (หลาย channel, ช่วง polling กลางตามประเภทข้อมูล, ตรวจ sequence ขาด, รอ reconnect 10 วินาที, refetch เมื่อข้อมูลเก่าเกิน 5 วินาที)
+ * Updated : 15/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 import Echo from 'laravel-echo';
@@ -146,6 +144,7 @@ function connect({ channels = null, channel = null, isPrivate = false, events = 
     let disconnectedSince = Date.now();
     let lastFetchAt = 0;
     let problemShown = false;
+    let stopped = false;
     const lastSequence = {};
 
     // เรียก onSignal แล้วจัดการผล: สำเร็จ = ล้างตัวนับและแถบแจ้งปัญหา, ล้มเหลว = นัดลองใหม่แบบ backoff
@@ -178,9 +177,12 @@ function connect({ channels = null, channel = null, isPrivate = false, events = 
     };
 
     const signal = (delay = DEBOUNCE_MS) => {
+        if (stopped) {
+            return;   // หยุดฟังแล้ว (เช่น ปิด popup): ไม่ดึงข้อมูลอีก
+        }
         clearTimeout(timer);
         timer = setTimeout(() => {
-            if (!document.hidden) {
+            if (!document.hidden && !stopped) {
                 run();
             }
         }, delay);
@@ -207,6 +209,8 @@ function connect({ channels = null, channel = null, isPrivate = false, events = 
 
     const echo = getEcho();
     const subscribed = [];
+    let pusher = null;
+    let onStateChange = null;
 
     if (echo) {
         list.forEach(({ name, isPrivate: priv = false, events: names = [] }) => {
@@ -215,9 +219,9 @@ function connect({ channels = null, channel = null, isPrivate = false, events = 
             subscribed.push(name);
         });
 
-        const pusher = echo.connector?.pusher;
+        pusher = echo.connector?.pusher ?? null;
         if (pusher?.connection) {
-            pusher.connection.bind('state_change', ({ current }) => {
+            onStateChange = ({ current }) => {
                 const nowConnected = current === 'connected';
                 if (nowConnected && !connected) {
                     // เชื่อมได้/เชื่อมกลับได้: ดึงข้อมูลจริง 1 ครั้งก่อนกลับไปรับ event ต่อ (ลำดับ event ขาดช่วงจึงเริ่มนับใหม่)
@@ -228,7 +232,8 @@ function connect({ channels = null, channel = null, isPrivate = false, events = 
                     disconnectedSince = Date.now();
                 }
                 connected = nowConnected;
-            });
+            };
+            pusher.connection.bind('state_change', onStateChange);
             connected = pusher.connection.state === 'connected';
         }
     } else {
@@ -258,6 +263,7 @@ function connect({ channels = null, channel = null, isPrivate = false, events = 
 
     return {
         stop() {
+            stopped = true;
             clearTimeout(timer);
             clearTimeout(retryTimer);
             clearInterval(pollTimer);
@@ -265,6 +271,9 @@ function connect({ channels = null, channel = null, isPrivate = false, events = 
             document.removeEventListener('visibilitychange', onVisible);
             if (echo) {
                 subscribed.forEach((name) => echo.leave(name));
+            }
+            if (pusher?.connection && onStateChange) {
+                pusher.connection.unbind('state_change', onStateChange);
             }
         },
     };

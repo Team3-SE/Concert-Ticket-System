@@ -3,7 +3,7 @@
  * ผังที่นั่งแสดงสถานะ: ป้าย STAGE, เลขคอลัมน์ด้านบน, ตัวอักษรแถวซ้าย-ขวา, ช่องสีตามสถานะ และแถบ legend
  * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
- * @Update Date 09/12/2569 67160141 พรไพลิน ศรีภา
+ * @Update Date 15/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{--
  * ช่องที่นั่งวาดด้วย js/backoffice/seat-map.js (ข้อมูลจาก $seatMap ตอนโหลดหน้า หรือจาก JSON ที่ fetch มาทีหลัง)
@@ -45,8 +45,8 @@
       </span>ไม่เปิดให้บริการ
     </span>
     @if($legend === 'reissue')
-      <span class="bo-seat-map__legend-item"><span class="bo-seat bo-seat--current"><span class="bo-seat__swap" aria-hidden="true">⇆</span></span>ที่นั่งปัจจุบัน</span>
-      <span class="bo-seat-map__legend-item"><span class="bo-seat bo-seat--selected" data-seat-map-legend-zone></span>ที่นั่งที่เลือก</span>
+      <span class="bo-seat-map__legend-item"><span class="bo-seat bo-seat--current"></span>ที่นั่งปัจจุบัน</span>
+      <span class="bo-seat-map__legend-item"><span class="bo-seat bo-seat--selected"><span class="bo-seat__swap" aria-hidden="true">⇆</span></span>ที่นั่งที่เลือก</span>
     @endif
   </div>
 </div>

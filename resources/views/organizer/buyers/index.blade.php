@@ -3,7 +3,7 @@
  * หน้ารายการผู้ซื้อตั๋วของ Organizer: เลือกคอนเสิร์ต, ค้นหา, กรองโซน/สถานะ, ตาราง 7 คอลัมน์, แบ่งหน้า
  * @Author 67160141 พรไพลิน ศรีภา
  * @Create Date 09/12/2569
- * @Update Date 10/12/2569 67160141 พรไพลิน ศรีภา
+ * @Update Date 15/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{--
  * และปุ่ม "ออกตั๋วใหม่" (เปลี่ยนที่นั่ง) สำหรับแถวที่ชำระแล้ว
@@ -32,6 +32,7 @@
 @section('content')
   <div class="buyers-page"
        @if($concertId && Route::has('organizer.buyers.tickets.seat-map') && Route::has('organizer.buyers.tickets.reissue'))
+         data-concert-id="{{ $concertId }}"
          data-seat-map-url="{{ route('organizer.buyers.tickets.seat-map', ['ticketId' => '__TICKET__']) }}"
          data-reissue-url="{{ route('organizer.buyers.tickets.reissue', ['ticketId' => '__TICKET__']) }}"
        @endif>

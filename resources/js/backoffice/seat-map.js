@@ -3,16 +3,19 @@
  * วาดผังที่นั่ง (partials/backoffice/seat-map) จากข้อมูล JSON และรองรับโหมดเลือกที่นั่ง
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 15/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
- * คลิกช่องว่าง → ช่องนั้นเป็นสีเขียวมีไอคอน ⇆ (ที่นั่งเดิมกลับเป็นสีเทา ดู css) แล้วส่ง event "seat-map:select" ที่กล่อง [data-seat-map]
+ * ที่นั่งปัจจุบันของตั๋ว (currentSeatId) เป็นสีเทาเหมือนขายแล้ว ไม่มีไอคอน ⇆
+ * คลิกช่องว่าง → ช่องนั้นเป็นสีเขียวมีไอคอน ⇆ แล้วส่ง event "seat-map:select" ที่กล่อง [data-seat-map]
+ * วาดผังใหม่ (เช่น ข้อมูล Real-time) แล้วเลือกที่นั่งเดิมซ้ำได้ด้วย selectSeat() โดยไม่ส่ง event
  *
  * วิธีใช้ :
  *   import { renderSeatMap } from '../backoffice/seat-map.js';
  *   renderSeatMap(document.getElementById('reissueSeatMap'), seatMapJson);
  *   box.addEventListener('seat-map:select', (event) => event.detail);   // { seatId, label, row, number, zone }
+ *   selectSeat(box, seatId);   // หลังวาดผังใหม่: เลือกที่นั่งเดิมซ้ำ (false = ที่นั่งนั้นเลือกไม่ได้แล้ว)
  * รูปแบบ seatMapJson ดูที่หัวไฟล์ partials/backoffice/seat-map.blade.php
  */
 
@@ -146,8 +149,7 @@ const buildSeatCell = (seat, rowLabel, { selectable, currentSeatId }) => {
     cell.setAttribute('aria-pressed', 'false');
     cell.setAttribute('aria-label', `เลือกที่นั่ง ${label}`);
   }
-  if (isCurrent) cell.replaceChildren(createSwapIcon());
-  else if (status === STATUS_DISABLED) cell.replaceChildren(createCrossIcon());
+  if (!isCurrent && status === STATUS_DISABLED) cell.replaceChildren(createCrossIcon());
 
   return cell;
 };
@@ -213,17 +215,42 @@ export const clearSeatSelection = (container) => {
   delete container.dataset.selectedSeatId;
 };
 
+/**
+ * markSelected(container, seat)
+ * ทำให้ช่องที่นั่งเป็นที่นั่งที่เลือก (สีเขียว + ⇆) และยกเลิกช่องที่เลือกไว้ก่อนหน้า
+ * param : container ([data-seat-map]), seat (button.bo-seat)
+ * return : -
+ */
+const markSelected = (container, seat) => {
+  clearSeatSelection(container);
+  seat.classList.replace('bo-seat--available', 'bo-seat--selected');
+  seat.replaceChildren(createSwapIcon());
+  seat.setAttribute('aria-pressed', 'true');
+  container.dataset.selectedSeatId = seat.dataset.seatId;
+};
+
+/**
+ * selectSeat(container, seatId)
+ * เลือกที่นั่งตาม id โดยไม่ส่ง event (ใช้หลังวาดผังใหม่ เพื่อคงที่นั่งที่ผู้ใช้เลือกไว้)
+ * param : container ([data-seat-map]), seatId
+ * return : boolean (false = ไม่มีที่นั่งนี้ในผัง หรือเลือกไม่ได้แล้ว เช่น ถูกจองไป)
+ */
+export const selectSeat = (container, seatId) => {
+  const seat = [...container.querySelectorAll('button.bo-seat')]
+    .find((cell) => cell.dataset.seatId === String(seatId));
+  if (!seat) return false;
+
+  markSelected(container, seat);
+  return true;
+};
+
 // โหมดเลือกที่นั่ง: คลิกช่องว่าง → เลือกได้ทีละ 1 ที่
 document.addEventListener('click', (event) => {
   const seat = event.target.closest('[data-seat-map-selectable] button.bo-seat');
   if (!seat) return;
 
   const container = seat.closest('[data-seat-map]');
-  clearSeatSelection(container);
-  seat.classList.replace('bo-seat--available', 'bo-seat--selected');
-  seat.replaceChildren(createSwapIcon());
-  seat.setAttribute('aria-pressed', 'true');
-  container.dataset.selectedSeatId = seat.dataset.seatId;
+  markSelected(container, seat);
 
   container.dispatchEvent(new CustomEvent('seat-map:select', {
     bubbles: true,

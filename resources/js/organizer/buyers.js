@@ -3,14 +3,16 @@
  * หน้ารายการผู้ซื้อตั๋ว (organizer/buyers/index): ขั้นตอน "ออกตั๋วใหม่" (เปลี่ยนที่นั่ง)
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
- * Updated : 11/12/2569 67160304 ลลนา ด่านประสิทธิ์ (เปลี่ยนข้ามโซนได้ทุกโซนที่นั่ง ไม่เทียบราคา)
+ * Updated : 15/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
  * กดปุ่ม → โหลดข้อมูลผู้ซื้อ + ผังที่นั่ง → เลือกที่นั่งใหม่ → ยืนยัน 2 ชั้น → ส่งคำขอ → แจ้งผล แล้วโหลดหน้าใหม่
  * ตั๋วโซนยืน: ออกตั๋วใหม่ไม่ได้ (ปุ่มในตารางปิดไว้ และ server ปฏิเสธ)
  * เปิด/ปิด popup ผ่าน modal.js และ confirm-dialog.js, วาดผังผ่าน seat-map.js
+ * ผังใน popup อัปเดตแบบ Real-time: ฟังช่อง concert.{concertId}.zones.{zoneId} ของโซนที่แสดงอยู่ (event ZoneSeatsChanged)
+ *   มีที่นั่งเปลี่ยนเมื่อไรก็ดึงผังใหม่ คงที่นั่งที่เลือกไว้ ถ้าที่นั่งนั้นถูกจอง/ล็อกไปแล้วจะล้างการเลือกและแจ้งผู้ใช้
+ *   เชื่อม WebSocket ไม่ได้: realtime.js ดึงผังซ้ำเองทุก 3 วินาที
  *
  * JSON ที่ backend ต้องคืน
  * GET  organizer.buyers.tickets.seat-map (ส่ง ?zone_id= เมื่อเปลี่ยนโซนใน popup)
@@ -26,8 +28,9 @@
 
 import { openModal, closeModal } from '../backoffice/modal.js';
 import { openConfirm } from '../backoffice/confirm-dialog.js';
-import { DEFAULT_ZONE_COLOR, renderSeatMap, showSeatMapMessage } from '../backoffice/seat-map.js';
+import { DEFAULT_ZONE_COLOR, renderSeatMap, selectSeat, showSeatMapMessage } from '../backoffice/seat-map.js';
 import { setSelectValue } from '../backoffice/select.js';
+import { connect } from '../shared/realtime.js';
 
 // ตัวแทน id ตั๋วใน URL ที่ Blade ส่งมา (data-seat-map-url / data-reissue-url)
 const TICKET_PLACEHOLDER = '__TICKET__';
@@ -66,7 +69,7 @@ const INVALID_RESPONSE_TEXT = 'เซิร์ฟเวอร์ตอบกล�
   const errorBox = modal.querySelector('[data-reissue-error]');
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
-  const state = { ticketId: null, seatId: null, busy: false, zones: [], standing: false, seatText: '', mapRequest: 0 };
+  const state = { ticketId: null, seatId: null, busy: false, zones: [], standing: false, seatText: '', mapRequest: 0, realtime: null };
 
   /**
    * buildTicketUrl(template, ticketId)
@@ -282,6 +285,63 @@ const INVALID_RESPONSE_TEXT = 'เซิร์ฟเวอร์ตอบกล�
   };
 
   /**
+   * refreshSeatMap()
+   * ดึงผังของโซนที่แสดงอยู่ใหม่แล้ววาดทับ (เรียกจาก Real-time) โดยคงที่นั่งที่เลือกไว้
+   * ถ้าที่นั่งที่เลือกถูกจองหรือมีผู้กำลังทำรายการแล้ว จะล้างการเลือกและแจ้งให้เลือกใหม่
+   * param : -
+   * return : Promise<void> (reject เมื่อดึงไม่สำเร็จ ให้ realtime.js ลองใหม่)
+   */
+  const refreshSeatMap = async () => {
+    if (!modal.open || state.busy || state.standing || !state.ticketId) return;
+
+    const { ticketId, mapRequest } = state;
+    const zoneId = zoneInput.value;
+    const url = new URL(buildTicketUrl(root.dataset.seatMapUrl, ticketId), window.location.origin);
+    url.searchParams.set('zone_id', zoneId);
+    const data = await requestJson(url);
+
+    // ระหว่างรอ: ปิด popup, เปลี่ยนตั๋ว/โซน, โหลดผังใหม่ หรือกำลังส่งคำขอ → ไม่วาดทับ
+    if (!modal.open || state.busy || state.ticketId !== ticketId || state.mapRequest !== mapRequest || zoneInput.value !== zoneId) return;
+
+    drawSeatMap(data.seat_map, zoneId);
+    if (state.seatId === null || selectSeat(seatMapBox, state.seatId)) return;
+
+    const lostSeat = newSeatText.textContent;
+    resetSelection();
+    showError(`ที่นั่ง ${lostSeat} ถูกจองหรือมีผู้กำลังทำรายการแล้ว กรุณาเลือกที่นั่งใหม่`);
+  };
+
+  /**
+   * stopRealtime()
+   * หยุดฟังการเปลี่ยนแปลงที่นั่ง (ปิด popup หรือก่อนเปลี่ยนโซน)
+   * param : -
+   * return : -
+   */
+  const stopRealtime = () => {
+    state.realtime?.stop();
+    state.realtime = null;
+  };
+
+  /**
+   * startRealtime(zoneId)
+   * ฟังช่อง Real-time ของโซนที่แสดงในผัง มีที่นั่งเปลี่ยนเมื่อไรก็ดึงผังใหม่ (ตั๋วโซนยืนไม่มีผัง ไม่ต้องฟัง)
+   * param : zoneId
+   * return : -
+   */
+  const startRealtime = (zoneId) => {
+    stopRealtime();
+    const { concertId } = root.dataset;
+    if (!concertId || !zoneId || state.standing) return;
+
+    state.realtime = connect({
+      channel: `concert.${concertId}.zones.${zoneId}`,
+      events: ['ZoneSeatsChanged'],
+      profile: 'seat',
+      onSignal: refreshSeatMap,
+    });
+  };
+
+  /**
    * fillReissueModal(data)
    * ใส่ข้อมูลตั๋ว ผู้ซื้อ โซน และผังที่นั่งลงใน popup
    * param : data (JSON จาก organizer.buyers.tickets.seat-map)
@@ -331,6 +391,7 @@ const INVALID_RESPONSE_TEXT = 'เซิร์ฟเวอร์ตอบกล�
       state.mapRequest += 1;
       fillReissueModal(data);
       openModal(modal);
+      startRealtime(data.zone_id);
     } catch (error) {
       if (state.ticketId === ticketId) window.alert(error.message);
     } finally {
@@ -401,6 +462,7 @@ const INVALID_RESPONSE_TEXT = 'เซิร์ฟเวอร์ตอบกล�
   zoneInput.addEventListener('change', () => {
     updateZoneSwatch(zoneInput.value);
     loadSeatMap(zoneInput.value);
+    startRealtime(zoneInput.value);
   });
 
   // 5-6. ยืนยัน → popup ยืนยันอีกชั้น → ส่งคำขอ
@@ -417,6 +479,7 @@ const INVALID_RESPONSE_TEXT = 'เซิร์ฟเวอร์ตอบกล�
   });
 
   modal.addEventListener('close', () => {
+    stopRealtime();
     state.ticketId = null;
     setStandingMode(false);
     resetSelection();
