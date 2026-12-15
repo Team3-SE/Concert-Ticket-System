@@ -1,0 +1,163 @@
+{
+    "metrics": {
+        "http_req_failed": {
+            "fails": 43034,
+            "passes": 0,
+            "thresholds": {
+                "rate<=0.01": false
+            },
+            "value": 0
+        },
+        "http_req_receiving": {
+            "avg": 232.07453788876313,
+            "min": -1410.164475,
+            "med": 229.016231,
+            "max": 20882.345466,
+            "p(90)": 491.6474575000011,
+            "p(95)": 753.9072563,
+            "p(99)": 1617.0822314499987
+        },
+        "data_sent": {
+            "count": 19580470,
+            "rate": 26891.393655035587
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(90)": 2075.608017100001,
+            "p(95)": 2508.8614695499996,
+            "p(99)": 3417.7110926299997,
+            "avg": 1111.9555310632732,
+            "min": -990.522429,
+            "med": 993.9432805,
+            "max": 21232.241492
+        },
+        "http_req_waiting": {
+            "avg": 879.8366344892619,
+            "min": 0,
+            "med": 771.1480610000001,
+            "max": 5283.933681,
+            "p(90)": 1716.1513705000007,
+            "p(95)": 2127.8250439999997,
+            "p(99)": 2969.00659481
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 200
+        },
+        "vus_max": {
+            "value": 200,
+            "min": 200,
+            "max": 200
+        },
+        "http_req_duration": {
+            "p(95)": 2508.8614695499996,
+            "p(99)": 3417.7110926299997,
+            "avg": 1111.9555310632732,
+            "min": -990.522429,
+            "med": 993.9432805,
+            "max": 21232.241492,
+            "p(90)": 2075.608017100001,
+            "thresholds": {
+                "p(95)<=2000": true
+            }
+        },
+        "checks": {
+            "passes": 86068,
+            "fails": 0,
+            "value": 1
+        },
+        "iterations": {
+            "count": 21517,
+            "rate": 29.550982038500646
+        },
+        "http_reqs": {
+            "count": 43034,
+            "rate": 59.10196407700129
+        },
+        "http_req_blocked": {
+            "med": 0.009008,
+            "max": 2082.922236,
+            "p(90)": 0.014000700000000005,
+            "p(95)": 0.016427699999999996,
+            "p(99)": 0.05463372999999997,
+            "avg": 0.7021008989403702,
+            "min": 0.00172
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "avg": 0
+        },
+        "data_received": {
+            "count": 689576816,
+            "rate": 947049.8723698687
+        },
+        "http_req_sending": {
+            "p(90)": 0.07895890000000003,
+            "p(95)": 0.09399804999999997,
+            "p(99)": 0.15779867,
+            "avg": 0.04435868524887291,
+            "min": 0.004213,
+            "med": 0.036028,
+            "max": 8.909298
+        },
+        "iteration_duration": {
+            "avg": 6300.966464214146,
+            "min": 2602.765951,
+            "med": 6211.327852,
+            "max": 27488.684945,
+            "p(90)": 8060.576022200001,
+            "p(95)": 8721.6431782,
+            "p(99)": 9948.89180984
+        },
+        "http_req_connecting": {
+            "med": 0,
+            "max": 2082.65847,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "avg": 0.6910158032253564,
+            "min": 0
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "concert list page returns 200": {
+                "passes": 21517,
+                "fails": 0,
+                "name": "concert list page returns 200",
+                "path": "::concert list page returns 200",
+                "id": "a0ae09deb889524c344c99bfe758270b"
+            },
+            "concert list page has a body": {
+                "name": "concert list page has a body",
+                "path": "::concert list page has a body",
+                "id": "08c583b03ddaf63dc0c6a59c27c58bfd",
+                "passes": 21517,
+                "fails": 0
+            },
+            "seat status returns 200": {
+                "name": "seat status returns 200",
+                "path": "::seat status returns 200",
+                "id": "a95239ebecfe4860d6c3cc54adf3c372",
+                "passes": 21517,
+                "fails": 0
+            },
+            "seat status contains zone snapshots": {
+                "passes": 21517,
+                "fails": 0,
+                "name": "seat status contains zone snapshots",
+                "path": "::seat status contains zone snapshots",
+                "id": "eadb02c22c63b394a812cb0096b46f78"
+            }
+        }
+    }
+}

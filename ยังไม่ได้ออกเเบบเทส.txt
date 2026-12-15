@@ -1,0 +1,20 @@
+Booking
+confirmBooking(), cancelBooking(), releaseSeats(), releaseExpired(), releaseRedisSeatLocks()
+Seat
+lockSeat(), unlockSeat(), confirmSeat(), label()
+Ticket
+generateQR(), markAsUsed(), TicketController::history() / getTickets()
+Payment
+checkRateLimit(), mockComplete(), verifyPayment(), createGatewayCardRetry(), expireBooking()
+Paymock
+fetchQrImage(), cancelPayment(), fetchPayment(), enabled()
+Realtime
+SeatRealtime ทั้งคลาส + Events
+Check-in
+หน้า organizer/staff, สถิติตั๋ว (getTicketStats) — มี IT ของ scan เป็นหลัก
+Concert images
+generateSeats(), destroy รูป, บาง validation ของโซน
+Audit / Admin user
+AuditLog, Admin::manageUser(), หน้ารายชื่อผู้ใช้
+อื่นๆ
+AuthModalComposer, Notifications, Customer/Organization เมธอดเก่า, PasswordResetOtp::reference/forget
