@@ -1,3 +1,10 @@
+{{--
+ * index.blade.php
+ * หน้าจัดการเจ้าหน้าที่ของ Organizer พร้อมค้นหา กรองสถานะ และจัดการรายการ
+ * @Author 67160438 ณัฐชา ยวญเจริญ
+ * @Create Date 5/12/2569
+ * @Update Date 11/12/2569 67160438 ณัฐชา ยวญเจริญ
+--}}
 @extends('layouts.backoffice')
 
 @section('title', 'จัดการเจ้าหน้าที่')
