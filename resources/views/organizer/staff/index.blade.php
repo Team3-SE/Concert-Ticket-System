@@ -1,10 +1,3 @@
-{{--
- * index.blade.php
- * หน้าจัดการเจ้าหน้าที่ของ Organizer พร้อมค้นหา กรองสถานะ และจัดการรายการ
- * @Author 67160438 ณัฐชา ยวญเจริญ
- * @Create Date 5/12/2569
- * @Update Date 11/12/2569 67160438 ณัฐชา ยวญเจริญ
---}}
 @extends('layouts.backoffice')
 
 @section('title', 'จัดการเจ้าหน้าที่')
@@ -41,7 +34,7 @@
         border: 1px solid transparent;
         border-radius: 8px;
         font: inherit;
-        font-size: 13px;
+        font-size: 16px;
         font-weight: 600;
         line-height: 1.25;
         cursor: pointer;
@@ -141,7 +134,7 @@
         background: #ffffff;
         color: #1e293b;
         font: inherit;
-        font-size: 13px;
+        font-size: 16px;
     }
 
     .staff-scope .staff-search input::placeholder {
@@ -167,7 +160,7 @@
         background: #ffffff;
         color: #334155;
         font: inherit;
-        font-size: 13px;
+        font-size: 16px;
         font-weight: 500;
         cursor: pointer;
         white-space: nowrap;
@@ -228,7 +221,7 @@
         background: transparent;
         color: #162238;
         font: inherit;
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 500;
         text-align: left;
         cursor: pointer;
@@ -281,7 +274,7 @@
         border-bottom: 1px solid #e2e8f0;
         background: #f8fafc;
         color: #475569;
-        font-size: 13px;
+        font-size: 16px;
         font-weight: 600;
         text-align: center;
         white-space: nowrap;
@@ -298,7 +291,7 @@
         padding: 8px 14px;
         border-bottom: 1px solid #edf2f7;
         color: #1e293b;
-        font-size: 13px;
+        font-size: 16px;
         vertical-align: middle;
     }
 
@@ -346,7 +339,7 @@
         border-radius: 6px;
         background: #e2e8f0;
         color: #334155;
-        font-size: 12px;
+        font-size: 16px;
         font-weight: 500;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -361,7 +354,7 @@
     .staff-scope .staff-no-concert {
         overflow: hidden;
         color: #94a3b8;
-        font-size: 12px;
+        font-size: 16px;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
@@ -379,7 +372,7 @@
         min-height: 26px;
         padding: 3px 12px;
         border-radius: 999px;
-        font-size: 12px;
+        font-size: 16px;
         font-weight: 600;
     }
 
@@ -426,7 +419,7 @@
         background: transparent;
         color: #1e293b;
         font: inherit;
-        font-size: 12px;
+        font-size: 16px;
         font-weight: 500;
         text-align: left;
         cursor: pointer;
@@ -457,11 +450,11 @@
 
     .staff-scope .staff-empty strong {
         color: #1e293b;
-        font-size: 15px;
+        font-size: 16px;
     }
 
     .staff-scope .staff-empty span {
-        font-size: 13px;
+        font-size: 16px;
         color: #94a3b8;
     }
 
@@ -491,7 +484,7 @@
     .staff-scope .staff-count {
         margin: 0;
         color: #64748b;
-        font-size: 13px;
+        font-size: 16px;
     }
 
     .staff-scope .staff-table-footer .pager-summary strong,
@@ -549,7 +542,7 @@
 
     .staff-scope .staff-reset-dialog .staff-form-field input[type="password"] {
         height: 36px;
-        font-size: 12px;
+        font-size: 16px;
     }
 
     .staff-scope .staff-reset-dialog .staff-dialog-actions {
@@ -559,7 +552,7 @@
     .staff-scope .staff-reset-dialog .staff-dialog-actions .staff-button {
         min-height: 38px;
         padding: 8px 10px;
-        font-size: 12px;
+        font-size: 16px;
     }
 
     .staff-scope dialog.staff-dialog::backdrop {
@@ -578,7 +571,7 @@
     .staff-scope .staff-dialog-eyebrow {
         margin: 0 0 4px;
         color: #64748b;
-        font-size: 11px;
+        font-size: 16px;
         font-weight: 700;
         letter-spacing: .06em;
         text-transform: uppercase;
@@ -587,14 +580,14 @@
     .staff-scope .staff-dialog-heading h2 {
         margin: 0;
         color: #0f172a;
-        font-size: 19px;
+        font-size: 16px;
         font-weight: 700;
     }
 
     .staff-scope .staff-dialog-heading p.staff-dialog-sub {
         margin: 4px 0 0;
         color: #64748b;
-        font-size: 13px;
+        font-size: 16px;
     }
 
     .staff-scope .staff-dialog-close {
@@ -626,7 +619,7 @@
         display: block;
         margin: 0 0 6px;
         color: #1e293b;
-        font-size: 13px;
+        font-size: 16px;
         font-weight: 600;
         text-align: left; /* จัดชื่อ Label ให้ชิดขอบซ้ายตรงกับช่องกรอกข้อมูล */
     }
@@ -649,7 +642,7 @@
         background: #ffffff;
         color: #0f172a;
         font: inherit;
-        font-size: 13px;
+        font-size: 16px;
     }
 
     .staff-scope .staff-form-field input[type="password"] {
@@ -694,7 +687,7 @@
         margin: 6px 0 0;
         padding-left: 16px;
         color: #64748b;
-        font-size: 11px;
+        font-size: 16px;
         line-height: 1.5;
     }
 
@@ -727,7 +720,7 @@
         border: 1px solid #cbd5e1;
         border-radius: 8px;
         font: inherit;
-        font-size: 13px;
+        font-size: 16px;
     }
 
     .staff-scope .concert-picker-toolbar {
@@ -735,7 +728,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        font-size: 12px;
+        font-size: 16px;
     }
 
     .staff-scope .concert-picker-actions {
@@ -749,7 +742,7 @@
         background: transparent;
         color: #2563eb;
         font: inherit;
-        font-size: 12px;
+        font-size: 16px;
         font-weight: 600;
         cursor: pointer;
     }
@@ -803,7 +796,7 @@
     .staff-scope .concert-picker-name {
         overflow: hidden;
         color: #1e293b;
-        font-size: 13px;
+        font-size: 16px;
         font-weight: 500;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -812,7 +805,7 @@
     .staff-scope .concert-picker-date {
         flex-shrink: 0;
         color: #64748b;
-        font-size: 12px;
+        font-size: 16px;
         white-space: nowrap;
     }
 
@@ -828,17 +821,9 @@
         padding: 14px 20px 12px;
     }
 
-    .staff-scope .concert-picker-dialog .staff-dialog-heading h2 {
-        font-size: 16px;
-    }
-
     .staff-scope .concert-picker-dialog .staff-dialog-form {
         gap: 12px;
         padding: 14px 20px 0;
-    }
-
-    .staff-scope .concert-picker-dialog .concert-picker-link {
-        font-size: 12px;
     }
 
     .staff-scope .concert-picker-dialog .concert-picker-list {
@@ -866,6 +851,26 @@
         background: #26478f;
     }
 
+    /* ฟอนต์ทุกตัวใน popup เลือกคอนเสิร์ต = 16px */
+    .staff-scope dialog.concert-picker-dialog,
+    .staff-scope .concert-picker-dialog .staff-dialog-heading h2,
+    .staff-scope .concert-picker-dialog .staff-form-field .concert-picker-search input[type="search"],
+    .staff-scope .concert-picker-dialog .concert-picker-link,
+    .staff-scope .concert-picker-dialog .concert-picker-name,
+    .staff-scope .concert-picker-dialog .concert-picker-date,
+    .staff-scope .concert-picker-dialog .staff-dialog-actions .staff-button {
+        font-size: 16px;
+    }
+
+    .staff-scope .concert-picker-dialog .staff-form-field .concert-picker-search input[type="search"] {
+        height: 42px;
+    }
+
+    .staff-scope .concert-picker-dialog .concert-picker-left input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+    }
+
     .staff-scope .staff-dialog-actions {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -884,7 +889,7 @@
         border-radius: 8px;
         background: #fef2f2;
         color: #b91c1c;
-        font-size: 13px;
+        font-size: 16px;
     }
 
     .staff-scope .staff-form-errors p {
@@ -905,6 +910,113 @@
         .staff-scope .staff-table-footer .pager-bar {
             flex-direction: column;
             align-items: flex-start;
+        }
+    }
+
+    /* ===== Filter bar + Dropdown สถานะ: ย้ายมาจาก concert-management.css (.cm-*) ===== */
+    .staff-scope .staff-filter {
+        gap: 8px;
+        padding: 16px;
+        border: 0;
+        outline: 1px solid #e2e8f0;
+        outline-offset: -1px;
+    }
+
+    .staff-scope .staff-search input {
+        height: 44px;
+        border-color: #dfe4ec;
+        color: #20283a;
+    }
+
+    .staff-scope .staff-search input:focus {
+        outline: 0;
+        border-color: #315da8;
+        box-shadow: 0 0 0 3px rgba(49, 93, 168, .1);
+    }
+
+    .staff-scope .staff-search input::placeholder {
+        color: #8b93a1;
+    }
+
+    .staff-scope .staff-status-filter {
+        z-index: 10;
+    }
+
+    .staff-scope .staff-status-toggle {
+        gap: 12px;
+        min-width: 190px;
+        height: 44px;
+        padding: 0 14px;
+        border: 1px solid #dfe4ec;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #2d3547;
+        font-weight: 500;
+        box-shadow: none;
+    }
+
+    .staff-scope .staff-status-toggle:hover,
+    .staff-scope .staff-status-toggle[aria-expanded="true"] {
+        border-color: #315da8;
+        box-shadow: none;
+    }
+
+    .staff-scope .staff-status-toggle:focus-visible,
+    .staff-scope .staff-status-menu button:focus-visible {
+        outline: 2px solid #3b5bdb;
+        outline-offset: 2px;
+    }
+
+    .staff-scope .staff-status-toggle svg {
+        width: 16px !important;
+        height: 16px !important;
+        stroke: currentColor;
+        stroke-width: 1.7;
+    }
+
+    .staff-scope .staff-status-menu {
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 100%;
+        padding: 5px;
+        border: 1px solid #e0e5ed;
+        border-radius: 10px;
+        background: #ffffff;
+        box-shadow: 0 12px 30px rgba(22, 34, 74, .15);
+    }
+
+    .staff-scope .staff-status-menu::before {
+        display: none;
+    }
+
+    .staff-scope .staff-status-menu button {
+        display: block;
+        width: 100%;
+        padding: 9px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: #30384a;
+        font-weight: 500;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .staff-scope .staff-status-menu button + button {
+        margin-top: 0;
+    }
+
+    .staff-scope .staff-status-menu button:hover,
+    .staff-scope .staff-status-menu button.is-selected {
+        background: #f0f4fb;
+        color: #204b95;
+        font-weight: 500;
+    }
+
+    @media (max-width: 600px) {
+        .staff-scope .staff-status-menu {
+            left: 0;
+            right: auto;
         }
     }
 </style>
