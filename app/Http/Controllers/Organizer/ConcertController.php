@@ -5,7 +5,7 @@
  * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงการสร้างคอนเสิร์ต ตรวจสอบรายละเอียด ผังที่นั่ง และรายงานยอดขาย
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
- * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
+ * Updated : 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -107,7 +107,7 @@ class ConcertController extends Controller
     {
         return [
             ['step' => self::FORM_STEP_INFO, 'label' => 'สร้างคอนเสิร์ตใหม่'],
-            ['step' => self::FORM_STEP_SEATING, 'label' => 'ตั้งค่าผังที่นั่งและราคาตั๋ว'],
+            ['step' => self::FORM_STEP_SEATING, 'label' => 'ตั้งค่าที่นั่งและราคาตั๋ว'],
             ['step' => self::FORM_STEP_SALE, 'label' => 'ตั้งค่าการจำหน่ายและข้อจำกัดการขาย'],
         ];
     }

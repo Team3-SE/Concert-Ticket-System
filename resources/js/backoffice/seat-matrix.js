@@ -3,7 +3,7 @@
  * วาดผังที่นั่ง STAGE ชื่อแถว เลขที่นั่ง และสลับสถานะว่าง/ไม่เปิดให้บริการ
  * Author: 67160298 พิชัย ทองพงษ์พันธ์
  * Created: 04/12/2569
- * Updated: 04/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+ * Updated: 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
  */
 import { generateSeatRowLabels } from './seat-row-labels.js';
 
@@ -100,6 +100,12 @@ export function initSeatMatrix(containerElement, options = {}) {
         return;
     }
 
+    const longestRowLabelLength = rowsData.reduce((longestLength, rowItem) => {
+        return Math.max(longestLength, String(rowItem.row || '').length);
+    }, 1);
+    const rowLabelWidth = Math.min(72, Math.max(24, longestRowLabelLength * 8 + 16));
+    gridElement.style.setProperty('--row-label-width', `${rowLabelWidth}px`);
+
     const fragment = document.createDocumentFragment();
     const firstRowSeats = rowsData[0]?.seats || [];
 
@@ -150,6 +156,19 @@ export function initSeatMatrix(containerElement, options = {}) {
             seatButton.title = `แถว ${seatItem.row} ที่นั่ง ${seatItem.number} (${isUnavailable ? 'ไม่เปิดให้บริการ' : 'ว่าง'})`;
             seatButton.setAttribute('aria-label', `แถว ${seatItem.row} ที่นั่ง ${seatItem.number}`);
             seatButton.dataset.seatKey = seatItem.key;
+
+            if (isUnavailable) {
+                const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                icon.setAttribute('viewBox', '0 0 24 24');
+                icon.setAttribute('class', 'bo-seat-btn__icon');
+                icon.setAttribute('aria-hidden', 'true');
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('fill', 'currentColor');
+                path.setAttribute('d', 'M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z');
+                icon.appendChild(path);
+                seatButton.appendChild(icon);
+            }
 
             seatButton.addEventListener('click', () => {
                 seatItem.status = seatItem.status === 'UNAVAILABLE' ? 'AVAILABLE' : 'UNAVAILABLE';

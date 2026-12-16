@@ -3,7 +3,7 @@
 ส่วนตั้งค่ารูปผังอ้างอิง รายการโซน ฟอร์มโซน โซนนั่ง โซนยืน และผังที่นั่ง (ขั้นที่ 2)
 * @Author 67160298 พิชัย ทองพงษ์พันธ์
 * @Create Date 04/12/2569
-* @Update Date 10/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+* @Update Date 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
 --}}
 <div class="bo-card">
     <h2 class="bo-card__title">อัปโหลดรูปภาพผังอ้างอิงสำหรับผู้จองตั๋ว <span class="bo-required">*</span></h2>
@@ -129,12 +129,14 @@
 
             <div class="bo-field" data-total-rows-field>
                 <label for="total_rows" class="bo-label">จำนวนแถว</label>
-                <input type="number" id="total_rows" class="bo-input" min="1" max="100" value="10" data-total-rows>
+                <input type="number" id="total_rows" class="bo-input" min="1"
+                    max="{{ config('concert.max_total_rows', 26) }}" value="10" data-total-rows>
             </div>
 
             <div class="bo-field">
                 <label for="seats_per_row" class="bo-label">ที่นั่งต่อแถว</label>
-                <input type="number" id="seats_per_row" class="bo-input" min="1" max="200" value="28" data-seats-per-row>
+                <input type="number" id="seats_per_row" class="bo-input" min="1"
+                    max="{{ config('concert.max_seats_per_row', 40) }}" value="28" data-seats-per-row>
             </div>
 
             <div class="bo-field cf-builder-action">
@@ -194,37 +196,41 @@
     <div class="bo-modal__panel" role="dialog" aria-modal="true" aria-labelledby="customRowModalTitle">
         <div class="bo-modal__header">
             <h3 id="customRowModalTitle" class="bo-card__title">กำหนดชื่อที่นั่ง</h3>
-            <button type="button" class="bo-btn bo-btn--ghost" data-close-custom-row aria-label="ปิด">✕</button>
         </div>
 
         <div class="bo-modal__body">
             <div class="cf-custom-mode-switch">
-                <label class="cf-sale-card">
-                    <input type="radio" name="custom_row_mode" value="PREFIX_AUTO_ALPHA" data-custom-mode checked>
-                    <span class="cf-sale-card__content">
-                        <strong>กำหนดตัวหน้าเอง</strong>
-                        <small>ระบบจะสร้างชื่อแถวต่อท้ายด้วย A, B, C... ตัวอย่าง: AA, AB, AC</small>
-                    </span>
-                </label>
+                <div class="cf-custom-mode-option">
+                    <label class="cf-sale-card">
+                        <input type="radio" name="custom_row_mode" value="PREFIX_AUTO_ALPHA" data-custom-mode>
+                        <span class="cf-sale-card__content">
+                            <strong>กำหนดตัวหน้าเอง</strong>
+                            <small>ระบบจะสร้างชื่อแถวต่อท้ายด้วย A, B, C... ตัวอย่าง: AA, AB, AC</small>
+                        </span>
+                    </label>
 
-                <div class="bo-field" data-custom-prefix-box>
-                    <label for="custom_row_prefix" class="bo-label">กรอกคำนำหน้า</label>
-                    <input type="text" id="custom_row_prefix" class="bo-input" placeholder="เช่น A" data-custom-prefix>
-                    <label for="custom_row_count" class="bo-label">จำนวนแถว</label>
-                    <input type="number" id="custom_row_count" class="bo-input" min="1" max="100" value="3" data-custom-count>
+                    <div class="bo-field" data-custom-prefix-box>
+                        <label for="custom_row_prefix" class="bo-label">กรอกคำนำหน้า</label>
+                        <input type="text" id="custom_row_prefix" class="bo-input" placeholder="เช่น A" data-custom-prefix>
+                        <input type="number" id="custom_row_count" class="bo-input" min="1"
+                            max="{{ config('concert.max_total_rows', 26) }}" value="3"
+                            data-custom-count hidden>
+                    </div>
                 </div>
 
-                <label class="cf-sale-card">
-                    <input type="radio" name="custom_row_mode" value="CUSTOM_FULL" data-custom-mode>
-                    <span class="cf-sale-card__content">
-                        <strong>กำหนดเองทั้งหมด</strong>
-                        <small>กรอก 1 บรรทัดต่อ 1 แถว เช่น VIP, VVIP, Platinum</small>
-                    </span>
-                </label>
+                <div class="cf-custom-mode-option">
+                    <label class="cf-sale-card">
+                        <input type="radio" name="custom_row_mode" value="CUSTOM_FULL" data-custom-mode>
+                        <span class="cf-sale-card__content">
+                            <strong>กำหนดเองทั้งหมด</strong>
+                            <small>กรอก 1 บรรทัดต่อ 1 แถว เช่น VIP, VVIP, Platinum</small>
+                        </span>
+                    </label>
 
-                <div class="bo-field" data-custom-lines-box hidden>
-                    <label for="custom_row_lines" class="bo-label">กรอก 1 บรรทัดต่อ 1 แถว</label>
-                    <textarea id="custom_row_lines" class="bo-textarea" rows="4" placeholder="กรอกชื่อแถวที่คุณต้องการ" data-custom-lines></textarea>
+                    <div class="bo-field" data-custom-lines-box>
+                        <label for="custom_row_lines" class="bo-label">กรอก 1 บรรทัดต่อ 1 แถว</label>
+                        <textarea id="custom_row_lines" class="bo-textarea" rows="4" placeholder="กรอกชื่อแถวที่คุณต้องการ" data-custom-lines></textarea>
+                    </div>
                 </div>
                 <span class="bo-error" data-custom-rows-error hidden></span>
             </div>

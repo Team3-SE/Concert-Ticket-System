@@ -3,7 +3,7 @@
  * จัดการสถานะและปฏิสัมพันธ์ของหน้าสร้าง/แก้ไขคอนเสิร์ต 3 ขั้นตอน
  * Author: 67160298 พิชัย ทองพงษ์พันธ์
  * Created: 04/12/2569
- * Updated: 10/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+ * Updated: 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
  */
 import { initStepper } from '../backoffice/stepper.js';
 import { attachImageDropzone } from '../backoffice/image-dropzone.js';
@@ -928,18 +928,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function syncCustomModalBoxes(selectedMode) {
-        if (customPrefixBox) customPrefixBox.hidden = selectedMode !== 'PREFIX_AUTO_ALPHA';
-        if (customLinesBox) customLinesBox.hidden = selectedMode !== 'CUSTOM_FULL';
+        customPrefixBox?.closest('.cf-custom-mode-option')
+            ?.classList.toggle('is-active', selectedMode === 'PREFIX_AUTO_ALPHA');
+        customLinesBox?.closest('.cf-custom-mode-option')
+            ?.classList.toggle('is-active', selectedMode === 'CUSTOM_FULL');
     }
 
     function openCustomRowsModal() {
         if (!customModalElement) {
             return;
         }
-        const { patternType } = parseRowPattern();
-        const activeMode = patternType === 'CUSTOM_FULL' ? 'CUSTOM_FULL' : 'PREFIX_AUTO_ALPHA';
         customModeRadios.forEach((radioElement) => {
-            radioElement.checked = radioElement.value === activeMode;
+            radioElement.checked = false;
         });
         if (customPrefixInput) customPrefixInput.value = customRowConfig.prefix;
         if (customCountInput) customCountInput.value = String(customRowConfig.count);
@@ -948,9 +948,8 @@ document.addEventListener('DOMContentLoaded', () => {
             customRowsErrorElement.textContent = '';
             customRowsErrorElement.hidden = true;
         }
-        syncCustomModalBoxes(activeMode);
+        syncCustomModalBoxes(null);
         customModalElement.hidden = false;
-        customModeRadios.find((radioElement) => radioElement.checked)?.focus();
     }
 
     const closeCustomRowsModal = () => {
@@ -1190,7 +1189,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return true;
     }
 
-    const stepperApi = initStepper(rootElement, { validateStep });
+    const pageTitleElement = rootElement.querySelector('[data-concert-form-title]');
+
+    function syncPageTitle(stepNumber) {
+        const activeStepLabel = rootElement.querySelector(
+            `[data-stepper-item][data-step="${stepNumber}"] .bo-stepper__label`
+        );
+        if (pageTitleElement && activeStepLabel) {
+            pageTitleElement.textContent = activeStepLabel.textContent.trim();
+        }
+    }
+
+    const stepperApi = initStepper(rootElement, {
+        validateStep,
+        onStepChange: syncPageTitle,
+    });
+    syncPageTitle(stepperApi?.getCurrentStep() || 1);
 
     let isValidatedSubmit = false;
 

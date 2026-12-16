@@ -5,7 +5,7 @@
  * ตรวจสอบความถูกต้องของข้อมูลฟอร์มสร้างคอนเสิร์ต 3 ขั้นตอนฝั่ง Organizer
  * Author : 67160308 สิรวิชญ์ สุภาผล
  * Created : 07/12/2569
- * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
+ * Updated : 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
  */
 
 namespace App\Http\Requests\Organizer;
@@ -16,7 +16,6 @@ use App\Models\Zone;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -52,9 +51,9 @@ class StoreConcertRequest extends FormRequest
 
     private const MAX_STANDING_CAPACITY = 100000;
 
-    private const DEFAULT_MAX_ROWS = 100;
+    private const DEFAULT_MAX_ROWS = 26;
 
-    private const DEFAULT_MAX_SEATS_PER_ROW = 200;
+    private const DEFAULT_MAX_SEATS_PER_ROW = 40;
 
     private const MAX_SEAT_NUMBER = 2147483647;
 
@@ -564,7 +563,7 @@ class StoreConcertRequest extends FormRequest
                 return null;
             }
 
-            $normalizedRowLabel = mb_strtolower($rowLabel, 'UTF-8');
+            $normalizedRowLabel = $this->normalizeDatabaseEquivalentRowLabel($rowLabel);
             if (isset($usedRowLabels[$normalizedRowLabel])) {
                 $firstRow = $usedRowLabels[$normalizedRowLabel];
                 $validator->errors()->add(
@@ -624,22 +623,6 @@ class StoreConcertRequest extends FormRequest
                 'row' => $rowLabel,
                 'seats' => $normalizedSeats,
             ];
-        }
-
-        $databaseDuplicate = $this->findDatabaseEquivalentDuplicateRow($normalizedRows);
-        if ($databaseDuplicate !== null) {
-            $firstRowIndex = (int) $databaseDuplicate->first_row_number - 1;
-            $duplicateRowIndex = (int) $databaseDuplicate->duplicate_row_number - 1;
-            $firstRowLabel = $normalizedRows[$firstRowIndex]['row'];
-            $duplicateRowLabel = $normalizedRows[$duplicateRowIndex]['row'];
-
-            $validator->errors()->add(
-                'zones',
-                "โซน {$zoneName} แถวที่ " . ($duplicateRowIndex + 1) . " (\"{$duplicateRowLabel}\"): "
-                . 'ชื่อแถวซ้ำกับแถวที่ ' . ($firstRowIndex + 1) . " (\"{$firstRowLabel}\")"
-            );
-
-            return null;
         }
 
         if ($availableSeatCount < self::MIN_POSITIVE_INTEGER) {
@@ -714,40 +697,24 @@ class StoreConcertRequest extends FormRequest
             : null;
     }
 
-    /**
-     * findDatabaseEquivalentDuplicateRow($rows)
-     * ตรวจชื่อแถวซ้ำตาม collation เดียวกับ unique index ของฐานข้อมูล
-     *
-     * @param  array<int, array{row: string, seats: array<int, array{number: int, status: string}>}>  $rows  แถวที่ผ่าน validation เบื้องต้น
-     * @return object|null ข้อมูลลำดับแถวที่ซ้ำ หรือ null เมื่อไม่ซ้ำ
-     */
-    private function findDatabaseEquivalentDuplicateRow(array $rows): ?object
+    private function normalizeDatabaseEquivalentRowLabel(string $rowLabel): string
     {
-        if (DB::connection()->getDriverName() !== 'mysql' || count($rows) < 2) {
-            return null;
+        $normalized = mb_strtolower(trim($rowLabel), 'UTF-8');
+
+        if (class_exists('\\Normalizer')) {
+            $decomposed = \Normalizer::normalize($normalized, \Normalizer::FORM_D);
+            if (is_string($decomposed)) {
+                $normalized = preg_replace('/\p{Mn}+/u', '', $decomposed) ?? $normalized;
+            }
         }
 
-        $rowLabelsQuery = DB::query()->selectRaw('? AS row_label, ? AS row_number', [
-            $rows[0]['row'],
-            1,
-        ]);
+        $transliterated = function_exists('iconv')
+            ? iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $normalized)
+            : false;
 
-        foreach (array_slice($rows, 1, null, true) as $rowIndex => $rowData) {
-            $rowLabelsQuery->unionAll(
-                DB::query()->selectRaw('? AS row_label, ? AS row_number', [
-                    $rowData['row'],
-                    $rowIndex + 1,
-                ])
-            );
-        }
-
-        return DB::query()
-            ->fromSub($rowLabelsQuery, 'seat_rows')
-            ->selectRaw('MIN(row_number) AS first_row_number, MAX(row_number) AS duplicate_row_number')
-            ->groupByRaw('row_label COLLATE utf8mb4_0900_ai_ci')
-            ->havingRaw('COUNT(*) > 1')
-            ->orderBy('duplicate_row_number')
-            ->first();
+        return is_string($transliterated) && $transliterated !== ''
+            ? mb_strtolower($transliterated, 'ASCII')
+            : $normalized;
     }
 
     /**

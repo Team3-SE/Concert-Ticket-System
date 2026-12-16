@@ -5,7 +5,7 @@
  * ทดสอบการเปิดหน้าสร้างคอนเสิร์ตและการบันทึกข้อมูลคอนเสิร์ตฝั่ง Organizer
  * Author : 67160308 สิรวิชญ์ สุภาผล
  * Created : 07/12/2569
- * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
+ * Updated : 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
  */
 
 namespace Tests\Feature\Organizer;
@@ -411,29 +411,29 @@ class CreateConcertTest extends TestCase
         }
     }
 
-    public function test_store_concert_accepts_unique_row_labels_beyond_26_rows(): void
+    public function test_store_concert_accepts_26_unique_row_labels(): void
     {
         Storage::fake('public');
         $organizer = $this->createOrganizerUser();
         $payload = $this->validConcertPayload();
         $payload['zones_json'] = json_encode([
-            $this->seatedZonePayload(array_merge(range('A', 'Z'), ['AA', 'AB']), Zone::PATTERN_ALPHA_SEQUENCE),
+            $this->seatedZonePayload(range('A', 'Z'), Zone::PATTERN_ALPHA_SEQUENCE, 40),
         ], JSON_THROW_ON_ERROR);
 
         $this->actingAs($organizer)
             ->post(route('organizer.concerts.store'), $payload)
             ->assertRedirect(route('organizer.concerts.index'));
 
-        $this->assertDatabaseCount('seat', 28);
+        $this->assertDatabaseCount('seat', 1040);
     }
 
-    public function test_store_concert_rejects_repeated_auto_row_label_after_26_rows(): void
+    public function test_store_concert_rejects_more_than_26_rows(): void
     {
         Storage::fake('public');
         $organizer = $this->createOrganizerUser();
         $payload = $this->validConcertPayload();
         $payload['zones_json'] = json_encode([
-            $this->seatedZonePayload(array_merge(range('A', 'Z'), ['A']), Zone::PATTERN_ALPHA_SEQUENCE),
+            $this->seatedZonePayload(array_merge(range('A', 'Z'), ['AA']), Zone::PATTERN_ALPHA_SEQUENCE),
         ], JSON_THROW_ON_ERROR);
 
         $this->actingAs($organizer)
@@ -441,8 +441,7 @@ class CreateConcertTest extends TestCase
             ->assertSessionHasErrors('zones');
 
         $message = session('errors')->getBag('default')->first('zones');
-        $this->assertStringContainsString('แถวที่ 27', $message);
-        $this->assertStringContainsString('แถวที่ 1', $message);
+        $this->assertStringContainsString('ไม่เกิน 26 แถว', $message);
         $this->assertDatabaseCount('concert', 0);
     }
 
@@ -540,7 +539,7 @@ class CreateConcertTest extends TestCase
             ['field' => 'seat_number_start', 'value' => 2147483648],
             ['field' => 'seats_per_row', 'value' => 1.5],
             ['field' => 'seats_per_row', 'value' => null],
-            ['field' => 'seats_per_row', 'value' => 201],
+            ['field' => 'seats_per_row', 'value' => 41],
             ['field' => 'seat_number', 'value' => 1.5],
             ['field' => 'seat_number', 'value' => 2147483648],
         ];
@@ -645,19 +644,20 @@ class CreateConcertTest extends TestCase
      * สร้างข้อมูลโซนนั่งจากชื่อแถวสำหรับทดสอบการตรวจสอบแถวและที่นั่ง
      *
      * @param  array<int, string>  $rowLabels  รายชื่อแถว
-     * @param  string  $patternType  รูปแบบการตั้งชื่อแถว
+     * @param  string $patternType  รูปแบบการตั้งชื่อแถว
+     * @param  int $seatsPerRow  จำนวนที่นั่งต่อแถว
      * @return array<string, mixed> ข้อมูลโซนนั่ง
      */
-    private function seatedZonePayload(array $rowLabels, string $patternType): array
+    private function seatedZonePayload(array $rowLabels, string $patternType, int $seatsPerRow = 1): array
     {
         return [
             'name' => 'Seat Zone',
             'zone_type' => Zone::TYPE_SEATED,
             'price' => 1500,
             'color' => '#1D4ED8',
-            'capacity' => count($rowLabels),
+            'capacity' => count($rowLabels) * $seatsPerRow,
             'total_rows' => count($rowLabels),
-            'seats_per_row' => 1,
+            'seats_per_row' => $seatsPerRow,
             'seat_number_start' => 1,
             'row_alphabet_start' => 'A',
             'pattern_type' => $patternType,
@@ -666,7 +666,13 @@ class CreateConcertTest extends TestCase
             'matrix_rows' => array_map(
                 static fn (string $rowLabel): array => [
                     'row' => $rowLabel,
-                    'seats' => [['number' => 1, 'status' => Seat::SEAT_AVAILABLE]],
+                    'seats' => array_map(
+                        static fn (int $seatNumber): array => [
+                            'number' => $seatNumber,
+                            'status' => Seat::SEAT_AVAILABLE,
+                        ],
+                        range(1, $seatsPerRow)
+                    ),
                 ],
                 $rowLabels
             ),

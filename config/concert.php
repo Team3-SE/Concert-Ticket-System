@@ -5,7 +5,7 @@
  * ค่าตั้งค่ากลางสำหรับการสร้างและตรวจสอบข้อมูลคอนเสิร์ต
  * Author : 67160308 สิรวิชญ์ สุภาผล
  * Created : 07/12/2569
- * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
+ * Updated : 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
  */
 
 return [
@@ -24,6 +24,6 @@ return [
     'default_zone_color' => '#1D4ED8',
     'min_ticket_per_order' => 1,
     'max_ticket_per_order' => 4,
-    'max_total_rows' => 100,
-    'max_seats_per_row' => 200,
+    'max_total_rows' => 26,
+    'max_seats_per_row' => 40,
 ];

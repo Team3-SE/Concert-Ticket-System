@@ -3,7 +3,7 @@
  * ส่วนแบบฟอร์มสร้างคอนเสิร์ต 3 ขั้นตอนฝั่ง Organizer
  * @Author 67160308 สิรวิชญ์ สุภาผล
  * @Create Date 07/12/2569
- * @Update Date 07/12/2569 67160308 สิรวิชญ์ สุภาผล
+ * @Update Date 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
 --}}
 @php
     $mode = $mode ?? 'create';
@@ -11,7 +11,7 @@
     $concert = $concert ?? null;
     $steps = $steps ?? [
         ['step' => 1, 'label' => 'สร้างคอนเสิร์ตใหม่'],
-        ['step' => 2, 'label' => 'ตั้งค่าผังที่นั่งและราคาตั๋ว'],
+        ['step' => 2, 'label' => 'ตั้งค่าที่นั่งและราคาตั๋ว'],
         ['step' => 3, 'label' => 'ตั้งค่าการจำหน่ายและข้อจำกัดการขาย'],
     ];
     $initialStep = $initialStep ?? min(3, max(1, (int) old('_active_step', 1)));
@@ -25,7 +25,7 @@
     ])
 
     <div class="bo-page-header">
-        <h1 class="bo-title">
+        <h1 class="bo-title" data-concert-form-title>
             สร้างคอนเสิร์ตใหม่
         </h1>
     </div>
