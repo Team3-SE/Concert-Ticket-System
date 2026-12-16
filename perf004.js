@@ -1,60 +1,32 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { Counter } from 'k6/metrics';
-import {
-  BASE_URL,
-  SUMMARY_STATS,
-  acceptBookingConflicts,
-  assertLoadProfile,
-  assertSeatPool,
-  assertSessionPool,
-  authenticatedJsonParams,
-  buildBookingPayload,
-  getTargetSeat,
-  randomThinkTime,
-} from './config.js';
+import { BASE_URL, CONCERT_ID, SUMMARY_STATS, acceptBookingConflicts, assertLoadProfile, assertSeatPool, assertSessionPool, authenticatedJsonParams, buildBookingPayload, getTargetSeat, randomThinkTime } from './config.js';
 
 assertLoadProfile(200);
 assertSeatPool(50);
 assertSessionPool(200);
 acceptBookingConflicts(http);
 
-const bookingSuccess = new Counter('booking_success_count');
-const seatUnavailable = new Counter('seat_unavailable_409_count');
-
 export const options = {
   summaryTrendStats: SUMMARY_STATS,
   stages: [
-    { duration: '1m', target: 200 },
-    { duration: '5m', target: 200 },
-    { duration: '20s', target: 0 },
+    { duration: '3m', target: 200 },
+    { duration: '30m', target: 200 },
+    { duration: '1m', target: 0 },
   ],
-  thresholds: {
-    http_req_duration: ['p(95)<=2000'],
-    http_req_failed: ['rate<=0.01'],
-    booking_success_count: ['count<=50'],
-  },
+  thresholds: { http_req_failed: ['rate<=0.01'], http_req_duration: ['p(95)<=2000'] },
 };
 
 export default function () {
-  const seatLabel = getTargetSeat(Math.floor(Math.random() * 50));
-  const response = http.post(
-    `${BASE_URL}/bookings`,
-    JSON.stringify(buildBookingPayload([seatLabel])),
-    authenticatedJsonParams('POST_bookings'),
-  );
-
-  if (response.status === 201) {
-    bookingSuccess.add(1);
-  } else if (response.status === 409) {
-    seatUnavailable.add(1);
+  const concerts = http.get(`${BASE_URL}/concerts`, { tags: { name: 'GET_concerts_page' } });
+  check(concerts, { 'concert list page returns 200': (response) => response.status === 200 });
+  sleep(randomThinkTime(1, 3));
+  const seatStatus = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, { tags: { name: 'GET_seat_status' } });
+  const seatData = seatStatus.status === 200 ? seatStatus.json() : null;
+  check(seatStatus, { 'seat status returns 200 with zone data': (response) => response.status === 200 && seatData !== null && Array.isArray(seatData.zones) });
+  sleep(randomThinkTime(1, 3));
+  if (__ITER === 0 && __VU % 10 < 3) {
+    const booking = http.post(`${BASE_URL}/bookings`, JSON.stringify(buildBookingPayload([getTargetSeat(__VU - 1)])), authenticatedJsonParams('POST_bookings'));
+    check(booking, { 'booking returns created or seat-conflict status': (response) => response.status === 201 || response.status === 409 });
   }
-
-  check(response, {
-    'booking returns created or seat-conflict status': (result) => (
-      result.status === 201 || result.status === 409
-    ),
-  });
-
-  sleep(randomThinkTime(0, 1));
 }

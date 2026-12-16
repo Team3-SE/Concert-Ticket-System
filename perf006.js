@@ -1,64 +1,40 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import {
-  BASE_URL,
-  CONCERT_ID,
-  SUMMARY_STATS,
-  acceptBookingConflicts,
-  assertLoadProfile,
-  assertSeatPool,
-  assertSessionPool,
-  authenticatedJsonParams,
-  buildBookingPayload,
-  getTargetSeat,
-  randomThinkTime,
-} from './config.js';
+import { Rate, Trend } from 'k6/metrics';
+import { BASE_URL, CONCERT_ID, SEAT_LOCK_MINUTES, SUMMARY_STATS, ZONE_ID, acceptBookingConflicts, assertLoadProfile, assertSeatPool, assertSessionPool, assertZoneConfigured, authenticatedJsonParams, buildBookingPayload, getTargetSeat } from './config.js';
 
 assertLoadProfile(200);
-assertSeatPool(50);
+assertZoneConfigured();
+assertSeatPool(200);
 assertSessionPool(200);
 acceptBookingConflicts(http);
-
+const seatReleaseTime = new Trend('seat_release_time_ms', true);
+const seatReleaseSuccess = new Rate('seat_release_success');
 export const options = {
   summaryTrendStats: SUMMARY_STATS,
-  stages: [
-    { duration: '3m', target: 200 },
-    { duration: '30m', target: 200 },
-    { duration: '1m', target: 0 },
-  ],
-  thresholds: {
-    http_req_failed: ['rate<=0.01'],
-    http_req_duration: ['p(95)<=2000'],
-  },
+  scenarios: { seat_release_flow: { executor: 'ramping-vus', startVUs: 0, stages: [{ duration: '1m', target: 200 }, { duration: '12m', target: 200 }], gracefulStop: '1m' } },
+  thresholds: { seat_release_time_ms: ['max<=60000'], seat_release_success: ['rate==1'], http_req_failed: ['rate<=0.01'] },
 };
-
 export default function () {
-  const concerts = http.get(`${BASE_URL}/concerts`, { tags: { name: 'GET_concerts_page' } });
-  check(concerts, { 'concert list page returns 200': (response) => response.status === 200 });
-  sleep(randomThinkTime(1, 3));
-
-  const seatStatus = http.get(
-    `${BASE_URL}/concerts/${CONCERT_ID}/seat-status`,
-    { tags: { name: 'GET_seat_status' } },
-  );
-  const seatData = seatStatus.status === 200 ? seatStatus.json() : null;
-  check(seatStatus, {
-    'seat status returns 200 with zone data': (response) => (
-      response.status === 200 && seatData !== null && Array.isArray(seatData.zones)
-    ),
-  });
-  sleep(randomThinkTime(1, 3));
-
-  if (__ITER === 0 && __VU % 10 < 3) {
-    const booking = http.post(
-      `${BASE_URL}/bookings`,
-      JSON.stringify(buildBookingPayload([getTargetSeat(__VU - 1)])),
-      authenticatedJsonParams('POST_bookings'),
-    );
-    check(booking, {
-      'booking returns created or seat-conflict status': (response) => (
-        response.status === 201 || response.status === 409
-      ),
-    });
+  if (__ITER > 0) { sleep(60); return; }
+  const seatLabel = getTargetSeat(__VU - 1);
+  const requestedAt = Date.now();
+  const booking = http.post(`${BASE_URL}/bookings`, JSON.stringify(buildBookingPayload([seatLabel])), authenticatedJsonParams('POST_bookings'));
+  if (!check(booking, { 'booking created with HTTP 201': (response) => response.status === 201 })) { seatReleaseSuccess.add(false); return; }
+  const expectedExpiry = requestedAt + SEAT_LOCK_MINUTES * 60 * 1000;
+  const waitBeforePolling = Math.max(0, expectedExpiry - Date.now() - 10000);
+  if (waitBeforePolling > 0) sleep(waitBeforePolling / 1000);
+  const pollDeadline = expectedExpiry + 60000;
+  let released = false;
+  while (Date.now() <= pollDeadline) {
+    const response = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, { tags: { name: 'GET_seat_status_poll' } });
+    check(response, { 'seat status poll returns 200': (result) => result.status === 200 });
+    if (response.status === 200) {
+      const zone = response.json().zones?.find((item) => Number(item.zone_id) === ZONE_ID);
+      if (zone && Array.isArray(zone.occupied) && Array.isArray(zone.pending) && !zone.occupied.includes(seatLabel) && !zone.pending.includes(seatLabel)) { seatReleaseTime.add(Math.max(0, Date.now() - expectedExpiry)); released = true; break; }
+    }
+    sleep(5);
   }
+  seatReleaseSuccess.add(released);
+  check(released, { 'seat is available within 60 seconds of hold expiry': (value) => value });
 }

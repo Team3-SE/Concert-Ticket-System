@@ -11,7 +11,7 @@ param(
     [int]$ZoneId = 50,
     [int]$RunNo = 1,
     [string]$SessionsFile = "k6-sessions.json",
-    [string[]]$Cases = @("002", "004"),
+    [string[]]$Cases = @("001"),
     [switch]$RefreshSessions
 )
 
@@ -19,9 +19,9 @@ Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force -Path "reports" | Out-Null
 
 if ($Cases.Count -eq 1 -and $Cases[0] -eq "ready") {
-    $Cases = @("002", "003", "004", "006", "009")
+    $Cases = @("001", "002", "003", "004", "005", "006", "007")
 } elseif ($Cases.Count -eq 1 -and $Cases[0] -eq "all") {
-    $Cases = @("002", "003", "004", "005", "006", "007", "008", "009")
+    $Cases = @("001", "002", "003", "004", "005", "006", "007")
 }
 
 if ($RefreshSessions) {
@@ -83,20 +83,16 @@ foreach ($rawId in $Cases) {
         continue
     }
 
-    if (($id -in @("004", "006")) -and ($sessionCount -lt 200 -or $seatCount -lt 50)) {
+    if ($id -eq "004" -and ($sessionCount -lt 200 -or $seatCount -lt 50)) {
         Write-Host "[SKIP] $caseName ต้องใช้ >= 200 sessions (มี $sessionCount) และ >= 50 seats (มี $seatCount)" -ForegroundColor Yellow
         continue
     }
-    if ($id -eq "005" -and ($sessionCount -lt 400 -or $seatCount -lt 50)) {
-        Write-Host "[SKIP] $caseName ต้องใช้ >= 400 sessions (มี $sessionCount) และ >= 50 seats (มี $seatCount)" -ForegroundColor Yellow
-        continue
-    }
-    if ($id -eq "007" -and ($sessionCount -lt 1000 -or $seatCount -lt 50)) {
-        Write-Host "[SKIP] $caseName ต้องใช้ >= 1000 sessions (มี $sessionCount) และ >= 50 seats (มี $seatCount)" -ForegroundColor Yellow
-        continue
-    }
-    if ($id -eq "009" -and ($sessionCount -lt 200 -or $seatCount -lt 200)) {
+    if ($id -eq "006" -and ($sessionCount -lt 200 -or $seatCount -lt 200)) {
         Write-Host "[SKIP] $caseName ต้องใช้ >= 200 sessions (มี $sessionCount) และ >= 200 seats (มี $seatCount)" -ForegroundColor Yellow
+        continue
+    }
+    if ($id -eq "007" -and ($sessionCount -lt 3000 -or $seatCount -lt 3000)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 3000 sessions (มี $sessionCount) และ >= 3000 seats (มี $seatCount)" -ForegroundColor Yellow
         continue
     }
 

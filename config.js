@@ -1,4 +1,6 @@
 const configuredBaseUrl = (__ENV.BASE_URL || 'http://127.0.0.1:8080').trim();
+const MINIMUM_VIRTUAL_USERS = 1;
+const MAXIMUM_VIRTUAL_USERS = 3000;
 const urlMatch = configuredBaseUrl.match(/^(https?:)\/\/([^\/?#]+)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i);
 if (!urlMatch) {
   throw new Error('BASE_URL must be a valid local HTTP(S) URL.');
@@ -120,8 +122,10 @@ function loadSessions() {
 const testSessions = loadSessions();
 
 export function assertLoadProfile(maxVUs) {
-  if (!Number.isInteger(maxVUs) || maxVUs < 1 || maxVUs > 1000) {
-    throw new Error('The local test profile must use between 1 and 1,000 VUs.');
+  if (!Number.isInteger(maxVUs)
+    || maxVUs < MINIMUM_VIRTUAL_USERS
+    || maxVUs > MAXIMUM_VIRTUAL_USERS) {
+    throw new Error(`The local test profile must use between ${MINIMUM_VIRTUAL_USERS} and ${MAXIMUM_VIRTUAL_USERS} VUs.`);
   }
   if (maxVUs > 10 && __ENV.K6_ALLOW_HIGH_LOAD !== 'true') {
     throw new Error('Set K6_ALLOW_HIGH_LOAD=true to run a high-load profile against the local test instance.');

@@ -29,11 +29,11 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     ready)
-      CASES+=("002" "003" "004" "006" "009")
+      CASES+=("001" "002" "003" "004" "005" "006" "007")
       shift
       ;;
     all)
-      CASES+=("002" "003" "004" "005" "006" "007" "008" "009")
+      CASES+=("001" "002" "003" "004" "005" "006" "007")
       shift
       ;;
     -h|--help)
@@ -48,7 +48,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ${#CASES[@]} -eq 0 ]]; then
-  CASES=("002" "004")
+  CASES=("001")
 fi
 
 if ! command -v k6 >/dev/null 2>&1; then
@@ -119,27 +119,21 @@ for id in "${CASES[@]}"; do
   fi
 
   case "$id" in
-    004|006)
+    004)
       if (( SESSION_COUNT < 200 || SEAT_COUNT < 50 )); then
         echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (มี ${SESSION_COUNT}) และ >= 50 seats (มี ${SEAT_COUNT})"
         continue
       fi
       ;;
-    005)
-      if (( SESSION_COUNT < 400 || SEAT_COUNT < 50 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 400 sessions (มี ${SESSION_COUNT}) และ >= 50 seats (มี ${SEAT_COUNT})"
+    006)
+      if (( SESSION_COUNT < 200 || SEAT_COUNT < 200 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (มี ${SESSION_COUNT}) และ >= 200 seats (มี ${SEAT_COUNT})"
         continue
       fi
       ;;
     007)
-      if (( SESSION_COUNT < 1000 || SEAT_COUNT < 50 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (มี ${SESSION_COUNT}) และ >= 50 seats (มี ${SEAT_COUNT})"
-        continue
-      fi
-      ;;
-    009)
-      if (( SESSION_COUNT < 200 || SEAT_COUNT < 200 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (มี ${SESSION_COUNT}) และ >= 200 seats (มี ${SEAT_COUNT})"
+      if (( SESSION_COUNT < 3000 || SEAT_COUNT < 3000 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 3000 sessions (มี ${SESSION_COUNT}) และ >= 3000 seats (มี ${SEAT_COUNT})"
         continue
       fi
       ;;

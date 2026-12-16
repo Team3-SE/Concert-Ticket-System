@@ -1,4 +1,4 @@
-# k6 Performance Test Scripts (PERF-002 to PERF-009)
+# k6 Performance Test Scripts (PERF-001 to PERF-007)
 
 These scripts target the Concert Laravel application routes, not the mock `/api/events` or `/api/shows` API.
 
@@ -9,7 +9,7 @@ These scripts target the Concert Laravel application routes, not the mock `/api/
 - `GET /booking?concert_id={concertId}` renders the actual seat-map page.
 - `POST /bookings` requires an authenticated USER session and a CSRF token. The request uses `concert_id`, `zone_id`, and `seats: ["A1"]`; successful creation returns `201`, and an unavailable seat returns `409`.
 
-The seat-status route reports a zone summary; it is not a full list of all seats. `perf003.js` measures that JSON response, while `perf008.js` measures rendering the real booking page.
+The seat-status route reports a zone summary; it is not a full list of all seats. `perf001.js`, `perf003.js`, and `perf005.js` measure that JSON response, while `perf002.js` measures rendering the real booking page.
 
 ## Local-only and high-load safeguards
 
@@ -33,26 +33,27 @@ $env:K6_SESSIONS = '[{"cookieHeader":"concert_session=REPLACE_WITH_LOCAL_SESSION
 $env:K6_ALLOW_HIGH_LOAD = "true"
 ```
 
-`perf004.js` intentionally contests 50 real seats; use at least 50 labels and 200 authenticated sessions. `perf009.js` needs 200 unique seats and 200 sessions so each VU can hold a different seat. The 400-VU and 1,000-VU profiles require 400 and 1,000 sessions respectively. Booking tests create pending bookings and hold seats for 10 minutes; reset disposable test data between runs.
+Use a concert with a 15,000-seat map for PERF-001 through PERF-005. PERF-004 needs at least 50 available labels and 200 authenticated sessions. PERF-006 needs 200 unique seats and sessions; PERF-007 needs 3,000 of each. The committed user list has only 200 accounts, so provision additional disposable USER accounts and regenerate `k6-sessions.json` before PERF-007. Booking tests create pending bookings and hold seats for 10 minutes; reset disposable test data between runs.
 
 ## Scripts
 
-- `perf002.js` - Concert list page and seat-status load (200 VUs).
-- `perf003.js` - Seat-status JSON load (200 VUs).
-- `perf004.js` - 200 authenticated VUs competing for 50 seats; `201` and business-conflict `409` are valid responses.
-- `perf005.js` - Spike profile (20 -> 400 -> 20 VUs), with at most one booking attempt per VU.
-- `perf006.js` - 30-minute endurance profile; each VU makes at most one booking attempt.
-- `perf007.js` - Stress profile (200 -> 1,000 VUs), with at most one booking attempt per VU.
-- `perf008.js` - Seat-map browser render with a 200-VU background load.
-- `perf009.js` - Measures whether a held seat becomes available within 60 seconds after the 10-minute hold expires. The local scheduler must be running.
+- `perf001.js` - PERF-001: concert list and seat-status load at 200 VUs.
+- `perf002.js` - PERF-002: browser seat-map render with a 200-VU background load.
+- `perf003.js` - PERF-003: seat-status API spike profile (20 -> 400 -> 20 VUs).
+- `perf004.js` - PERF-004: 30-minute browse, seat-status, and bounded booking soak test.
+- `perf005.js` - PERF-005: seat-status API stress profile (200 -> 1,000 VUs) and recovery period.
+- `perf006.js` - PERF-006: 200 independent held seats must be released within 60 seconds; the scheduler must run.
+- `perf007.js` - PERF-007: the same release measurement at 500 -> 1,000 -> 2,000 -> 3,000 held seats.
+
+`perf008.js` and `perf009.js` are retained only for historical report reproducibility. Do not use them for the renumbered specification.
 - `reports/` - Output directory for generated HTML and JSON reports.
 
 ## Run a test
 
 ```powershell
 $env:K6_WEB_DASHBOARD = "true"
-$env:K6_WEB_DASHBOARD_EXPORT = "reports/report_PERF-002_run1.html"
-k6 run --summary-export=reports/summary_PERF-002_run1.json --out json=reports/raw_PERF-002_run1.json perf002.js
+$env:K6_WEB_DASHBOARD_EXPORT = "reports/report_PERF-001_run1.html"
+k6 run --summary-export=reports/summary_PERF-001_run1.json --out json=reports/raw_PERF-001_run1.json perf001.js
 ```
 
-`perf008.js` uses the k6 browser module and needs a k6 build with browser support enabled. Test results are not populated in the Excel workbook automatically; record results only after an actual run.
+`perf002.js` uses the k6 browser module and needs a k6 build with browser support enabled. Test results are not populated in the Excel workbook automatically; record results only after an actual run.
