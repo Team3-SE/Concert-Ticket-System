@@ -1,0 +1,28 @@
+/*
+ * resources/css/backoffice/confirm-dialog.css
+ * หน้าที่ : popup เล็กกลางจอ (.bo-confirm): ไอคอนวงกลม + หัวข้อ + ข้อความ + ปุ่ม (ปุ่มใช้ .bo-btn จาก modal.css)
+ * ใช้กับ : partials/backoffice/confirm-dialog.blade.php
+ * Author : 67160141 พรไพลิน ศรีภา
+ * Created : 09/12/2569
+ */
+
+.bo .bo-confirm{
+  width:min(420px,calc(100% - 32px));padding:28px 24px 24px;border:0;border-radius:8px;
+  background:var(--bo-white);color:#2d3748;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.15);
+}
+.bo .bo-confirm[open]{display:flex;flex-direction:column;align-items:center;gap:16px;}
+.bo .bo-confirm::backdrop{background:rgba(15,23,42,.48);}
+
+.bo .bo-confirm__icon{
+  display:grid;place-items:center;width:56px;height:56px;border:3px solid var(--bo-disabled);border-radius:50%;
+  color:var(--bo-icon-muted);font-size:30px;font-weight:500;line-height:1;
+}
+.bo .bo-confirm__icon--success{border-color:#86efac;color:#22c55e;}
+.bo .bo-confirm__icon--danger{border-color:#fca5a5;color:var(--bo-error);}
+
+.bo .bo-confirm__title{margin:0;font-size:18px;font-weight:700;}
+.bo .bo-confirm__message{margin:0;color:#4a5568;font-size:16px;line-height:1.6;}
+
+.bo .bo-confirm__actions{display:flex;justify-content:center;gap:12px;width:100%;}
+.bo .bo-confirm__actions .bo-btn{flex:1;max-width:166px;height:52px;min-width:0;}
+.bo .bo-confirm__actions--single .bo-btn{max-width:200px;}
