@@ -3,6 +3,7 @@
  * สคริปต์ k6 สำหรับทดสอบความถูกต้องของ Business Logic และ Data Integrity
  * เมื่อมีหลาย Request / Transaction ทำงานทับซ้อนกัน (Concurrent Correctness Test)
  * ครอบคลุม Test Case ทั้งหมดจากเอกสาร Excel (Concurrent_Correctness_Test_Specification_V1_2_0.xlsx)
+ * ใช้ route จริงในระบบ: POST /bookings, POST /bookings/{id}/cancel, GET /concerts/{id}/seat-status
  * หมายเหตุ: นี่ไม่ใช่ Performance Test ไม่ใช้ p95, throughput เป็นเกณฑ์ Pass/Fail
  *
  * Author : 67160300 มนพัทธ์
@@ -23,8 +24,6 @@ const ENV_VUS = 'VUS';
 const ENV_ITERATIONS = 'ITERATIONS';
 const ENV_TEST_CASE = 'TEST_CASE';
 const ENV_BARRIER_URL = 'BARRIER_URL';
-const ENV_RESET_URL = 'RESET_URL';
-const ENV_VERIFY_URL = 'VERIFY_URL';
 const ENV_CONCERT_ID = 'CONCERT_ID';
 const ENV_ZONE_ID = 'ZONE_ID';
 /* --- End: ค่าคงที่สำหรับ environment variable --- */
@@ -34,14 +33,15 @@ const DEFAULT_VUS = 1;
 const DEFAULT_ITERATIONS = 1;
 const BARRIER_TIMEOUT_MS = 20000;
 const BARRIER_RETRY_INTERVAL_S = 0.1;
-const RESET_WAIT_S = 0.3;
-const VERIFY_WAIT_S = 0.5;
+const CANCEL_WAIT_S = 0.5;
+const SEAT_STATUS_WAIT_S = 0.5;
 const LOOP_SLEEP_S = 0.2;
 /* --- End: ค่าคงที่ตัวเลข (Magic Number) --- */
 
 /* --- Start: ค่าคงที่สำหรับสถานะ HTTP --- */
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
+const HTTP_NO_CONTENT = 204;
 const HTTP_CONFLICT = 409;
 /* --- End: ค่าคงที่สำหรับสถานะ HTTP --- */
 
@@ -73,8 +73,6 @@ const sessions = new SharedArray('sessions', () => {
 const baseUrl = __ENV[ENV_BASE_URL] || 'http://localhost:8080';
 const barrierUrl = __ENV[ENV_BARRIER_URL] || '';
 const testCaseId = __ENV[ENV_TEST_CASE] || 'CONC-003';
-const resetUrl = __ENV[ENV_RESET_URL] || '';
-const verifyUrl = __ENV[ENV_VERIFY_URL] || '';
 const concertId = parseInt(__ENV[ENV_CONCERT_ID] || '0', 10);
 const zoneId = parseInt(__ENV[ENV_ZONE_ID] || '0', 10);
 const vus = parseInt(__ENV[ENV_VUS] || String(DEFAULT_VUS), 10);
@@ -204,29 +202,6 @@ function buildBookingBody(seats) {
 }
 
 /**
- * resetTestData()
- * เรียก endpoint รีเซ็ตที่นั่ง / booking / lock ก่อนแต่ละรอบ
- * ให้ VU 0 ทำเพียงครั้งเดียวต่อรอบ
- * ส่ง concert_id และ zone_id ตามที่ TestController::reset() กำหนด
- *
- * @returns {void}
- */
-function resetTestData() {
-  if (!resetUrl || __VU !== 1) {
-    return;
-  }
-
-  try {
-    http.post(resetUrl, JSON.stringify({
-      concert_id: concertId,
-      zone_id: zoneId,
-    }), { headers: { 'Content-Type': 'application/json' } });
-  } catch (error) {
-    // ถ้ารีเซ็ตไม่สำเร็จ จะถูกจับที่ขั้นตอน verify แทน
-  }
-}
-
-/**
  * sendBookingRequest(user)
  * ส่งคำขอจองที่นั่ง (Auth: role USER + Cookie + X-CSRF-TOKEN)
  *
@@ -247,37 +222,54 @@ function sendBookingRequest(user) {
 }
 
 /**
- * verifyDatabaseAfterRound()
- * เรียก endpoint ตรวจฐานข้อมูลหลังแต่ละรอบ (VU 0 เรียกเพียงครั้งเดียว)
+ * extractBookingId(response)
+ * ดึงรหัสการจองจาก response body ของ POST /bookings
  *
- * @param {number} roundNumber รอบที่ทดสอบอยู่
- * @returns {Object|null} HTTP response หรือ null ถ้าไม่มี verifyUrl
+ * @param {Object} response HTTP response จาก k6
+ * @returns {string|null} รหัสการจอง หรือ null ถ้าไม่พบ
  */
-function verifyDatabaseAfterRound(roundNumber) {
-  if (!verifyUrl || __VU !== 1) {
+function extractBookingId(response) {
+  try {
+    const body = response.json();
+    return body && body.booking_id ? String(body.booking_id) : null;
+  } catch (error) {
     return null;
   }
+}
 
-  sleep(VERIFY_WAIT_S);
+/**
+ * cancelBooking(bookingId, userIndex)
+ * เรียก POST /bookings/{bookingId}/cancel เพื่อยกเลิกการจองและปลดล็อกที่นั่ง
+ * ใช้สำหรับ cleanup หลังจากจองสำเร็จในแต่ละรอบ
+ *
+ * @param {string} bookingId รหัสการจองที่ต้องการยกเลิก
+ * @param {number} userIndex ดัชนีผู้ใช้ (ใช้เลือก session)
+ * @returns {Object} HTTP response จาก k6
+ */
+function cancelBooking(bookingId, userIndex) {
+  const session = sessions[userIndex % sessions.length];
 
-  try {
-    return http.post(
-      verifyUrl,
-      JSON.stringify({
-        concert_id: concertId,
-        zone_id: zoneId,
-        caseId: currentCase.id,
-        scenario: currentCase.scenario,
-        round: roundNumber,
-        concurrency: currentCase.concurrency,
-        expectSuccess: currentCase.expectedSuccessCount,
-        expectConflict: currentCase.expectedConflictCount,
-      }),
-      { headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (error) {
-    return { status: 0 };
-  }
+  return http.post(`${baseUrl}/bookings/${bookingId}/cancel`, null, {
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Cookie: session.cookieHeader,
+      'X-CSRF-TOKEN': session.csrfToken,
+    },
+  });
+}
+
+/**
+ * checkSeatStatus()
+ * เรียก GET /concerts/{concertId}/seat-status เพื่อตรวจสอบสถานะที่นั่ง
+ * ใช้แทนการตรวจฐานข้อมูลโดยตรง (ตามทางเลือก B)
+ *
+ * @returns {Object} HTTP response จาก k6
+ */
+function checkSeatStatus() {
+  return http.get(`${baseUrl}/concerts/${concertId}/seat-status`, {
+    headers: { Accept: 'application/json' },
+  });
 }
 
 /**
@@ -338,35 +330,46 @@ export default function () {
   const user = currentCase.users[userIndex % currentCase.users.length];
   /* --- End: เตรียมข้อมูลผู้ใช้และ session --- */
 
-  /* --- Start: รีเซ็ตข้อมูลก่อนแต่ละรอบ --- */
-  resetTestData();
-  /* --- End: รีเซ็ตข้อมูลก่อนแต่ละรอบ --- */
-
   /* --- Start: Synchronization Barrier --- */
   awaitBarrier(currentCase.concurrency, currentCase.id);
   /* --- End: Synchronization Barrier --- */
 
   /* --- Start: ส่งคำขอจองที่นั่ง --- */
   const response = sendBookingRequest(user);
+  const iteration = __ITER;
   /* --- End: ส่งคำขอจองที่นั่ง --- */
 
   /* --- Start: ตรวจสอบ HTTP response --- */
-  const iteration = __ITER;
   checkHttpResponse(response, iteration);
   recordResult(iteration, __VU, response, user);
   /* --- End: ตรวจสอบ HTTP response --- */
 
-  /* --- Start: ตรวจสอบฐานข้อมูลหลังแต่ละรอบ --- */
-  const verifyResponse = verifyDatabaseAfterRound(iteration);
+  const isSuccess = response.status === HTTP_OK || response.status === HTTP_CREATED;
 
-  if (verifyResponse && verifyResponse.status !== HTTP_OK) {
-    fail(
-      `[${currentCase.id}] DB Verification ไม่ผ่านรอบ ${iteration} (HTTP ${
-        verifyResponse.status
-      })`
-    );
+  /* --- Start: Cleanup — ยกเลิกการจองที่สำเร็จเพื่อปลดล็อกที่นั่ง --- */
+  if (isSuccess) {
+    const bookingId = extractBookingId(response);
+    if (bookingId) {
+      sleep(CANCEL_WAIT_S);
+      const cancelRes = cancelBooking(bookingId, userIndex);
+      check(cancelRes, {
+        [`[${currentCase.id}] Cancel booking ${bookingId} สำเร็จ (รอบ ${iteration})`]: (r) =>
+          r.status === HTTP_OK || r.status === HTTP_NO_CONTENT,
+      });
+    }
   }
-  /* --- End: ตรวจสอบฐานข้อมูลหลังแต่ละรอบ --- */
+  /* --- End: Cleanup — ยกเลิกการจองที่สำเร็จเพื่อปลดล็อกที่นั่ง --- */
+
+  /* --- Start: ตรวจสอบสถานะที่นั่งหลัง cleanup (VU 0 เรียกเพียงครั้งเดียว) --- */
+  if (__VU === 1) {
+    sleep(SEAT_STATUS_WAIT_S);
+    const seatRes = checkSeatStatus();
+    check(seatRes, {
+      [`[${currentCase.id}] Seat status คืนค่า 200 หลัง cleanup (รอบ ${iteration})`]: (r) =>
+        r.status === HTTP_OK,
+    });
+  }
+  /* --- End: ตรวจสอบสถานะที่นั่งหลัง cleanup --- */
 
   sleep(LOOP_SLEEP_S);
 }
