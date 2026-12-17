@@ -1,0 +1,572 @@
+/*
+ * resources/css/staff/check-in.css
+ * หน้าตรวจสอบสิทธิ์เข้างานสำหรับ Staff ออกแบบ Mobile First
+ * Author : 67160279 กนกพล แซ่ตั๊น
+ * Created : 27/10/2569
+ * Updated : 04/12/2569 67160279 กนกพล แซ่ตั๊น
+ */
+
+.st.page-staff-check-in {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #f4f7fc;
+  color: #0f172a;
+}
+
+.st.page-staff-check-in .st-content {
+  width: 100%;
+  max-width: 552px;
+  min-height: 0;
+  height: calc(100vh - 56px);
+  height: calc(100dvh - 56px);
+  flex: 1 1 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px calc(88px + env(safe-area-inset-bottom));
+}
+
+.staff-check-in-page {
+  display: flex;
+  min-height: 0;
+  height: 100%;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  overflow: hidden;
+  font-family: 'IBM Plex Sans Thai', sans-serif;
+}
+
+.staff-check-in-concert-picker {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+}
+
+.staff-check-in-concert-picker__button {
+  display: flex;
+  width: 100%;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border: 1px solid #d5ddea;
+  border-radius: 12px;
+  background: #fff;
+  color: #475569;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.staff-check-in-concert-picker__selection {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.staff-check-in-concert-picker__label {
+  color: #475569;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.staff-check-in-concert-picker__name {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-check-in-concert-picker__button svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.staff-check-in-concert-picker__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  max-height: min(360px, 70vh);
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid #e0e5ed;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(22, 34, 74, .15);
+}
+
+.staff-check-in-concert-picker__menu[hidden] {
+  display: none;
+}
+
+.staff-check-in-concert-picker__option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #30384a;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.staff-check-in-concert-picker__option small {
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.staff-check-in-concert-picker__option:hover,
+.staff-check-in-concert-picker__option.is-selected {
+  background: #f0f4fb;
+  color: #204b95;
+}
+
+.staff-check-in-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid #d5ddea;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.staff-check-in-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  text-align: center;
+}
+
+.staff-check-in-stat + .staff-check-in-stat {
+  border-left: 1px solid #d5ddea;
+}
+
+.staff-check-in-stat span {
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.staff-check-in-stat strong {
+  color: #0f172a;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.staff-check-in-stat strong.is-checked-in {
+  color: #047857;
+}
+
+.staff-check-in-stat strong.is-not-checked-in {
+  color: #b45309;
+}
+
+.staff-check-in-scanner {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staff-check-in-scanner__heading h1 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.staff-check-in-scanner__heading {
+  flex: 0 0 auto;
+}
+
+.staff-check-in-camera {
+  position: relative;
+  display: grid;
+  min-height: 180px;
+  flex: 1 1 0;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 16px;
+  background: #0b1324;
+}
+
+.staff-check-in-camera video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.staff-check-in-camera video[hidden] {
+  display: none;
+}
+
+.staff-check-in-camera__placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  place-items: center;
+  padding: 16px;
+  color: #cbd5e1;
+}
+
+.staff-check-in-camera.is-active .staff-check-in-camera__placeholder p {
+  display: none;
+}
+
+.staff-check-in-camera__frame {
+  position: relative;
+  display: block;
+  width: min(196px, 70%);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(#f27a18, #f27a18) left top / 34px 5px no-repeat,
+    linear-gradient(#f27a18, #f27a18) left top / 5px 34px no-repeat,
+    linear-gradient(#f27a18, #f27a18) right top / 34px 5px no-repeat,
+    linear-gradient(#f27a18, #f27a18) right top / 5px 34px no-repeat,
+    linear-gradient(#f27a18, #f27a18) left bottom / 34px 5px no-repeat,
+    linear-gradient(#f27a18, #f27a18) left bottom / 5px 34px no-repeat,
+    linear-gradient(#f27a18, #f27a18) right bottom / 34px 5px no-repeat,
+    linear-gradient(#f27a18, #f27a18) right bottom / 5px 34px no-repeat;
+  box-shadow: none;
+}
+
+.staff-check-in-camera__placeholder p {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translate(-50%, -50%);
+  color: #cbd5e1;
+  font-size: 15px;
+}
+
+.staff-check-in-camera__toggle {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  display: inline-flex;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #fff;
+  cursor: pointer;
+}
+
+.staff-check-in-camera__toggle:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.staff-check-in-camera__toggle:focus-visible,
+.staff-check-in-manual__submit:focus-visible {
+  outline: 2px solid #3b5bdb;
+  outline-offset: 2px;
+}
+
+.staff-check-in-camera__toggle[aria-pressed="true"] {
+  background: #ef4444;
+}
+
+.staff-check-in-camera__toggle svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.staff-check-in-history {
+  display: flex;
+  min-height: 0;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.staff-check-in-history h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.staff-check-in-history__list {
+  min-height: 0;
+  max-height: min(168px, 22dvh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #d5ddea;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.staff-check-in-history__row {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.staff-check-in-history__row.is-fail {
+  background: #fef2f2;
+}
+
+.staff-check-in-history__time {
+  flex: 0 0 40px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.staff-check-in-history__details {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  font-size: 14px;
+}
+
+.staff-check-in-history__details strong,
+.staff-check-in-history__details span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-check-in-history__details strong {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.staff-check-in-history__details span {
+  color: #475569;
+}
+
+.staff-check-in-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.staff-check-in-status.is-pass {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.staff-check-in-status.is-fail {
+  background: rgba(255, 93, 93, .35);
+  color: #ef4444;
+}
+
+.staff-check-in-history__empty {
+  margin: 0;
+  padding: 20px 12px;
+  color: #64748b;
+  font-size: 14px;
+  text-align: center;
+}
+
+.staff-check-in-manual {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 15;
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid #d5ddea;
+  background: #fff;
+}
+
+.staff-check-in-manual input {
+  width: 100%;
+  min-width: 0;
+  height: 50px;
+  flex: 1;
+  padding: 0 14px;
+  border: 1px solid #c3cedf;
+  border-radius: 12px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 16px;
+}
+
+.staff-check-in-manual input::placeholder {
+  color: #64748b;
+}
+
+.staff-check-in-manual__submit {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #1c2842;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.staff-check-in-manual__submit:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
+.staff-check-in-result {
+  position: fixed;
+  right: 16px;
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  left: 16px;
+  z-index: 14;
+  margin: 0;
+  padding: 12px;
+  border: 2px solid #10b981;
+  border-radius: 12px;
+  background: #d1fae5;
+  color: #065f46;
+  text-align: center;
+}
+
+.staff-check-in-result[hidden] {
+  display: none;
+}
+
+.staff-check-in-result.is-fail {
+  border-color: #ef4444;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.staff-check-in-result strong {
+  font-size: 18px;
+}
+
+.staff-check-in-result p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.staff-check-in-empty {
+  padding: 24px 16px;
+  border: 1px solid #d5ddea;
+  border-radius: 12px;
+  background: #fff;
+  color: #475569;
+  text-align: center;
+}
+
+.staff-check-in-empty h1 {
+  margin: 0 0 6px;
+  color: #0f172a;
+  font-size: 18px;
+}
+
+.staff-check-in-empty p {
+  margin: 0;
+  font-size: 14px;
+}
+
+@media (min-width: 900px) {
+  .st.page-staff-check-in .st-content {
+    max-width: 552px;
+    height: calc(100vh - 56px);
+    height: calc(100dvh - 56px);
+    padding: 24px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+
+  .staff-check-in-manual {
+    right: max(16px, calc((100vw - 552px) / 2));
+    bottom: 16px;
+    left: max(16px, calc((100vw - 552px) / 2));
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .staff-check-in-result {
+    right: max(16px, calc((100vw - 552px) / 2));
+    left: max(16px, calc((100vw - 552px) / 2));
+    bottom: 84px;
+  }
+}
+
+@media (max-height: 700px) {
+  .staff-check-in-camera {
+    min-height: 140px;
+  }
+
+  .staff-check-in-history__list {
+    max-height: min(72px, 12dvh);
+  }
+}
+
+@media (max-height: 600px) {
+  .staff-check-in-camera {
+    min-height: 88px;
+  }
+
+  .staff-check-in-history__list {
+    max-height: min(40px, 8dvh);
+  }
+}
