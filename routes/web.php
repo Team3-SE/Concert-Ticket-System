@@ -30,6 +30,7 @@ use App\Http\Controllers\User\OrderController;
 use App\Http\Controllers\User\PaymentController;
 use App\Http\Controllers\User\ProfileController;
 use App\Http\Controllers\User\TicketController;
+use App\Http\Controllers\Test\TestController;
 use Illuminate\Support\Facades\Route;
 
 // ===== จัดการรูปภาพคอนเสิร์ต (หน้าเดิม ยังไม่ได้จำกัด role: view อยู่ที่ organizer/concerts/manage-images) =====
@@ -153,6 +154,12 @@ Route::post('/internal/paymock/card-retry', [\App\Http\Controllers\PaymockCardRe
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
     ->middleware('throttle:30,1,paymock-card-retry')
     ->name('internal.paymock.card-retry');
+
+// ===== Test helper endpoints สำหรับ Concurrent Correctness Test (เฉพาะสภาพแวดล้อมทดสอบ) =====
+Route::prefix('test')->name('test.')->group(function () {
+    Route::post('/reset', [TestController::class, 'reset'])->name('reset');
+    Route::post('/verify', [TestController::class, 'verify'])->name('verify');
+});
 
 // ===== เข้าสู่ระบบ / ออกจากระบบ (ใช้ร่วมทุก role: หน้าต่างเข้าสู่ระบบเดียวกัน แล้วพาไปหน้าแรกของ role) =====
 Route::post('/auth/login', [AuthController::class, 'login'])

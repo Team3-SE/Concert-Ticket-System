@@ -5,9 +5,9 @@
  * ครอบคลุม Test Case ทั้งหมดจากเอกสาร Excel (Concurrent_Correctness_Test_Specification_V1_2_0.xlsx)
  * หมายเหตุ: นี่ไม่ใช่ Performance Test ไม่ใช้ p95, throughput เป็นเกณฑ์ Pass/Fail
  *
- * Author : มนพัทธ์
+ * Author : 67160300 มนพัทธ์
  * Created : 17/12/2569
- * Updated : 17/12/2569 มนพัทธ์
+ * Updated : 17/12/2569 67160300 มนพัทธ์
  */
 
 /* ========================================================================
@@ -25,6 +25,8 @@ const ENV_TEST_CASE = 'TEST_CASE';
 const ENV_BARRIER_URL = 'BARRIER_URL';
 const ENV_RESET_URL = 'RESET_URL';
 const ENV_VERIFY_URL = 'VERIFY_URL';
+const ENV_CONCERT_ID = 'CONCERT_ID';
+const ENV_ZONE_ID = 'ZONE_ID';
 /* --- End: ค่าคงที่สำหรับ environment variable --- */
 
 /* --- Start: ค่าคงที่ตัวเลข (Magic Number) --- */
@@ -58,7 +60,7 @@ const sessions = new SharedArray('sessions', () => {
     return [
       {
         userId: 'user_placeholder_1',
-        cookie: 'session=REPLACE_ME_1',
+        cookieHeader: 'concert-ticket-system-session=REPLACE_ME_1',
         csrfToken: 'REPLACE_ME_CSRF_1',
       },
     ];
@@ -73,6 +75,8 @@ const barrierUrl = __ENV[ENV_BARRIER_URL] || '';
 const testCaseId = __ENV[ENV_TEST_CASE] || 'CONC-003';
 const resetUrl = __ENV[ENV_RESET_URL] || '';
 const verifyUrl = __ENV[ENV_VERIFY_URL] || '';
+const concertId = parseInt(__ENV[ENV_CONCERT_ID] || '0', 10);
+const zoneId = parseInt(__ENV[ENV_ZONE_ID] || '0', 10);
 const vus = parseInt(__ENV[ENV_VUS] || String(DEFAULT_VUS), 10);
 const iterations = parseInt(__ENV[ENV_ITERATIONS] || String(DEFAULT_ITERATIONS), 10);
 
@@ -183,12 +187,18 @@ function awaitBarrier(concurrency, tag) {
 /**
  * buildBookingBody(seats)
  * สร้าง request body สำหรับ POST /bookings
+ * ต้องมี concert_id และ zone_id ตามที่ reserveBooking() ใน BookingController กำหนด
  *
- * @param {string[]} seats รายชื่อรหัสที่นั่งที่ต้องการจอง
+ * @param {string[]} seats รายชื่อป้ายที่นั่งที่ต้องการจอง (เช่น ["A1", "A2"])
  * @returns {string} JSON string สำหรับส่งใน request body
  */
 function buildBookingBody(seats) {
+  if (!concertId || !zoneId) {
+    throw new Error('CONCERT_ID และ ZONE_ID ต้องถูกตั้งค่าก่อนสร้าง request body');
+  }
   return JSON.stringify({
+    concert_id: concertId,
+    zone_id: zoneId,
     seats,
   });
 }
@@ -197,6 +207,7 @@ function buildBookingBody(seats) {
  * resetTestData()
  * เรียก endpoint รีเซ็ตที่นั่ง / booking / lock ก่อนแต่ละรอบ
  * ให้ VU 0 ทำเพียงครั้งเดียวต่อรอบ
+ * ส่ง concert_id และ zone_id ตามที่ TestController::reset() กำหนด
  *
  * @returns {void}
  */
@@ -206,7 +217,10 @@ function resetTestData() {
   }
 
   try {
-    http.post(resetUrl, null, { headers: { 'Content-Type': 'application/json' } });
+    http.post(resetUrl, JSON.stringify({
+      concert_id: concertId,
+      zone_id: zoneId,
+    }), { headers: { 'Content-Type': 'application/json' } });
   } catch (error) {
     // ถ้ารีเซ็ตไม่สำเร็จ จะถูกจับที่ขั้นตอน verify แทน
   }
@@ -226,7 +240,7 @@ function sendBookingRequest(user) {
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      Cookie: session.cookie,
+      Cookie: session.cookieHeader,
       'X-CSRF-TOKEN': session.csrfToken,
     },
   });
@@ -250,6 +264,8 @@ function verifyDatabaseAfterRound(roundNumber) {
     return http.post(
       verifyUrl,
       JSON.stringify({
+        concert_id: concertId,
+        zone_id: zoneId,
         caseId: currentCase.id,
         scenario: currentCase.scenario,
         round: roundNumber,
