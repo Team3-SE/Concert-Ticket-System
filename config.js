@@ -1,56 +1,74 @@
 const configuredBaseUrl = (__ENV.BASE_URL || 'http://127.0.0.1:8080').trim();
 const MINIMUM_VIRTUAL_USERS = 1;
 const MAXIMUM_VIRTUAL_USERS = 3000;
-const urlMatch = configuredBaseUrl.match(/^(https?:)\/\/([^\/?#]+)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i);
-if (!urlMatch) {
-  throw new Error('BASE_URL must be a valid local HTTP(S) URL.');
-}
 
-const protocol = urlMatch[1].toLowerCase();
-const authority = urlMatch[2];
-const pathname = urlMatch[3] || '/';
-const search = urlMatch[4] || '';
-const hash = urlMatch[5] || '';
-
-if (authority.includes('@')) {
-  throw new Error('BASE_URL must not contain credentials.');
-}
-
-let hostname = authority;
-if (authority.startsWith('[')) {
-  const endBracket = authority.indexOf(']');
-  if (endBracket === -1) {
-    throw new Error('BASE_URL has an invalid IPv6 host.');
+function validateSafeUrl(rawUrl, envName) {
+  const urlMatch = rawUrl.match(/^(https?:)\/\/([^\/?#]+)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i);
+  if (!urlMatch) {
+    throw new Error(`${envName} must be a valid local HTTP(S) URL.`);
   }
-  hostname = authority.slice(0, endBracket + 1);
-} else {
-  const colonIndex = authority.indexOf(':');
-  if (colonIndex !== -1) {
-    hostname = authority.slice(0, colonIndex);
+
+  const protocol = urlMatch[1].toLowerCase();
+  const authority = urlMatch[2];
+  const pathname = urlMatch[3] || '/';
+  const search = urlMatch[4] || '';
+  const hash = urlMatch[5] || '';
+
+  if (authority.includes('@')) {
+    throw new Error(`${envName} must not contain credentials.`);
   }
+
+  let hostname = authority;
+  if (authority.startsWith('[')) {
+    const endBracket = authority.indexOf(']');
+    if (endBracket === -1) {
+      throw new Error(`${envName} has an invalid IPv6 host.`);
+    }
+    hostname = authority.slice(0, endBracket + 1);
+  } else {
+    const colonIndex = authority.indexOf(':');
+    if (colonIndex !== -1) {
+      hostname = authority.slice(0, colonIndex);
+    }
+  }
+
+  const localHosts = ['localhost', '127.0.0.1', '::1', '[::1]'];
+  const deployedHosts = __ENV.K6_ALLOW_DEPLOYED_TARGET === 'true' ? ['dekdee2.informatics.buu.ac.th'] : [];
+  const allowedHosts = [...localHosts, ...deployedHosts];
+  if (!['http:', 'https:'].includes(protocol)
+    || !allowedHosts.includes(hostname)
+    || pathname !== '/'
+    || search
+    || hash) {
+    throw new Error(`${envName} is restricted to local hosts (or dekdee2.informatics.buu.ac.th with K6_ALLOW_DEPLOYED_TARGET=true).`);
+  }
+
+  return {
+    protocol,
+    hostname,
+    authority,
+    origin: `${protocol}//${authority}`,
+  };
 }
 
-const parsedBaseUrl = {
-  protocol,
-  hostname,
-  pathname,
-  search,
-  hash,
-  origin: `${protocol}//${authority}`,
+const parsedBaseUrl = validateSafeUrl(configuredBaseUrl, 'BASE_URL');
+export const BASE_URL = parsedBaseUrl.origin;
+
+const defaultPaymockUrl = parsedBaseUrl.hostname === 'dekdee2.informatics.buu.ac.th'
+  ? 'http://dekdee2.informatics.buu.ac.th:8081'
+  : 'http://127.0.0.1:8081';
+const configuredPaymockUrl = (__ENV.PAYMOCK_URL || defaultPaymockUrl).trim();
+export const PAYMOCK_URL = validateSafeUrl(configuredPaymockUrl, 'PAYMOCK_URL').origin;
+
+export const CREDIT_CARD = {
+  number: (__ENV.PAYMOCK_CARD_NUMBER || '4242 4242 4242 4242').trim(),
+  expiry: (__ENV.PAYMOCK_CARD_EXPIRY || '12/28').trim(),
+  cvc: (__ENV.PAYMOCK_CARD_CVC || '123').trim(),
+  cardholder: (__ENV.PAYMOCK_CARD_HOLDER || 'PERF TEST').trim(),
 };
 
-const localHosts = ['localhost', '127.0.0.1', '::1', '[::1]'];
-const deployedHosts = __ENV.K6_ALLOW_DEPLOYED_TARGET === 'true' ? ['10.80.7.17'] : [];
-const allowedHosts = [...localHosts, ...deployedHosts];
-if (!['http:', 'https:'].includes(parsedBaseUrl.protocol)
-  || !allowedHosts.includes(parsedBaseUrl.hostname)
-  || parsedBaseUrl.pathname !== '/'
-  || parsedBaseUrl.search
-  || parsedBaseUrl.hash) {
-  throw new Error('k6 tests are restricted to local hosts (or 10.80.7.17 with K6_ALLOW_DEPLOYED_TARGET=true).');
-}
-
-export const BASE_URL = parsedBaseUrl.origin;
+export const ENABLE_BROWSER_PROBE = __ENV.ENABLE_BROWSER_PROBE === 'true';
+export const SEATED_ZONE_NAME = (__ENV.SEATED_ZONE_NAME || '').trim();
 
 function requiredPositiveInteger(name) {
   const raw = __ENV[name];
@@ -85,6 +103,56 @@ if (new Set(seatLabels).size !== seatLabels.length) {
 }
 
 export const SEAT_LABELS = seatLabels;
+
+function loadZonePools() {
+  const rawPools = __ENV.ZONE_SEATS_FILE
+    ? open(__ENV.ZONE_SEATS_FILE)
+    : __ENV.ZONE_SEATS_JSON;
+
+  if (rawPools) {
+    let parsed;
+    try {
+      parsed = JSON.parse(rawPools);
+    } catch {
+      throw new Error('ZONE_SEATS_JSON / ZONE_SEATS_FILE must be a JSON array of { zoneId, zoneName?, seats: [...] }.');
+    }
+    if (!Array.isArray(parsed)) {
+      throw new Error('ZONE_SEATS_JSON / ZONE_SEATS_FILE must be an array.');
+    }
+    return parsed
+      .map((entry) => ({
+        zoneId: Number(entry.zoneId ?? entry.zone_id),
+        zoneName: String(entry.zoneName ?? entry.name ?? '').trim(),
+        seats: Array.isArray(entry.seats) ? [...new Set(entry.seats.map((s) => String(s).trim()).filter(Boolean))] : [],
+      }))
+      .filter((entry) => Number.isSafeInteger(entry.zoneId) && entry.zoneId > 0 && entry.seats.length > 0);
+  }
+
+  if (__ENV.ZONE_SEATS) {
+    return __ENV.ZONE_SEATS
+      .split('|')
+      .map((chunk) => chunk.trim())
+      .filter(Boolean)
+      .map((chunk) => {
+        const colonIdx = chunk.indexOf(':');
+        if (colonIdx === -1) {
+          throw new Error('ZONE_SEATS entries must follow "zoneId:seat1,seat2|zoneId2:seat1,seat2".');
+        }
+        const zId = Number(chunk.slice(0, colonIdx).trim());
+        const seats = [...new Set(chunk.slice(colonIdx + 1).split(',').map((s) => s.trim()).filter(Boolean))];
+        return { zoneId: zId, zoneName: '', seats };
+      })
+      .filter((entry) => Number.isSafeInteger(entry.zoneId) && entry.zoneId > 0 && entry.seats.length > 0);
+  }
+
+  if (Number.isSafeInteger(ZONE_ID) && ZONE_ID > 0 && SEAT_LABELS.length > 0) {
+    return [{ zoneId: ZONE_ID, zoneName: SEATED_ZONE_NAME, seats: SEAT_LABELS }];
+  }
+
+  return [];
+}
+
+export const ZONE_POOLS = loadZonePools();
 
 function loadSessions() {
   const rawSessions = __ENV.K6_SESSIONS_FILE
@@ -133,58 +201,177 @@ export function assertLoadProfile(maxVUs) {
 }
 
 export function assertZoneConfigured() {
-  if (!Number.isSafeInteger(ZONE_ID) || ZONE_ID < 1) {
-    throw new Error('ZONE_ID must be set to a real zone ID belonging to CONCERT_ID.');
+  if (ZONE_POOLS.length === 0 && (!Number.isSafeInteger(ZONE_ID) || ZONE_ID < 1)) {
+    throw new Error('ZONE_ID or ZONE_SEATS/ZONE_SEATS_FILE must be configured with real zone ID(s) belonging to CONCERT_ID.');
   }
 }
 
-export function assertSeatPool(minimumCount) {
-  if (SEAT_LABELS.length < minimumCount) {
-    throw new Error(`SEAT_LABELS needs at least ${minimumCount} real, unique labels from ZONE_ID.`);
+export function assertSeatPool(minimumCount, minimumZones = 1) {
+  const totalSeats = ZONE_POOLS.reduce((sum, pool) => sum + pool.seats.length, 0);
+  if (ZONE_POOLS.length < minimumZones) {
+    throw new Error(`Need at least ${minimumZones} seated zone(s) in ZONE_POOLS (found ${ZONE_POOLS.length}).`);
+  }
+  if (totalSeats < minimumCount) {
+    throw new Error(`Need at least ${minimumCount} real, unique seats across ZONE_POOLS (found ${totalSeats}).`);
   }
 }
 
 export function assertSessionPool(minimumCount) {
   if (testSessions.length < minimumCount) {
-    throw new Error(`K6_SESSIONS needs at least ${minimumCount} authenticated test sessions.`);
+    throw new Error(`K6_SESSIONS needs at least ${minimumCount} authenticated test sessions (found ${testSessions.length}).`);
   }
 }
 
 export function getTargetSeat(index) {
-  if (SEAT_LABELS.length === 0) {
-    throw new Error('Set SEAT_LABELS to real seat labels from the selected zone.');
-  }
-  return SEAT_LABELS[((index % SEAT_LABELS.length) + SEAT_LABELS.length) % SEAT_LABELS.length];
+  return getTargetSeatAssignment(index).seatLabel;
 }
 
-export function buildBookingPayload(seatLabelsToBook) {
-  assertZoneConfigured();
+export function getTargetSeatAssignment(index) {
+  if (ZONE_POOLS.length === 0) {
+    throw new Error('Set ZONE_ID + SEAT_LABELS or ZONE_SEATS / ZONE_SEATS_FILE with real seats.');
+  }
+
+  let offset = index;
+  for (const pool of ZONE_POOLS) {
+    if (offset < pool.seats.length) {
+      return { zoneId: pool.zoneId, seatLabel: pool.seats[offset] };
+    }
+    offset -= pool.seats.length;
+  }
+
+  const fallbackPool = ZONE_POOLS[index % ZONE_POOLS.length];
+  return {
+    zoneId: fallbackPool.zoneId,
+    seatLabel: fallbackPool.seats[index % fallbackPool.seats.length],
+  };
+}
+
+/**
+ * Assign a contiguous slice of `seatsPerBooking` unique seats from a single zone for a VU.
+ * `zoneRanges` optionally maps VU ranges (1-based) to zone pool indices, e.g. [[1, 200], [201, 400], [401, 1000]].
+ */
+export function getBookingSeatAllocation(vuNumber, seatsPerBooking = 4, zoneRanges = null, randomContention = false) {
+  if (ZONE_POOLS.length === 0) {
+    throw new Error('ZONE_POOLS is empty. Configure ZONE_ID+SEAT_LABELS or ZONE_SEATS / ZONE_SEATS_FILE.');
+  }
+
+  let poolIndex = 0;
+  let localVuIndex = vuNumber - 1;
+
+  if (Array.isArray(zoneRanges) && zoneRanges.length > 0) {
+    let matched = false;
+    for (let idx = 0; idx < zoneRanges.length; idx += 1) {
+      const [startVu, endVu] = zoneRanges[idx];
+      if (vuNumber >= startVu && vuNumber <= endVu) {
+        poolIndex = idx % ZONE_POOLS.length;
+        localVuIndex = vuNumber - startVu;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      poolIndex = (vuNumber - 1) % ZONE_POOLS.length;
+      localVuIndex = Math.floor((vuNumber - 1) / ZONE_POOLS.length);
+    }
+  }
+
+  const pool = ZONE_POOLS[poolIndex];
+  if (pool.seats.length < seatsPerBooking) {
+    throw new Error(`Zone ${pool.zoneId} only has ${pool.seats.length} seats; need at least ${seatsPerBooking}.`);
+  }
+
+  if (randomContention) {
+    const picked = [];
+    const maxStart = pool.seats.length - seatsPerBooking;
+    const start = maxStart > 0 ? Math.floor(Math.random() * (maxStart + 1)) : 0;
+    for (let i = 0; i < seatsPerBooking; i += 1) {
+      picked.push(pool.seats[(start + i) % pool.seats.length]);
+    }
+    return { zoneId: pool.zoneId, seats: picked };
+  }
+
+  const startIdx = (localVuIndex * seatsPerBooking) % pool.seats.length;
+  const picked = [];
+  for (let i = 0; i < seatsPerBooking; i += 1) {
+    picked.push(pool.seats[(startIdx + i) % pool.seats.length]);
+  }
+  return { zoneId: pool.zoneId, seats: picked };
+}
+
+export function buildBookingPayload(seatLabelsToBook, zoneIdOverride = null) {
+  const targetZoneId = zoneIdOverride ?? ZONE_ID ?? ZONE_POOLS[0]?.zoneId;
+  if (!Number.isSafeInteger(targetZoneId) || targetZoneId < 1) {
+    throw new Error('ZONE_ID must be set to a real zone ID belonging to CONCERT_ID.');
+  }
   if (!Array.isArray(seatLabelsToBook) || seatLabelsToBook.length === 0) {
     throw new Error('A booking needs at least one real seat label.');
   }
 
   return {
     concert_id: CONCERT_ID,
-    zone_id: ZONE_ID,
+    zone_id: targetZoneId,
     seats: seatLabelsToBook,
   };
 }
 
-export function authenticatedJsonParams(tagName) {
+export function getSessionForVu(vuNumber = __VU) {
   if (testSessions.length === 0) {
     throw new Error('Set K6_SESSIONS to authenticated test-session cookies and CSRF tokens before booking tests.');
   }
+  return testSessions[(vuNumber - 1) % testSessions.length];
+}
 
-  const session = testSessions[(__VU - 1) % testSessions.length];
-  return {
+export function authenticatedJsonParams(tagName, extraTags = {}, jar = null) {
+  const session = getSessionForVu(__VU);
+  const params = {
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
       Cookie: session.cookieHeader,
       'X-CSRF-TOKEN': session.csrfToken,
     },
-    tags: { name: tagName },
+    tags: { name: tagName, ...extraTags },
   };
+  if (jar) {
+    params.jar = jar;
+  }
+  return params;
+}
+
+export function authenticatedGetParams(tagName, extraTags = {}, jar = null, redirects = null) {
+  const session = getSessionForVu(__VU);
+  const params = {
+    headers: {
+      Accept: 'application/json,text/html',
+      Cookie: session.cookieHeader,
+    },
+    tags: { name: tagName, ...extraTags },
+  };
+  if (jar) {
+    params.jar = jar;
+  }
+  if (redirects !== null) {
+    params.redirects = redirects;
+  }
+  return params;
+}
+
+export function resolvePaymockUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') {
+    return null;
+  }
+  const match = rawUrl.match(/^https?:\/\/[^\/]+(\/.*)$/i);
+  const path = match ? match[1] : (rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`);
+  return `${PAYMOCK_URL}${path}`;
+}
+
+export function extractPaymockPublicId(checkoutUrl) {
+  if (!checkoutUrl || typeof checkoutUrl !== 'string') {
+    return null;
+  }
+  const cleaned = checkoutUrl.split('?')[0].replace(/\/+$/, '');
+  const parts = cleaned.split('/');
+  return parts[parts.length - 1] || null;
 }
 
 export function acceptBookingConflicts(http) {

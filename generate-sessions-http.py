@@ -149,7 +149,7 @@ def write_sessions_atomic(out_path: str, sessions: list[dict]) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="Generate k6 K6_SESSIONS JSON via HTTP login.")
-    parser.add_argument("--base-url", default="http://10.80.7.17:9171")
+    parser.add_argument("--base-url", default="http://dekdee2.informatics.buu.ac.th:9171")
     parser.add_argument("--accounts-file", help="JSON file ([{email, password}]) or Markdown user table (.md)")
     parser.add_argument("--markdown-file", help="Markdown user table file (e.g. performance_test_users.md)")
     parser.add_argument("--emails", nargs="*", help="Space-separated emails using --password")

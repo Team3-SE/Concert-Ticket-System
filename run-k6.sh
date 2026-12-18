@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-002 ถึง PERF-009)
+# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-006 ตาม V1.5.0)
 #
 # ตัวอย่างการใช้งาน:
-#   ./run-k6.sh 002
-#   ./run-k6.sh 002 004
-#   ./run-k6.sh --refresh-sessions 002 004 009
-#   BASE_URL=http://10.80.7.17:9171 CONCERT_ID=16 ZONE_ID=50 RUN_NO=2 ./run-k6.sh ready
+#   ./run-k6.sh 001
+#   ./run-k6.sh 003 004
+#   ENABLE_BROWSER_PROBE=true ./run-k6.sh 004
+#   BASE_URL=http://dekdee2.informatics.buu.ac.th:9171 PAYMOCK_URL=http://dekdee2.informatics.buu.ac.th:8081 CONCERT_ID=14 ZONE_ID=40 ./run-k6.sh all
 
 set -euo pipefail
 
@@ -14,11 +14,20 @@ cd "$SCRIPT_DIR"
 
 export PATH="$HOME/.local/bin:$PATH"
 
-BASE_URL="${BASE_URL:-http://10.80.7.17:9171}"
-CONCERT_ID="${CONCERT_ID:-16}"
-ZONE_ID="${ZONE_ID:-50}"
+BASE_URL="${BASE_URL:-http://dekdee2.informatics.buu.ac.th:9171}"
+if [[ -z "${PAYMOCK_URL:-}" ]]; then
+  if [[ "$BASE_URL" == *"dekdee2.informatics.buu.ac.th"* ]]; then
+    PAYMOCK_URL="http://dekdee2.informatics.buu.ac.th:8081"
+  else
+    PAYMOCK_URL="http://127.0.0.1:8081"
+  fi
+fi
+CONCERT_ID="${CONCERT_ID:-14}"
+ZONE_ID="${ZONE_ID:-40}"
 RUN_NO="${RUN_NO:-1}"
 K6_SESSIONS_FILE="${K6_SESSIONS_FILE:-k6-sessions.json}"
+ZONE_SEATS_FILE="${ZONE_SEATS_FILE:-k6-zone-seats.json}"
+ENABLE_BROWSER_PROBE="${ENABLE_BROWSER_PROBE:-false}"
 REFRESH_SESSIONS=false
 CASES=()
 
@@ -28,12 +37,12 @@ while [[ $# -gt 0 ]]; do
       REFRESH_SESSIONS=true
       shift
       ;;
-    ready)
-      CASES+=("001" "002" "003" "004" "005" "006" "007")
+    --browser)
+      ENABLE_BROWSER_PROBE=true
       shift
       ;;
-    all)
-      CASES+=("001" "002" "003" "004" "005" "006" "007")
+    ready|all)
+      CASES+=("001" "002" "003" "004" "005" "006")
       shift
       ;;
     -h|--help)
@@ -64,30 +73,45 @@ if [[ "$REFRESH_SESSIONS" == "true" ]]; then
     --out "$K6_SESSIONS_FILE"
 fi
 
-if [[ -z "${SEAT_LABELS:-}" ]]; then
-  SEAT_LABELS="$(python3 - "$BASE_URL" "$CONCERT_ID" "$ZONE_ID" <<'PY'
+read -r SEAT_LABELS SEATED_ZONE_NAME ZONE_POOL_SUMMARY < <(python3 - "$BASE_URL" "$CONCERT_ID" "$ZONE_ID" "$ZONE_SEATS_FILE" <<'PY'
 import json, re, sys, urllib.request
-base, cid, zid = sys.argv[1].rstrip('/'), int(sys.argv[2]), int(sys.argv[3])
-html = urllib.request.urlopen(f"{base}/booking?concert_id={cid}", timeout=10).read().decode("utf-8", "ignore")
+base, cid, pref_zid, out_file = sys.argv[1].rstrip('/'), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+try:
+    html = urllib.request.urlopen(f"{base}/booking?concert_id={cid}", timeout=10).read().decode("utf-8", "ignore")
+except Exception:
+    print("  0:0:0")
+    sys.exit(0)
 m = re.search(r"const dbZones = (\[.*?\]);", html)
 if not m:
+    print("  0:0:0")
     sys.exit(0)
 zones = json.loads(m.group(1))
-zone = next((z for z in zones if int(z.get("zone_id", 0)) == zid), None)
-if not zone:
-    sys.exit(0)
-all_seats = [f"{r}{c}" for r in zone.get("rows", []) for c in zone.get("columns", [])]
-unavail = set(zone.get("occupied", []) + zone.get("pending", []))
-avail = [s for s in all_seats if s not in unavail]
-print(",".join(avail))
+pools = []
+for z in zones:
+    if z.get("zone_type") == "STANDING":
+        continue
+    all_seats = [f"{r}{c}" for r in z.get("rows", []) for c in z.get("columns", [])]
+    unavail = set(z.get("occupied", []) + z.get("pending", []))
+    avail = [s for s in all_seats if s not in unavail]
+    if avail:
+        pools.append({"zoneId": int(z["zone_id"]), "zoneName": str(z.get("name", "")), "seats": avail})
+pools.sort(key=lambda p: (0 if p["zoneId"] == pref_zid else 1, -len(p["seats"])))
+with open(out_file, "w", encoding="utf-8") as f:
+    json.dump(pools, f, ensure_ascii=False)
+first_seats = ",".join(pools[0]["seats"]) if pools else ""
+first_name = pools[0]["zoneName"].replace(" ", "_") if pools else ""
+total_seats = sum(len(p["seats"]) for p in pools)
+first_count = len(pools[0]["seats"]) if pools else 0
+print(f"{first_seats} {first_name} {len(pools)}:{first_count}:{total_seats}")
 PY
-)"
-fi
+)
+
+IFS=':' read -r SEATED_ZONE_COUNT ZONE0_SEAT_COUNT TOTAL_SEAT_COUNT <<<"${ZONE_POOL_SUMMARY:-0:0:0}"
 
 mkdir -p reports
 
 ALLOW_DEPLOYED="false"
-if [[ "$BASE_URL" == *"10.80.7.17"* ]]; then
+if [[ "$BASE_URL" == *"dekdee2.informatics.buu.ac.th"* ]]; then
   ALLOW_DEPLOYED="true"
 fi
 
@@ -96,17 +120,13 @@ if [[ -f "$K6_SESSIONS_FILE" ]]; then
   SESSION_COUNT="$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1]))))" "$K6_SESSIONS_FILE" 2>/dev/null || echo 0)"
 fi
 
-SEAT_COUNT=0
-if [[ -n "$SEAT_LABELS" ]]; then
-  SEAT_COUNT="$(awk -F',' '{print NF}' <<<"$SEAT_LABELS")"
-fi
-
 echo "========================================"
 echo "k6 Runner (Run #${RUN_NO})"
-echo "Target     : ${BASE_URL}"
-echo "Concert/Zone: CONCERT_ID=${CONCERT_ID}, ZONE_ID=${ZONE_ID} (Available seats: ${SEAT_COUNT})"
-echo "Sessions   : ${K6_SESSIONS_FILE} (${SESSION_COUNT} sessions)"
-echo "Cases      : ${CASES[*]}"
+echo "Target       : ${BASE_URL} | PayMock: ${PAYMOCK_URL}"
+echo "Concert/Zone : CONCERT_ID=${CONCERT_ID}, ZONE_ID=${ZONE_ID} (Zones: ${SEATED_ZONE_COUNT}, Zone0 seats: ${ZONE0_SEAT_COUNT}, Total seats: ${TOTAL_SEAT_COUNT})"
+echo "Sessions     : ${K6_SESSIONS_FILE} (${SESSION_COUNT} sessions)"
+echo "Browser Probe: ${ENABLE_BROWSER_PROBE}"
+echo "Cases        : ${CASES[*]}"
 echo "========================================"
 
 for id in "${CASES[@]}"; do
@@ -119,21 +139,33 @@ for id in "${CASES[@]}"; do
   fi
 
   case "$id" in
-    004)
-      if (( SESSION_COUNT < 200 || SEAT_COUNT < 50 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (มี ${SESSION_COUNT}) และ >= 50 seats (มี ${SEAT_COUNT})"
+    001)
+      if (( SESSION_COUNT < 200 || TOTAL_SEAT_COUNT < 200 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (${SESSION_COUNT}) และ >= 200 seats (${TOTAL_SEAT_COUNT})"
+        continue
+      fi
+      ;;
+    002)
+      if (( SESSION_COUNT < 3000 || TOTAL_SEAT_COUNT < 3000 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 3000 sessions (${SESSION_COUNT}) และ >= 3000 seats (${TOTAL_SEAT_COUNT})"
+        continue
+      fi
+      ;;
+    003|004)
+      if (( SESSION_COUNT < 200 || ZONE0_SEAT_COUNT < 800 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (${SESSION_COUNT}) และ >= 800 seats ในโซนหลัก (${ZONE0_SEAT_COUNT})"
+        continue
+      fi
+      ;;
+    005)
+      if (( SESSION_COUNT < 400 || SEATED_ZONE_COUNT < 2 || TOTAL_SEAT_COUNT < 1600 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 400 sessions (${SESSION_COUNT}), >= 2 โซน (${SEATED_ZONE_COUNT}) และ >= 1600 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
     006)
-      if (( SESSION_COUNT < 200 || SEAT_COUNT < 200 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (มี ${SESSION_COUNT}) และ >= 200 seats (มี ${SEAT_COUNT})"
-        continue
-      fi
-      ;;
-    007)
-      if (( SESSION_COUNT < 3000 || SEAT_COUNT < 3000 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 3000 sessions (มี ${SESSION_COUNT}) และ >= 3000 seats (มี ${SEAT_COUNT})"
+      if (( SESSION_COUNT < 1000 || SEATED_ZONE_COUNT < 3 || TOTAL_SEAT_COUNT < 4000 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}), >= 3 โซน (${SEATED_ZONE_COUNT}) และ >= 4000 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
@@ -148,10 +180,14 @@ for id in "${CASES[@]}"; do
 
   set +e
   BASE_URL="${BASE_URL}" \
+  PAYMOCK_URL="${PAYMOCK_URL}" \
   CONCERT_ID="${CONCERT_ID}" \
   ZONE_ID="${ZONE_ID}" \
   SEAT_LABELS="${SEAT_LABELS}" \
+  ZONE_SEATS_FILE="${ZONE_SEATS_FILE}" \
+  SEATED_ZONE_NAME="${SEATED_ZONE_NAME}" \
   K6_SESSIONS_FILE="${K6_SESSIONS_FILE}" \
+  ENABLE_BROWSER_PROBE="${ENABLE_BROWSER_PROBE}" \
   K6_ALLOW_HIGH_LOAD="true" \
   K6_ALLOW_DEPLOYED_TARGET="${ALLOW_DEPLOYED}" \
   K6_WEB_DASHBOARD="true" \

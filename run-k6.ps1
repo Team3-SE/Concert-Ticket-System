@@ -1,27 +1,32 @@
-﻿# run-k6.ps1 - สคริปต์สำหรับรัน k6 Performance Tests (PERF-002 ถึง PERF-009) บน Windows PowerShell
+﻿# run-k6.ps1 - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-006 ตาม V1.5.0) บน Windows PowerShell
 #
 # ตัวอย่างการใช้งาน:
-#   .\run-k6.ps1 -Cases 002,004
-#   .\run-k6.ps1 -Cases 002,004,009 -RefreshSessions -RunNo 2
-#   .\run-k6.ps1 -Cases ready
+#   .\run-k6.ps1 -Cases 001
+#   .\run-k6.ps1 -Cases 003,004 -RefreshSessions -RunNo 1
+#   .\run-k6.ps1 -Cases all -EnableBrowserProbe
 
 param(
-    [string]$BaseUrl = "http://10.80.7.17:9171",
-    [int]$ConcertId = 16,
-    [int]$ZoneId = 50,
+    [string]$BaseUrl = "http://dekdee2.informatics.buu.ac.th:9171",
+    [string]$PaymockUrl = "",
+    [int]$ConcertId = 14,
+    [int]$ZoneId = 40,
     [int]$RunNo = 1,
     [string]$SessionsFile = "k6-sessions.json",
+    [string]$ZoneSeatsFile = "k6-zone-seats.json",
     [string[]]$Cases = @("001"),
-    [switch]$RefreshSessions
+    [switch]$RefreshSessions,
+    [switch]$EnableBrowserProbe
 )
 
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force -Path "reports" | Out-Null
 
-if ($Cases.Count -eq 1 -and $Cases[0] -eq "ready") {
-    $Cases = @("001", "002", "003", "004", "005", "006", "007")
-} elseif ($Cases.Count -eq 1 -and $Cases[0] -eq "all") {
-    $Cases = @("001", "002", "003", "004", "005", "006", "007")
+if (-not $PaymockUrl) {
+    $PaymockUrl = if ($BaseUrl -match "dekdee2\.informatics\.buu\.ac\.th") { "http://dekdee2.informatics.buu.ac.th:8081" } else { "http://127.0.0.1:8081" }
+}
+
+if ($Cases.Count -eq 1 -and ($Cases[0] -eq "ready" -or $Cases[0] -eq "all")) {
+    $Cases = @("001", "002", "003", "004", "005", "006")
 }
 
 if ($RefreshSessions) {
@@ -29,48 +34,73 @@ if ($RefreshSessions) {
     python generate-sessions-http.py --base-url $BaseUrl --accounts-file performance_test_users.md --out $SessionsFile
 }
 
-if (-not $env:SEAT_LABELS) {
+$seatedZoneCount = 0
+$zone0SeatCount = 0
+$totalSeatCount = 0
+
+try {
     $bookingHtml = (Invoke-WebRequest -Uri "$($BaseUrl.TrimEnd('/'))/booking?concert_id=$ConcertId" -UseBasicParsing -TimeoutSec 10).Content
     $match = [regex]::Match($bookingHtml, 'const dbZones = (\[.*?\]);')
     if ($match.Success) {
         $zones = $match.Groups[1].Value | ConvertFrom-Json
-        $zone = $zones | Where-Object { [int]$_.zone_id -eq $ZoneId } | Select-Object -First 1
-        if ($zone) {
-            $unavail = @($zone.occupied) + @($zone.pending)
+        $pools = @()
+        foreach ($z in $zones) {
+            if ($z.zone_type -eq "STANDING") { continue }
+            $unavail = @($z.occupied) + @($z.pending)
             $avail = New-Object System.Collections.Generic.List[string]
-            foreach ($r in $zone.rows) {
-                foreach ($c in $zone.columns) {
+            foreach ($r in $z.rows) {
+                foreach ($c in $z.columns) {
                     $label = "$r$c"
                     if ($unavail -notcontains $label) {
                         $avail.Add($label)
                     }
                 }
             }
-            $env:SEAT_LABELS = ($avail -join ",")
+            if ($avail.Count -gt 0) {
+                $pools += [PSCustomObject]@{
+                    zoneId   = [int]$z.zone_id
+                    zoneName = [string]$z.name
+                    seats    = $avail.ToArray()
+                }
+            }
+        }
+        $pools = $pools | Sort-Object @{Expression = { if ($_.zoneId -eq $ZoneId) { 0 } else { 1 } }}, @{Expression = { -$_.seats.Count }}
+        $pools | ConvertTo-Json -Depth 4 -Compress | Set-Content -Path $ZoneSeatsFile -Encoding UTF8
+        $seatedZoneCount = $pools.Count
+        if ($seatedZoneCount -gt 0) {
+            $zone0SeatCount = $pools[0].seats.Count
+            $totalSeatCount = ($pools | ForEach-Object { $_.seats.Count } | Measure-Object -Sum).Sum
+            if (-not $env:SEAT_LABELS) { $env:SEAT_LABELS = ($pools[0].seats -join ",") }
+            $env:SEATED_ZONE_NAME = $pools[0].zoneName
         }
     }
+} catch {
+    Write-Host "[WARN] ไม่สามารถดึงผังโซนจาก $BaseUrl ได้อัตโนมัติ: $_" -ForegroundColor Yellow
 }
 
 $sessionCount = 0
 if (Test-Path $SessionsFile) {
     $sessionCount = (Get-Content $SessionsFile -Raw | ConvertFrom-Json).Count
 }
-$seatCount = if ($env:SEAT_LABELS) { ($env:SEAT_LABELS -split ",").Count } else { 0 }
 
 $env:BASE_URL = $BaseUrl
+$env:PAYMOCK_URL = $PaymockUrl
 $env:CONCERT_ID = "$ConcertId"
 $env:ZONE_ID = "$ZoneId"
+$env:ZONE_SEATS_FILE = $ZoneSeatsFile
 $env:K6_SESSIONS_FILE = $SessionsFile
+$env:ENABLE_BROWSER_PROBE = if ($EnableBrowserProbe) { "true" } else { "false" }
 $env:K6_ALLOW_HIGH_LOAD = "true"
-$env:K6_ALLOW_DEPLOYED_TARGET = if ($BaseUrl -match "10\.80\.7\.17") { "true" } else { "false" }
+$env:K6_ALLOW_DEPLOYED_TARGET = if ($BaseUrl -match "dekdee2\.informatics\.buu\.ac\.th") { "true" } else { "false" }
 $env:K6_WEB_DASHBOARD = "true"
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "k6 Runner (Run #$RunNo)" -ForegroundColor Cyan
-Write-Host "Target      : $BaseUrl" -ForegroundColor Cyan
-Write-Host "Concert/Zone: CONCERT_ID=$ConcertId, ZONE_ID=$ZoneId (Available seats: $seatCount)" -ForegroundColor Cyan
-Write-Host "Sessions    : $SessionsFile ($sessionCount sessions)" -ForegroundColor Cyan
-Write-Host "Cases       : $($Cases -join ', ')" -ForegroundColor Cyan
+Write-Host "Target       : $BaseUrl | PayMock: $PaymockUrl" -ForegroundColor Cyan
+Write-Host "Concert/Zone : CONCERT_ID=$ConcertId, ZONE_ID=$ZoneId (Zones: $seatedZoneCount, Zone0: $zone0SeatCount, Total: $totalSeatCount)" -ForegroundColor Cyan
+Write-Host "Sessions     : $SessionsFile ($sessionCount sessions)" -ForegroundColor Cyan
+Write-Host "Browser Probe: $($env:ENABLE_BROWSER_PROBE)" -ForegroundColor Cyan
+Write-Host "Cases        : $($Cases -join ', ')" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
 foreach ($rawId in $Cases) {
@@ -83,16 +113,24 @@ foreach ($rawId in $Cases) {
         continue
     }
 
-    if ($id -eq "004" -and ($sessionCount -lt 200 -or $seatCount -lt 50)) {
-        Write-Host "[SKIP] $caseName ต้องใช้ >= 200 sessions (มี $sessionCount) และ >= 50 seats (มี $seatCount)" -ForegroundColor Yellow
+    if ($id -eq "001" -and ($sessionCount -lt 200 -or $totalSeatCount -lt 200)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 200 sessions ($sessionCount) และ >= 200 seats ($totalSeatCount)" -ForegroundColor Yellow
         continue
     }
-    if ($id -eq "006" -and ($sessionCount -lt 200 -or $seatCount -lt 200)) {
-        Write-Host "[SKIP] $caseName ต้องใช้ >= 200 sessions (มี $sessionCount) และ >= 200 seats (มี $seatCount)" -ForegroundColor Yellow
+    if ($id -eq "002" -and ($sessionCount -lt 3000 -or $totalSeatCount -lt 3000)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 3000 sessions ($sessionCount) และ >= 3000 seats ($totalSeatCount)" -ForegroundColor Yellow
         continue
     }
-    if ($id -eq "007" -and ($sessionCount -lt 3000 -or $seatCount -lt 3000)) {
-        Write-Host "[SKIP] $caseName ต้องใช้ >= 3000 sessions (มี $sessionCount) และ >= 3000 seats (มี $seatCount)" -ForegroundColor Yellow
+    if (($id -eq "003" -or $id -eq "004") -and ($sessionCount -lt 200 -or $zone0SeatCount -lt 800)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 200 sessions ($sessionCount) และ >= 800 seats ในโซนหลัก ($zone0SeatCount)" -ForegroundColor Yellow
+        continue
+    }
+    if ($id -eq "005" -and ($sessionCount -lt 400 -or $seatedZoneCount -lt 2 -or $totalSeatCount -lt 1600)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 400 sessions ($sessionCount), >= 2 โซน ($seatedZoneCount) และ >= 1600 seats ($totalSeatCount)" -ForegroundColor Yellow
+        continue
+    }
+    if ($id -eq "006" -and ($sessionCount -lt 1000 -or $seatedZoneCount -lt 3 -or $totalSeatCount -lt 4000)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 1000 sessions ($sessionCount), >= 3 โซน ($seatedZoneCount) และ >= 4000 seats ($totalSeatCount)" -ForegroundColor Yellow
         continue
     }
 
