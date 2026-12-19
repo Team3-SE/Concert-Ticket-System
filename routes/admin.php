@@ -11,7 +11,6 @@
  *   admin.audit-logs.index (ประวัติการใช้งาน), admin.organizations.index (จัดการองค์กร)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
  * Updated : 08/12/2569 67160434 จิตฏิยากร โสภา
  */
 

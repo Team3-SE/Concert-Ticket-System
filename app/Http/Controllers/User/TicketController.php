@@ -5,8 +5,7 @@
  * สร้างและดึงข้อมูลบัตร (E-Ticket) ของคำสั่งซื้อ
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 18/20.2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 11/12/2569 67160304 ลลนา ด่านประสิทธิ์ (ย้าย findLastTicketSequence() ไปใช้ TicketCodeGenerator)
+ * Updated : 11/12/2569 67160304 ลลนา ด่านประสิทธิ์
  */
 
 namespace App\Http\Controllers\User;

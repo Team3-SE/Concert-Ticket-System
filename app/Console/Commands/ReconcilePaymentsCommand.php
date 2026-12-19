@@ -5,8 +5,7 @@
  * ตรวจความพยายามชำระเงิน (payment_attempt) ที่ค้าง PENDING กับ PayMock (กรณี webhook หาย/ล่าช้า) แล้วปรับสถานะ
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
- * Updated : 20/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ตรวจ payment_attempt แทน payment)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Console\Commands;

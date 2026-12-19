@@ -5,7 +5,7 @@
  * ประวัติการใช้งานระบบ (ตาราง audit_log)
  * Author :
  * Created :
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม AuditLog::record())
+ * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 namespace App\Models;
