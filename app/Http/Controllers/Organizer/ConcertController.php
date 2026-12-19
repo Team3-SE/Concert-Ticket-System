@@ -2,21 +2,23 @@
 
 /**
  * ConcertController
- * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงหน้าจอตรวจสอบรายละเอียดคอนเสิร์ต ผังที่นั่ง และรายงานยอดขาย
+ * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงการสร้างคอนเสิร์ต ตรวจสอบรายละเอียด ผังที่นั่ง และรายงานยอดขาย
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
  */
 
 namespace App\Http\Controllers\Organizer;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Organizer\StoreConcertRequest;
 use App\Models\Concert;
 use App\Models\Seat;
 use App\Models\Ticket;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
 use App\Services\SeatLockService;
+use App\Services\ConcertCreationService;
 use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -25,9 +27,93 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use RuntimeException;
 
 class ConcertController extends Controller
 {
+    /**
+     * ขอบเขตหมายเลขขั้นตอนของฟอร์มสร้างคอนเสิร์ตและรหัสองค์กรขั้นต่ำ
+     */
+    private const MIN_ORGANIZATION_ID = 1;
+
+    private const FORM_STEP_INFO = 1;
+
+    private const FORM_STEP_SEATING = 2;
+
+    private const FORM_STEP_SALE = 3;
+
+    /**
+     * create()
+     * แสดงหน้าแบบฟอร์มสร้างคอนเสิร์ตใหม่ 3 ขั้นตอนสำหรับผู้จัดงาน
+     *
+     * @return View หน้าจอฟอร์มสร้างคอนเสิร์ตใหม่
+     */
+    public function create(): View
+    {
+        $organizationId = (int) Auth::user()->u_organization_id;
+
+        abort_if($organizationId < self::MIN_ORGANIZATION_ID, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        $requestedStep = (int) old('_active_step', self::FORM_STEP_INFO);
+        $initialStep = min(self::FORM_STEP_SALE, max(self::FORM_STEP_INFO, $requestedStep));
+
+        return view('organizer.concerts.create', [
+            'mode' => 'create',
+            'concert' => null,
+            'steps' => $this->getConcertFormSteps(),
+            'initialStep' => $initialStep,
+            'initialZones' => (string) old('zones_json', '[]'),
+        ]);
+    }
+
+    /**
+     * store($request, $concertCreationService)
+     * ตรวจสอบและบันทึกคอนเสิร์ตใหม่พร้อมโซนและผังที่นั่งลงฐานข้อมูล
+     *
+     * @param  StoreConcertRequest  $request  คำขอที่ผ่านการตรวจสอบความถูกต้องของข้อมูลแล้ว
+     * @param  ConcertCreationService  $concertCreationService  บริการสำหรับบันทึกคอนเสิร์ต โซน และที่นั่ง
+     * @return RedirectResponse เปลี่ยนเส้นทางกลับไปยังหน้ารายการคอนเสิร์ตหรือหน้าเดิมพร้อมข้อผิดพลาด
+     */
+    public function store(StoreConcertRequest $request, ConcertCreationService $concertCreationService): RedirectResponse
+    {
+        $organizationId = (int) Auth::user()->u_organization_id;
+
+        abort_if($organizationId < self::MIN_ORGANIZATION_ID, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        try {
+            $concertCreationService->createConcert(
+                $organizationId,
+                $request->validated(),
+                $request->getValidatedZones(),
+                $request->file('poster'),
+                $request->file('seat_map')
+            );
+        } catch (RuntimeException) {
+            return back()
+                ->withInput()
+                ->withErrors(['concert' => 'ไม่สามารถสร้างคอนเสิร์ตได้ กรุณาลองใหม่อีกครั้ง']);
+        }
+
+        return redirect()
+            ->route('organizer.concerts.index')
+            ->with('status', 'สร้างคอนเสิร์ตเรียบร้อยแล้ว');
+    }
+
+    /**
+     * getConcertFormSteps()
+     * สร้างรายการขั้นตอน 3 ขั้นสำหรับแถบนำทางของฟอร์มสร้างคอนเสิร์ต
+     *
+     * @return array<int, array{step: int, label: string}> รายการขั้นตอนของฟอร์ม
+     */
+    private function getConcertFormSteps(): array
+    {
+        return [
+            ['step' => self::FORM_STEP_INFO, 'label' => 'สร้างคอนเสิร์ตใหม่'],
+            ['step' => self::FORM_STEP_SEATING, 'label' => 'ตั้งค่าที่นั่งและราคาตั๋ว'],
+            ['step' => self::FORM_STEP_SALE, 'label' => 'ตั้งค่าการจำหน่ายและข้อจำกัดการขาย'],
+        ];
+    }
+
     /**
      * จำนวนที่นั่งสูงสุดต่อแถวก่อนสลับการแสดงผลเป็นแบบเรียงซ้อน (Stacked Layout)
      */

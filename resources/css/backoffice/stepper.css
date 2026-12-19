@@ -1,0 +1,12 @@
+/*
+* stepper.css
+* สไตล์แถบขั้นตอน 1-2-3 กลางของระบบหลังบ้าน
+* Author: 67160298 พิชัย ทองพงษ์พันธ์
+* Created: 04/12/2569
+* Updated: 04/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+*/
+.bo-stepper__list { display: flex; gap: 16px; list-style: none; padding: 0; margin: 0 0 20px; }
+.bo-stepper__trigger { display: flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; padding: 8px 12px; border-radius: 8px; }
+.bo-stepper__circle { width: 28px; height: 28px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #e2e8f0; font-weight: 600; }
+.bo-stepper__item.is-active .bo-stepper__circle { background: var(--bo-orange, #ea580c); color: #ffffff; }
+.bo-stepper__item.is-completed .bo-stepper__circle { background: var(--bo-navy, #1e3a8a); color: #ffffff; }

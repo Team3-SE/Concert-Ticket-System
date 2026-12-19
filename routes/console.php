@@ -25,6 +25,5 @@ Schedule::call(fn () => \App\Models\Booking::releaseExpired())->everyFiveSeconds
 // ตรวจทุก 5 วินาที แล้วยกเลิกการจองที่ล็อกหลุดและยังไม่ได้กดชำระเงิน
 Schedule::call(fn () => \App\Models\Booking::releaseAbandoned())->everyFiveSeconds()->name('release-abandoned-bookings');
 Schedule::call(fn () => \App\Services\SeatRealtime::flushPendingStats())->everyTenSeconds()->name('flush-pending-realtime-stats');
-
 // ตรวจรายการชำระเงินที่ค้างรอยืนยันกับ PayMock ทุกนาที (กรณี webhook หาย) — ไม่ตั้งค่า PAYMOCK_URL = ข้ามเอง
 Schedule::command('payments:reconcile')->everyMinute()->withoutOverlapping()->name('reconcile-payments');

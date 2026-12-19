@@ -38,6 +38,9 @@ class Concert extends Model
     public const STATUS_SALE_CLOSED = 'SALE_CLOSED';
     // เสร็จสิ้น (เก็บใน DB ได้ แต่ระบบคำนวณจากวันแสดงด้วย)
     public const STATUS_COMPLETED = 'COMPLETED';
+    public const SALE_MODE_UNPUBLISHED = 'unpublished';
+    public const SALE_MODE_NOW = 'now';
+    public const SALE_MODE_SCHEDULED = 'scheduled';
     // บัตรหมด คำนวณจากบัตรคงเหลือเท่านั้น ไม่เก็บใน concert.status (ใช้เป็นค่าแสดงผลเท่านั้น)
     public const DISPLAY_SOLD_OUT = 'SOLD_OUT';
 
@@ -107,6 +110,7 @@ class Concert extends Model
      *
      * @param string $concertCode รหัสคอนเสิร์ต
      * @return string ข้อความตามที่อธิบายข้างต้น
+     * @throws \RuntimeException เมื่อรหัสคอนเสิร์ตไม่ตรงรูปแบบ Public Code
      */
     public static function normalizePublicCode(string $concertCode): string
     {

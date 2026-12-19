@@ -28,3 +28,28 @@ import './organizer/buyers.js';      // รายการผู้ซื้อ�
 import './admin/users.js';           // จัดการผู้ใช้
 import './admin/anomaly-report.js';  // รายการความผิดปกติ
 import './admin/check-booking.js';   // ตรวจสอบการจอง
+import './backoffice/stepper.js';
+import './backoffice/image-dropzone.js';
+import './backoffice/rich-text-editor.js';
+import './backoffice/confirm-dialog.js';
+import './backoffice/seat-row-labels.js';
+import './backoffice/seat-matrix.js';
+import './organizer/concert-form.js';
+
+// admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
+import './admin/users.js';           // จัดการผู้ใช้
+
+function dismissSuccessAlerts() {
+  document.querySelectorAll('.bo-alert--ok[role="status"]').forEach((alertElement) => {
+    window.setTimeout(() => {
+      alertElement.classList.add('is-fading');
+      window.setTimeout(() => alertElement.remove(), 250);
+    }, 4000);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', dismissSuccessAlerts, { once: true });
+} else {
+  dismissSuccessAlerts();
+}

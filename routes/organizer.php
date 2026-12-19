@@ -4,9 +4,8 @@
  * routes/organizer.php
  * หลังบ้านของ Organizer: ทุก route ขึ้นต้น /organizer ชื่อขึ้นต้น organizer. ต้อง login และ role = ORGANIZER
  * Author : 67160292 ธีรเมธ พลสาย
- * Created : 27/10/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา (เพิ่ม route รายการผู้ซื้อตั๋ว)
+ * Created : 27/10/256
+ * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
  */
 
 /*
@@ -50,6 +49,8 @@ Route::prefix('organizer')
 
         // จัดการคอนเสิร์ต
         Route::get('/concerts', [ConcertManagementController::class, 'index'])->name('concerts.index');
+        Route::get('/concerts/create', [ConcertController::class, 'create'])->name('concerts.create');
+        Route::post('/concerts', [ConcertController::class, 'store'])->name('concerts.store');
         Route::get('/concerts/suggest', [ConcertManagementController::class, 'suggest'])->name('concerts.suggest');
         Route::get('/concerts/{concertId}/edit', [ConcertManagementController::class, 'edit'])
             ->whereNumber('concertId')

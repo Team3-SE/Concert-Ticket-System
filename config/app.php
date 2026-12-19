@@ -66,7 +66,7 @@ return [
     */
 
     // ใช้เวลาประเทศไทยตาม APP_TIMEZONE ใน .env (Asia/Bangkok)
-    'timezone' => env('APP_TIMEZONE', 'UTC'),
+    'timezone' => env('APP_TIMEZONE', 'Asia/Bangkok'),
 
     /*
     |--------------------------------------------------------------------------
