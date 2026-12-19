@@ -3,7 +3,7 @@
  * ส่วนแบบฟอร์มสร้างคอนเสิร์ต 3 ขั้นตอนฝั่ง Organizer
  * @Author 67160308 สิรวิชญ์ สุภาผล
  * @Create Date 07/12/2569
- * @Update Date 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+ * @Update Date 20/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @php
     $mode = $mode ?? 'create';
@@ -109,6 +109,7 @@
                     class="bo-btn bo-btn--primary"
                     data-btn-submit
                     data-confirm="true"
+                    data-confirm-target="concertFormConfirm"
                     data-confirm-title="ยืนยันการบันทึกข้อมูล"
                     data-confirm-message="ข้อมูลของคอนเสิร์ตนี้จะถูกบันทึก"
                     data-confirm-label="ยืนยัน"
@@ -120,5 +121,11 @@
         </div>
     </form>
 
-    @include('partials.backoffice.confirm-dialog')
+    @include('partials.backoffice.confirm-dialog', [
+        'id' => 'concertFormConfirm',
+        'title' => 'ยืนยันการบันทึกข้อมูล',
+        'message' => 'ข้อมูลของคอนเสิร์ตนี้จะถูกบันทึก',
+        'confirmText' => 'ยืนยัน',
+        'cancelText' => 'ยกเลิก',
+    ])
 </div>

@@ -4,7 +4,7 @@
  * แต่ละไฟล์ตรวจเองว่าหน้านั้นมี element ที่ต้องใช้ไหม (ฝั่ง User ใช้ user.js)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 09/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 import './backoffice/layout.js';      // เปิด/ปิด sidebar บนมือถือ/แท็บเล็ต
@@ -12,6 +12,11 @@ import './backoffice/select.js';      // ช่องเลือก dropdown �
 import './backoffice/modal.js';       // popup ใหญ่กลาง (data-modal-open / data-modal-close)
 import './backoffice/confirm-dialog.js'; // popup ยืนยัน/แจ้งผลกลาง
 import './backoffice/seat-map.js';    // ผังที่นั่งแสดงสถานะ + โหมดเลือกที่นั่ง
+import './backoffice/stepper.js';     // ขั้นตอนของฟอร์มหลายหน้า
+import './backoffice/image-dropzone.js';
+import './backoffice/rich-text-editor.js';
+import './backoffice/seat-row-labels.js';
+import './backoffice/seat-matrix.js';  // ตั้งผังที่นั่งตอนสร้างโซน
 import './shared/dropdown.js';        // เมนู dropdown (เมนูออกจากระบบของ Staff, ตัวกรองต่าง ๆ)
 import './shared/pagination.js';      // ปุ่ม "…" ในตัวแบ่งหน้า
 import './shared/password-toggle.js'; // ปุ่มรูปตาแสดง/ซ่อนรหัสผ่าน
@@ -23,21 +28,12 @@ import './user/concert-search.js';   // ช่องค้นหาและร�
 import './organizer/dashboard.js';   // แผงควบคุม
 import './organizer/concert-management.js';
 import './organizer/buyers.js';      // รายการผู้ซื้อตั๋ว + ออกตั๋วใหม่
+import './organizer/concert-form.js'; // ฟอร์มสร้างคอนเสิร์ต
 
 // admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
 import './admin/users.js';           // จัดการผู้ใช้
 import './admin/anomaly-report.js';  // รายการความผิดปกติ
 import './admin/check-booking.js';   // ตรวจสอบการจอง
-import './backoffice/stepper.js';
-import './backoffice/image-dropzone.js';
-import './backoffice/rich-text-editor.js';
-import './backoffice/confirm-dialog.js';
-import './backoffice/seat-row-labels.js';
-import './backoffice/seat-matrix.js';
-import './organizer/concert-form.js';
-
-// admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
-import './admin/users.js';           // จัดการผู้ใช้
 
 function dismissSuccessAlerts() {
   document.querySelectorAll('.bo-alert--ok[role="status"]').forEach((alertElement) => {

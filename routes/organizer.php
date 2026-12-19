@@ -4,8 +4,8 @@
  * routes/organizer.php
  * หลังบ้านของ Organizer: ทุก route ขึ้นต้น /organizer ชื่อขึ้นต้น organizer. ต้อง login และ role = ORGANIZER
  * Author : 67160292 ธีรเมธ พลสาย
- * Created : 27/10/256
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ * Created : 27/10/2569
+ * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*

@@ -5,7 +5,7 @@
  * ใช้กับ : partials/backoffice/filter-bar.blade.php, organizer/buyers/*
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 .bo .bo-select{position:relative;z-index:10;flex:none;}
@@ -48,10 +48,3 @@
   .bo .bo-select,.bo .bo-select__toggle{width:100%;}
   .bo .bo-select__menu{left:0;right:auto;}
 }
-* select.css
-* สไตล์ dropdown .bo-select กลางของระบบหลังบ้าน
-* Author: 67160298 พิชัย ทองพงษ์พันธ์
-* Created: 04/12/2569
-* Updated: 04/12/2569 67160298 พิชัย ทองพงษ์พันธ์
-*/
-.bo-select { width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background-color: #ffffff; }
