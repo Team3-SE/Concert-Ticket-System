@@ -83,7 +83,9 @@ class UserController extends Controller
         ]);
 
         if (!Hash::check($request->current_password, $user->password_hash)) {
-            abort(422, 'รหัสผ่านปัจจุบันไม่ถูกต้อง');
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'current_password' => 'รหัสผ่านปัจจุบันไม่ถูกต้อง',
+            ]);
         }
 
         $user->update(['password_hash' => Hash::make($request->new_password)]);

@@ -14,7 +14,7 @@
  *   - role:GUEST,USER = ลูกค้าและคนที่ยังไม่ login เท่านั้น (Organizer/Admin/Staff ถูกพากลับหน้าแรกของ role ตัวเอง)
  *   - role:GUEST = เฉพาะคนที่ยังไม่ login (หน้าต่างลืมรหัสผ่าน)
  * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (เพิ่ม route สถานะที่นั่งสำหรับ Real-time)
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 use App\Http\Controllers\AuthController;

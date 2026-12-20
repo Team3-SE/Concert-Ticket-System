@@ -4,6 +4,7 @@
  * ใช้กับ : partials/backoffice/modal.blade.php, partials/backoffice/confirm-dialog.blade.php
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 .bo .bo-modal{
@@ -31,6 +32,8 @@
   text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,color .15s;
 }
 .bo .bo-btn:focus-visible{outline:2px solid var(--bo-focus);outline-offset:2px;}
+/* ปุ่มที่ใส่ attribute hidden ต้องซ่อนจริง (display ของ .bo-btn แรงกว่า hidden ของเบราว์เซอร์) */
+.bo .bo-btn[hidden]{display:none;}
 .bo .bo-btn--secondary{background:#e4e9f4;color:var(--bo-text-secondary);}
 .bo .bo-btn--secondary:hover{background:#d7deec;}
 .bo .bo-btn--primary{background:#153c7a;color:var(--bo-white);}
