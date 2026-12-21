@@ -29,6 +29,7 @@ import './organizer/dashboard.js';   // แผงควบคุม
 import './organizer/concert-management.js';
 import './organizer/buyers.js';      // รายการผู้ซื้อตั๋ว + ออกตั๋วใหม่
 import './organizer/concert-form.js'; // ฟอร์มสร้างคอนเสิร์ต
+import './organizer/staff.js';
 
 // admin/       views/admin/*       (เพิ่ม import ของหน้า Admin ตรงนี้)
 import './admin/users.js';           // จัดการผู้ใช้

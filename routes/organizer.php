@@ -25,6 +25,8 @@ use App\Http\Controllers\Organizer\ConcertManagementController;
 use App\Http\Controllers\Organizer\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Organizer\StaffManagementController;
+use App\Http\Controllers\Organizer\StaffController;
 
 Route::prefix('organizer')
     ->name('organizer.')
@@ -86,4 +88,26 @@ Route::prefix('organizer')
         Route::post('/buyers/tickets/{ticketId}/reissue', [BuyerController::class, 'reissue'])
             ->whereNumber('ticketId')
             ->name('buyers.tickets.reissue');
+
+        // จัดการเจ้าหน้าที่ (Staff Management)
+        Route::get('/staff', [StaffManagementController::class, 'index'])
+            ->name('staff.index');
+
+        Route::post('/staff', [StaffManagementController::class, 'store'])
+            ->middleware('throttle:5,1')
+            ->name('staff.store');
+
+        Route::patch('/staff/{staff}/status', [StaffManagementController::class, 'updateStatus'])
+            ->whereNumber('staff')
+            ->name('staff.status');
+
+        Route::patch('/staff/{staff}/password', [StaffManagementController::class, 'resetPassword'])
+            ->whereNumber('staff')
+            ->middleware('throttle:5,1')
+            ->name('staff.password');
+
+        // กำหนดสิทธิ์เข้าถึงคอนเสิร์ตให้ Staff
+        Route::put('/staff/{staffId}/concerts', [StaffController::class, 'updateConcerts'])
+            ->whereNumber('staffId')
+            ->name('staff.concerts.update');
     });
