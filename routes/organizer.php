@@ -5,7 +5,7 @@
  * หลังบ้านของ Organizer: ทุก route ขึ้นต้น /organizer ชื่อขึ้นต้น organizer. ต้อง login และ role = ORGANIZER
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 21/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -25,7 +25,6 @@ use App\Http\Controllers\Organizer\ConcertManagementController;
 use App\Http\Controllers\Organizer\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Organizer\StaffManagementController;
 use App\Http\Controllers\Organizer\StaffController;
 
 Route::prefix('organizer')
@@ -90,19 +89,19 @@ Route::prefix('organizer')
             ->name('buyers.tickets.reissue');
 
         // จัดการเจ้าหน้าที่ (Staff Management)
-        Route::get('/staff', [StaffManagementController::class, 'index'])
+        Route::get('/staff', [StaffController::class, 'index'])
             ->name('staff.index');
 
-        Route::post('/staff', [StaffManagementController::class, 'store'])
+        Route::post('/staff', [StaffController::class, 'store'])
             ->middleware('throttle:5,1')
             ->name('staff.store');
 
-        Route::patch('/staff/{staff}/status', [StaffManagementController::class, 'updateStatus'])
-            ->whereNumber('staff')
+        Route::patch('/staff/{staffId}/status', [StaffController::class, 'updateStatus'])
+            ->whereNumber('staffId')
             ->name('staff.status');
 
-        Route::patch('/staff/{staff}/password', [StaffManagementController::class, 'resetPassword'])
-            ->whereNumber('staff')
+        Route::patch('/staff/{staffId}/password', [StaffController::class, 'resetPassword'])
+            ->whereNumber('staffId')
             ->middleware('throttle:5,1')
             ->name('staff.password');
 

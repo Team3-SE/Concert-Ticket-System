@@ -5,8 +5,7 @@
  * จัดการหน้าเจ้าหน้าที่ของ Organizer ได้แก่ ดูรายการ เพิ่มบัญชี กำหนดคอนเสิร์ต รีเซ็ตรหัสผ่าน และระงับบัญชี
  * Author : 67160440 ณิชาภัทร ขุนทอง
  * Created : 09/12/2569
- * Updated : 09/12/2569 67160440 ณิชาภัทร ขุนทอง
- * Updated : 13/12/2569 67160440 ณิชาภัทร ขุนทอง
+ * Updated : 21/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -37,33 +36,36 @@ class StaffController extends Controller
 
     /**
      * index(Request $request)
-     * แสดงรายการ Staff ขององค์กร พร้อมค้นหา กรองสถานะ และแบ่งหน้า
+     * แสดงรายการ Staff ขององค์กร (บัญชีที่สร้างล่าสุดขึ้นก่อน) พร้อมค้นหา กรองสถานะ และแบ่งหน้า
      *
-     * @param Request $request คำขอที่อาจมี q (คำค้น) และ status (all|active|banned)
-     * @return View หน้า organizer.staff.index
+     * @param Request $request คำขอที่อาจมี search (คำค้น) และ status (all|active|banned)
+     * @return View หน้า organizer.staff.index (staffs, filters, statusOptions, isFiltering, concertOptions)
      */
     public function index(Request $request): View
     {
         $organizationId = $request->user()->u_organization_id;
-        $keyword = trim((string) $request->query('q', ''));
+        $keyword = trim((string) $request->query('search', ''));
         $statusFilter = $this->normalizeStatusFilter((string) $request->query('status', self::STATUS_FILTER_ALL));
 
         $staffQuery = Staff::query()
             ->where('u_organization_id', $organizationId)
             ->with('concertAssignments.concert')
-            ->orderBy('username');
+            ->orderByDesc('u_id');
 
-        /* --- Start: Search by username or concert name --- */
+        /* --- Start: Search by name, username, email or concert name --- */
         if ($keyword !== '') {
             $likeKeyword = '%' . addcslashes($keyword, '\\%_') . '%';
             $staffQuery->where(function ($query) use ($likeKeyword) {
                 $query->where('username', 'like', $likeKeyword)
+                    ->orWhere('first_name', 'like', $likeKeyword)
+                    ->orWhere('last_name', 'like', $likeKeyword)
+                    ->orWhere('email', 'like', $likeKeyword)
                     ->orWhereHas('concertAssignments.concert', function ($concertQuery) use ($likeKeyword) {
                         $concertQuery->where('name', 'like', $likeKeyword);
                     });
             });
         }
-        /* --- End: Search by username or concert name --- */
+        /* --- End: Search by name, username, email or concert name --- */
 
         if ($statusFilter === self::STATUS_FILTER_ACTIVE) {
             $staffQuery->where('account_status', AppUser::STATUS_ACTIVE);
@@ -71,24 +73,31 @@ class StaffController extends Controller
             $staffQuery->where('account_status', AppUser::STATUS_BANNED);
         }
 
-        $staff = $staffQuery->paginate(self::PER_PAGE)->withQueryString();
+        $staffs = $staffQuery->paginate(self::PER_PAGE)->withQueryString();
 
         // คอนเสิร์ตทั้งหมดขององค์กรสำหรับ popup เลือกคอนเสิร์ต (Concert ใช้ SoftDeletes จึงไม่รวมที่ถูกลบ)
-        $concerts = Concert::query()
+        $concertOptions = Concert::query()
             ->where('c_organization_id', $organizationId)
             ->orderBy('event_datetime')
-            ->get();
+            ->get()
+            ->map(fn (Concert $concert) => [
+                'id' => $concert->c_id,
+                'name' => $concert->name ?? 'คอนเสิร์ต',
+                'date' => $concert->event_datetime?->format('d/m/Y') ?? '',
+            ])
+            ->all();
+
+        $selectedStatus = $statusFilter === self::STATUS_FILTER_ALL ? '' : $statusFilter;
 
         return view('organizer.staff.index', [
-            'staff' => $staff,
-            'concerts' => $concerts,
-            'keyword' => $keyword,
-            'statusFilter' => $statusFilter,
+            'staffs' => $staffs,
+            'filters' => ['search' => $keyword, 'status' => $selectedStatus],
             'statusOptions' => [
-                self::STATUS_FILTER_ALL => 'สถานะทั้งหมด',
                 self::STATUS_FILTER_ACTIVE => 'ปกติ',
                 self::STATUS_FILTER_BANNED => 'ถูกระงับบัญชี',
             ],
+            'isFiltering' => $keyword !== '' || $selectedStatus !== '',
+            'concertOptions' => $concertOptions,
         ]);
     }
 
@@ -199,11 +208,11 @@ class StaffController extends Controller
      * redirectWithSuccess($message)
      * redirect กลับหน้ารายการ Staff พร้อมข้อความสำเร็จ
      *
-     * @param string $message ข้อความสำเร็จที่แสดงใน .bo-alert--ok
+     * @param string $message ข้อความสำเร็จที่แสดงใน .bo-alert--ok ของ layouts.backoffice
      * @return RedirectResponse การ redirect ไป organizer.staff.index
      */
     private function redirectWithSuccess(string $message): RedirectResponse
     {
-        return redirect()->route('organizer.staff.index')->with('success', $message);
+        return redirect()->route('organizer.staff.index')->with('status', $message);
     }
 }

@@ -1,264 +1,146 @@
 /**
  * resources/js/organizer/staff.js
- * ควบคุมการเปิด/ปิด dialog, ดรอปดาวน์สถานะ และเมนูจัดการบัญชีในหน้าจัดการเจ้าหน้าที่
+ * หน้าจัดการเจ้าหน้าที่ของ Organizer: จัดตำแหน่งเมนูจัดการบัญชี, popup เลือกคอนเสิร์ต และเปิด popup ค้างไว้เมื่อบันทึกไม่ผ่าน
  * Author : 67160438 ณัฐชา ยวญเจริญ
  * Created : 5/12/2569
- * Updated : 11/12/2569 67160438 ณัฐชา ยวญเจริญ
+ * Updated : 21/12/2569 67160292 ธีรเมธ พลสาย
  */
 
-const initializeStaffPage = () => {
-  const openDialog = (dialog) => {
-    if (!(dialog instanceof HTMLDialogElement)) return;
-    if (!dialog.open) dialog.showModal();
-  };
+/*
+ * ส่วนที่ใช้ไฟล์กลางอยู่แล้ว (ไม่ต้องเขียนซ้ำในไฟล์นี้):
+ * - เปิด/ปิด popup: backoffice/modal.js (data-modal-open / data-modal-close)
+ * - ตัวกรองสถานะ: partials/backoffice/filter-bar + backoffice/select.js
+ * - เปิด/ปิดเมนูจัดการบัญชี: shared/dropdown.js (data-dropdown)
+ * - ถามยืนยันก่อนระงับ/ปลดระงับบัญชี: backoffice/confirm-dialog.js (data-confirm)
+ * - ปุ่มรูปตาแสดง/ซ่อนรหัสผ่าน: shared/password-toggle.js (data-toggle-password)
+ */
 
-  const closeDialog = (dialog) => {
-    if (!(dialog instanceof HTMLDialogElement)) return;
-    if (dialog.open) dialog.close();
-  };
+import { openModal, closeModal } from '../backoffice/modal.js';
 
-  // ดรอปดาวน์ตัวกรองสถานะ
-  const filterForm = document.querySelector('[data-staff-filter-form]');
-  const statusDropdown = document.querySelector('[data-staff-page] [data-dropdown]');
-  const statusToggle = statusDropdown?.querySelector('[data-dropdown-toggle]');
-  const statusMenu = statusDropdown?.querySelector('[data-dropdown-menu]');
-  const statusInput = filterForm?.querySelector('[data-status-input]');
-  const statusLabel = statusToggle?.querySelector('[data-status-label]');
+const MENU_GAP = 6;
+const VIEWPORT_PADDING = 12;
 
-  const closeStatusDropdown = () => {
-    if (!statusMenu || !statusToggle) return;
-    statusMenu.hidden = true;
-    statusToggle.setAttribute('aria-expanded', 'false');
-  };
+/**
+ * positionRowMenu(wrap)
+ * วางเมนูจัดการบัญชี (position: fixed) ใต้ปุ่ม ชิดขวา และไม่ให้ล้นจอ
+ * เมนูเป็น fixed เพราะตารางเลื่อนแนวนอนได้ ถ้าเป็น absolute เมนูของแถวล่าง ๆ จะถูกตัด
+ * param : wrap (element ที่มี data-staff-row-menu)
+ * return : -
+ */
+const positionRowMenu = (wrap) => {
+  const toggle = wrap.querySelector('[data-dropdown-toggle]');
+  const menu = wrap.querySelector('[data-dropdown-menu]');
+  if (!toggle || !menu || menu.hidden) return;
 
-  // เมนูจัดการบัญชีต่อแถว
-  const rowMenus = Array.from(document.querySelectorAll('.staff-row-menu'));
-  const rowTriggers = Array.from(document.querySelectorAll('[data-staff-menu-trigger]'));
+  const rect = toggle.getBoundingClientRect();
+  const top = Math.min(window.innerHeight - menu.offsetHeight - VIEWPORT_PADDING, rect.bottom + MENU_GAP);
+  menu.style.top = `${top}px`;
+  menu.style.left = `${Math.max(VIEWPORT_PADDING, rect.right - menu.offsetWidth)}px`;
+};
 
-  const closeRowMenus = () => {
-    rowMenus.forEach((menu) => {
-      menu.hidden = true;
-    });
-    rowTriggers.forEach((trigger) => {
-      trigger.setAttribute('aria-expanded', 'false');
-    });
-  };
-
-  if (statusDropdown && statusToggle && statusMenu && statusInput && filterForm) {
-    statusToggle.addEventListener('click', (event) => {
-      event.stopPropagation();
-      closeRowMenus();
-      const willOpen = statusMenu.hidden;
-      statusMenu.hidden = !willOpen;
-      statusToggle.setAttribute('aria-expanded', String(willOpen));
-    });
-
-    statusMenu.querySelectorAll('[data-status-value]').forEach((optionBtn) => {
-      optionBtn.addEventListener('click', () => {
-        const nextValue = optionBtn.getAttribute('data-status-value') ?? '';
-        statusInput.value = nextValue;
-        if (statusLabel) {
-          statusLabel.textContent = optionBtn.textContent.trim();
-        }
-        statusMenu.querySelectorAll('[data-status-value]').forEach((btn) => {
-          btn.classList.toggle('is-selected', btn === optionBtn);
-        });
-        closeStatusDropdown();
-        filterForm.submit();
-      });
-    });
-  }
-
-  rowTriggers.forEach((trigger) => {
-    trigger.addEventListener('click', (event) => {
-      event.stopPropagation();
-      closeStatusDropdown();
-
-      const menuId = trigger.getAttribute('data-menu-id');
-      const targetMenu = menuId ? document.getElementById(menuId) : null;
-      if (!targetMenu) return;
-
-      const wasOpen = !targetMenu.hidden;
-      closeRowMenus();
-      if (wasOpen) return;
-
-      const rect = trigger.getBoundingClientRect();
-      targetMenu.hidden = false;
-      targetMenu.style.top = `${Math.min(window.innerHeight - targetMenu.offsetHeight - 12, rect.bottom + 6)}px`;
-      targetMenu.style.left = `${Math.max(12, rect.right - targetMenu.offsetWidth)}px`;
-      trigger.setAttribute('aria-expanded', 'true');
-    });
+/**
+ * closeRowMenus()
+ * ปิดเมนูจัดการบัญชีทุกแถว (ใช้ตอนเลื่อนหน้า เพราะเมนู fixed จะไม่เลื่อนตามปุ่ม)
+ * return : -
+ */
+const closeRowMenus = () => {
+  document.querySelectorAll('[data-staff-row-menu]').forEach((wrap) => {
+    const menu = wrap.querySelector('[data-dropdown-menu]');
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    wrap.querySelector('[data-dropdown-toggle]')?.setAttribute('aria-expanded', 'false');
+    wrap.classList.remove('is-open');
   });
+};
 
-  // Dialog เพิ่ม Staff
-  const createDialog = document.querySelector('[data-staff-create-dialog]');
-  const createTrigger = document.querySelector('[data-staff-create-trigger]');
+/**
+ * initConcertPicker()
+ * popup เลือกคอนเสิร์ต: ตอนเปิดใส่ URL ของ Staff ที่เลือกและติ๊กคอนเสิร์ตที่มีสิทธิ์อยู่แล้ว, ค้นหา, เลือก/ล้างที่แสดงอยู่
+ * return : -
+ */
+const initConcertPicker = () => {
+  const dialog = document.querySelector('[data-concert-picker-dialog]');
+  const form = dialog?.querySelector('[data-concert-picker-form]');
+  if (!dialog || !form) return;
 
-  if (createDialog && createTrigger) {
-    createTrigger.addEventListener('click', () => {
-      closeStatusDropdown();
-      closeRowMenus();
-      openDialog(createDialog);
+  const searchInput = dialog.querySelector('[data-concert-picker-search]');
+  const items = Array.from(dialog.querySelectorAll('[data-concert-item]'));
+
+  const filterItems = () => {
+    const keyword = (searchInput?.value ?? '').trim().toLowerCase();
+    items.forEach((item) => {
+      item.hidden = keyword !== '' && !(item.dataset.concertName ?? '').includes(keyword);
     });
-  }
+  };
 
-  // เปิด Dialog จากปุ่มจัดการบัญชี / รีเซ็ตรหัสผ่าน
-  document.querySelectorAll('[data-staff-manage-trigger]').forEach((trigger) => {
-    trigger.addEventListener('click', () => {
-      closeStatusDropdown();
-      closeRowMenus();
-      const dialogId = trigger.getAttribute('aria-controls');
-      const dialog = dialogId ? document.getElementById(dialogId) : null;
-      openDialog(dialog);
+  const setVisibleChecked = (checked) => {
+    items.forEach((item) => {
+      const checkbox = item.querySelector('[data-concert-checkbox]');
+      if (checkbox && !item.hidden) checkbox.checked = checked;
     });
-  });
-
-  document.querySelectorAll('[data-staff-reset-trigger]').forEach((trigger) => {
-    trigger.addEventListener('click', () => {
-      closeStatusDropdown();
-      closeRowMenus();
-      const dialogId = trigger.getAttribute('data-dialog-id');
-      const dialog = dialogId ? document.getElementById(dialogId) : null;
-      openDialog(dialog);
-    });
-  });
-
-  // Dialog เลือกคอนเสิร์ตให้ Staff
-  const concertPickerDialog = document.querySelector('[data-concert-picker-dialog]');
-  const concertPickerForm = concertPickerDialog?.querySelector('[data-concert-picker-form]');
-  const concertPickerSearch = concertPickerDialog?.querySelector('[data-concert-picker-search]');
-  const concertPickerItems = Array.from(
-    concertPickerDialog?.querySelectorAll('[data-concert-item]') ?? []
-  );
+  };
 
   document.querySelectorAll('[data-concert-picker-trigger]').forEach((trigger) => {
     trigger.addEventListener('click', () => {
-      closeStatusDropdown();
-      closeRowMenus();
+      const staffId = trigger.dataset.staffId;
+      const urlTemplate = form.dataset.urlTemplate;
+      if (!staffId || !urlTemplate) return;
 
-      if (!concertPickerDialog || !concertPickerForm) return;
+      form.action = urlTemplate.replace('__STAFF_ID__', encodeURIComponent(staffId));
 
-      const staffId = trigger.getAttribute('data-staff-id');
-      const urlTemplate = concertPickerForm.getAttribute('data-url-template');
-
-      if (!staffId || !urlTemplate) {
-        console.error('ไม่พบ Staff ID หรือ URL สำหรับบันทึกสิทธิ์คอนเสิร์ต');
-        return;
-      }
-
-      // กำหนด URL สำหรับ Staff คนที่เลือก
-      concertPickerForm.action = urlTemplate.replace(
-        '__STAFF_ID__',
-        encodeURIComponent(staffId)
-      );
-
-      // อ่านรายการคอนเสิร์ตที่ Staff ได้รับสิทธิ์อยู่แล้ว
       let assignedIds = [];
-
       try {
-        assignedIds = JSON.parse(trigger.getAttribute('data-concert-ids') || '[]')
-          .map(String);
-      } catch (error) {
-        console.error('ไม่สามารถอ่านรายการคอนเสิร์ตของ Staff ได้', error);
+        assignedIds = JSON.parse(trigger.dataset.concertIds || '[]').map(String);
+      } catch {
+        assignedIds = [];
       }
 
-      // ติ๊ก checkbox ตามสิทธิ์ปัจจุบัน
-      concertPickerDialog.querySelectorAll('[data-concert-checkbox]').forEach((checkbox) => {
+      dialog.querySelectorAll('[data-concert-checkbox]').forEach((checkbox) => {
         checkbox.checked = assignedIds.includes(String(checkbox.value));
       });
 
-      // ล้างช่องค้นหาและแสดงรายการทั้งหมด
-      if (concertPickerSearch) {
-        concertPickerSearch.value = '';
-      }
-
-      concertPickerItems.forEach((item) => {
-        item.hidden = false;
-      });
-
-      openDialog(concertPickerDialog);
+      if (searchInput) searchInput.value = '';
+      filterItems();
+      openModal(dialog);
     });
   });
 
-  // ค้นหาคอนเสิร์ตใน Dialog
-  concertPickerSearch?.addEventListener('input', () => {
-    const keyword = concertPickerSearch.value.trim().toLowerCase();
+  searchInput?.addEventListener('input', filterItems);
+  dialog.querySelector('[data-concert-select-all]')?.addEventListener('click', () => setVisibleChecked(true));
+  dialog.querySelector('[data-concert-clear-all]')?.addEventListener('click', () => setVisibleChecked(false));
+};
 
-    concertPickerItems.forEach((item) => {
-      const concertName = item.getAttribute('data-concert-name') || '';
-      item.hidden = !concertName.includes(keyword);
-    });
+/**
+ * initStaffPage()
+ * ผูก event ของหน้าจัดการเจ้าหน้าที่ (ทำงานเฉพาะหน้าที่มี data-staff-page)
+ * return : -
+ */
+const initStaffPage = () => {
+  const page = document.querySelector('[data-staff-page]');
+  if (!page) return;
+
+  // เมนูจัดการบัญชี: dropdown.js เปิด/ปิดก่อน (import ก่อนไฟล์นี้) แล้วค่อยจัดตำแหน่งตอนเปิด
+  page.querySelectorAll('[data-staff-row-menu]').forEach((wrap) => {
+    wrap.querySelector('[data-dropdown-toggle]')?.addEventListener('click', () => positionRowMenu(wrap));
   });
-
-  // เลือกคอนเสิร์ตทั้งหมด
-  concertPickerDialog?.querySelector('[data-concert-select-all]')?.addEventListener('click', () => {
-    concertPickerItems.forEach((item) => {
-      const checkbox = item.querySelector('[data-concert-checkbox]');
-      if (checkbox && !item.hidden) checkbox.checked = true;
-    });
-  });
-
-  // ล้างการเลือกคอนเสิร์ตทั้งหมด
-  concertPickerDialog?.querySelector('[data-concert-clear-all]')?.addEventListener('click', () => {
-    concertPickerDialog.querySelectorAll('[data-concert-checkbox]').forEach((checkbox) => {
-      checkbox.checked = false;
-    });
-  });
-
-  // ปิด Dialog เลือกคอนเสิร์ต
-  concertPickerDialog?.querySelectorAll('[data-concert-picker-close]')?.forEach((button) => {
-    button.addEventListener('click', () => closeDialog(concertPickerDialog));
-  });
-
-
-  // ปุ่มแสดง/ซ่อนรหัสผ่านใน Dialog
-  document.querySelectorAll('[data-password-toggle]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const input = button.parentElement?.querySelector('input');
-      if (!input) return;
-      input.type = input.type === 'password' ? 'text' : 'password';
-    });
-  });
-
-  // ปุ่มปิด dialog
-  document.querySelectorAll('[data-staff-dialog-close], [data-staff-create-close]').forEach((button) => {
-    button.addEventListener('click', () => closeDialog(button.closest('dialog')));
-  });
-
-  // คลิกพื้นที่รอบนอก dialog เพื่อปิด
-  document.querySelectorAll('dialog.staff-dialog').forEach((dialog) => {
-    dialog.addEventListener('click', (event) => {
-      if (event.target === dialog) closeDialog(dialog);
-    });
-  });
-
-  // เปิด dialog อัตโนมัติเมื่อเกิด validation error (ทั้งฟอร์มสร้างและฟอร์มรีเซ็ตรหัสผ่าน)
-  document.querySelectorAll('dialog.staff-dialog[data-open-on-load="true"]').forEach((dialog) => {
-    openDialog(dialog);
-  });
-
-  // ปิดเมนูเมื่อคลิกนอกพื้นที่ เลื่อนหน้า หรือกด Escape
-  document.addEventListener('click', (event) => {
-    if (statusDropdown && !statusDropdown.contains(event.target)) {
-      closeStatusDropdown();
-    }
-    if (!event.target.closest('.staff-row-menu') && !event.target.closest('[data-staff-menu-trigger]')) {
-      closeRowMenus();
-    }
-  });
-
   window.addEventListener('scroll', closeRowMenus, { passive: true });
+  window.addEventListener('resize', closeRowMenus);
 
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      closeStatusDropdown();
-      closeRowMenus();
-    }
+  initConcertPicker();
+
+  page.querySelectorAll('dialog.staff-dialog').forEach((dialog) => {
+    // คลิกพื้นหลังนอก popup เพื่อปิด
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeModal(dialog);
+    });
+
+    // บันทึกไม่ผ่าน: เปิด popup เดิมค้างไว้พร้อมข้อความ error
+    if (dialog.dataset.openOnLoad === 'true') openModal(dialog);
   });
 };
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initializeStaffPage, { once: true });
+  document.addEventListener('DOMContentLoaded', initStaffPage, { once: true });
 } else {
-  initializeStaffPage();
+  initStaffPage();
 }
