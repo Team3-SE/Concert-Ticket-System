@@ -231,7 +231,7 @@
                 <button :disabled="selectedSeats.length === 0 || isSubmitting"
                         :class="selectedSeats.length > 0 ? 'bg-[#F47B1F] hover:bg-orange-600 text-white shadow-md cursor-pointer' : 'bg-[#FBC48E] text-white cursor-not-allowed'"
                         class="flex-1 py-[15px] rounded-lg text-[16px] font-semibold transition"
-                        @click="nextPage()">จองบัตร</button>
+                        @click="nextPage()">จองตั๋ว</button>
               </div>
             </div>
 
@@ -350,7 +350,7 @@
                 <button :disabled="ticketCount() === 0 || isSubmitting"
                         :class="ticketCount() > 0 ? 'bg-[#F47B1F] hover:bg-orange-600 text-white shadow-md cursor-pointer' : 'bg-[#FBC48E] text-white cursor-not-allowed'"
                         class="flex-1 py-[15px] rounded-lg text-[16px] font-semibold transition"
-                        @click="nextPage()">จองบัตร</button>
+                        @click="nextPage()">จองตั๋ว</button>
               </div>
             </div>
 
@@ -470,7 +470,7 @@
                 <button class="btn-clean-submit"
                         :disabled="selectedSeats.length === 0 || isSubmitting"
                         @click="nextPage()">
-                  จองบัตร
+                  จองตั๋ว
                 </button>
               </div>
             </div>
@@ -742,7 +742,7 @@
             });
 
             if (res.status === 401) {
-              alert('กรุณาเข้าสู่ระบบก่อนจองบัตร');
+              alert('กรุณาเข้าสู่ระบบก่อนจองตั๋ว');
               document.getElementById('openLogin')?.click();
               return;
             }
