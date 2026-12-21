@@ -1,0 +1,1514 @@
+{
+  "testCaseId": "CONC-002",
+  "scenarioId": "TS-CONC-02",
+  "environment": "http://10.80.7.17:9171 (Concert 16: Grand Mega Concert 2027, Zone 48: Gold SEATED)",
+  "tool": "k6.exe v2.4.0 + Node.js v24.15.0 3-phase round-keyed barrier",
+  "concurrency": 2,
+  "rounds": 50,
+  "totalBookingRequests": 100,
+  "httpStatusCounts": {
+    "201": 50,
+    "409": 50
+  },
+  "serverError5xxCount": 0,
+  "gateReleaseReasons": {
+    "full": 100
+  },
+  "releaseSkewMs": {
+    "min": 0,
+    "avg": 0.08,
+    "max": 1
+  },
+  "bookingLatencyMs": {
+    "status201": {
+      "min": 190,
+      "avg": 297.7,
+      "max": 1081
+    },
+    "status409": {
+      "min": 89,
+      "avg": 191.4,
+      "max": 1081
+    }
+  },
+  "conflictMessages": {
+    "ที่นั่งบางที่ถูกจองไปแล้ว กรุณาเลือกที่นั่งใหม่": 50
+  },
+  "verification": {
+    "preCancelExactSeatsHeld": "50/50",
+    "nonOverlappingSeatsFree": "50/50",
+    "cancelHttp200": "50/50",
+    "bookingStatusPendingToCancelled": "50/50",
+    "postCancelAllContestedFree": "50/50",
+    "distinctWinners": 2,
+    "winnerDistribution": {
+      "perf002@loadtest.local": 31,
+      "perf001@loadtest.local": 19
+    }
+  },
+  "violations": [],
+  "allInvariantsPassed": true,
+  "sampleBookingIds": [
+    "3444",
+    "3445",
+    "3446",
+    "3447",
+    "3448",
+    "...",
+    "3491",
+    "3492",
+    "3493"
+  ],
+  "roundsDetail": [
+    {
+      "round": 1,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3444",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 2,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3445",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 3,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3446",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 4,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3447",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 5,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3448",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 6,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3449",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 7,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3450",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 8,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3451",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 9,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3452",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 10,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3453",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 11,
+      "releaseSkewMs": 1,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3454",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 12,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3455",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 13,
+      "releaseSkewMs": 1,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3456",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 14,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3457",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 15,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3458",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 16,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3459",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 17,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3460",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 18,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3461",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 19,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3462",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 20,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3463",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 21,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3464",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 22,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3465",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 23,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3466",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 24,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3467",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 25,
+      "releaseSkewMs": 1,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3468",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 26,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3469",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 27,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3470",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 28,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3471",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 29,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3472",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 30,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3473",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 31,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3474",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 32,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3475",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 33,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3476",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 34,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3477",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 35,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3478",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 36,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3479",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 37,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3480",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 38,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3481",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 39,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3482",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 40,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3483",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 41,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3484",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 42,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3485",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 43,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3486",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 44,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3487",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 45,
+      "releaseSkewMs": 1,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3488",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 46,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3489",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 47,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3490",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 48,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3491",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 49,
+      "releaseSkewMs": 0,
+      "winnerVu": 1,
+      "winnerUserId": "perf001@loadtest.local",
+      "winnerBookingId": "3492",
+      "winnerSeats": [
+        "A1",
+        "A2"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    },
+    {
+      "round": 50,
+      "releaseSkewMs": 0,
+      "winnerVu": 2,
+      "winnerUserId": "perf002@loadtest.local",
+      "winnerBookingId": "3493",
+      "winnerSeats": [
+        "A2",
+        "A1"
+      ],
+      "conflictCount": 1,
+      "otherStatuses": [],
+      "preCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": [
+          "A1",
+          "A2"
+        ]
+      },
+      "statusBefore": "PENDING_PAYMENT",
+      "cancelStatus": 200,
+      "statusAfter": "CANCELLED",
+      "postCancel": {
+        "httpStatus": 200,
+        "contestedOccupied": [],
+        "contestedPending": []
+      }
+    }
+  ]
+}
