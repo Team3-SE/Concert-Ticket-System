@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-006 ตาม V1.5.0)
+# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.6.0)
 #
 # ตัวอย่างการใช้งาน:
 #   ./run-k6.sh 001
 #   ./run-k6.sh 003 004
 #   ENABLE_BROWSER_PROBE=true ./run-k6.sh 004
-#   BASE_URL=http://dekdee2.informatics.buu.ac.th:9171 PAYMOCK_URL=http://dekdee2.informatics.buu.ac.th:8081 CONCERT_ID=14 ZONE_ID=40 ./run-k6.sh all
+#   BASE_URL=http://dekdee2.informatics.buu.ac.th:9171 PAYMOCK_URL=http://dekdee2.informatics.buu.ac.th:9170 CONCERT_ID=14 ZONE_ID=40 ./run-k6.sh all
 
 set -euo pipefail
 
@@ -17,7 +17,7 @@ export PATH="$HOME/.local/bin:$PATH"
 BASE_URL="${BASE_URL:-http://dekdee2.informatics.buu.ac.th:9171}"
 if [[ -z "${PAYMOCK_URL:-}" ]]; then
   if [[ "$BASE_URL" == *"dekdee2.informatics.buu.ac.th"* ]]; then
-    PAYMOCK_URL="http://dekdee2.informatics.buu.ac.th:8081"
+    PAYMOCK_URL="http://dekdee2.informatics.buu.ac.th:9170"
   else
     PAYMOCK_URL="http://127.0.0.1:8081"
   fi
@@ -42,7 +42,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     ready|all)
-      CASES+=("001" "002" "003" "004" "005" "006")
+      CASES+=("001" "002" "003" "004" "005" "006" "007")
       shift
       ;;
     -h|--help)
@@ -169,11 +169,18 @@ for id in "${CASES[@]}"; do
         continue
       fi
       ;;
+    007)
+      if (( SESSION_COUNT < 1000 || TOTAL_SEAT_COUNT < 1000 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}) และ >= 1000 seats (${TOTAL_SEAT_COUNT})"
+        continue
+      fi
+      ;;
   esac
 
   HTML_REPORT="reports/report_${CASE_NAME}_run${RUN_NO}.html"
   SUMMARY_JSON="reports/summary_${CASE_NAME}_run${RUN_NO}.json"
   RAW_JSON="reports/raw_${CASE_NAME}_run${RUN_NO}.json"
+  TMP_RAW_JSON="/tmp/raw_${CASE_NAME}_run${RUN_NO}_$$.json"
 
   echo ""
   echo ">>> กำลังรัน ${CASE_NAME} (${SCRIPT_FILE}) ..."
@@ -194,10 +201,13 @@ for id in "${CASES[@]}"; do
   K6_WEB_DASHBOARD_EXPORT="${HTML_REPORT}" \
   k6 run \
     --summary-export="${SUMMARY_JSON}" \
-    --out "json=${RAW_JSON}" \
+    --out "json=${TMP_RAW_JSON}" \
     "${SCRIPT_FILE}"
   EXIT_CODE=$?
   set -e
+  if [[ -f "${TMP_RAW_JSON}" ]]; then
+    mv -f "${TMP_RAW_JSON}" "${RAW_JSON}"
+  fi
 
   if [[ $EXIT_CODE -eq 0 ]]; then
     echo "[PASS] ${CASE_NAME} เสร็จสมบูรณ์ -> ${HTML_REPORT}"

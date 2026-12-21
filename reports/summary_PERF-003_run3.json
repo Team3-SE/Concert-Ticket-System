@@ -1,0 +1,338 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "GET /concerts returns 200": {
+                "name": "GET /concerts returns 200",
+                "path": "::GET /concerts returns 200",
+                "id": "40c56888dcfe8df49d72802d9793f5b2",
+                "passes": 57408,
+                "fails": 0
+            },
+            "GET /seat-status returns 200 with zones": {
+                "path": "::GET /seat-status returns 200 with zones",
+                "id": "85d4b2e97b4c8d474e759fd536ee44d6",
+                "passes": 57408,
+                "fails": 0,
+                "name": "GET /seat-status returns 200 with zones"
+            },
+            "POST /bookings returns 201 with booking_id": {
+                "name": "POST /bookings returns 201 with booking_id",
+                "path": "::POST /bookings returns 201 with booking_id",
+                "id": "6720a60c614b4aca3e2910b45b9aabd7",
+                "passes": 199,
+                "fails": 0
+            },
+            "POST /payments returns 200 with PayMock checkout_url": {
+                "name": "POST /payments returns 200 with PayMock checkout_url",
+                "path": "::POST /payments returns 200 with PayMock checkout_url",
+                "id": "81c6a5f20527de03ade07b964ba84da6",
+                "passes": 199,
+                "fails": 0
+            },
+            "PayMock checkout page returns 200 with CSRF token": {
+                "fails": 0,
+                "name": "PayMock checkout page returns 200 with CSRF token",
+                "path": "::PayMock checkout page returns 200 with CSRF token",
+                "id": "752eaf7e378e9e4ce03acadb36de1dd1",
+                "passes": 199
+            },
+            "PayMock card payment completes (200 receipt)": {
+                "name": "PayMock card payment completes (200 receipt)",
+                "path": "::PayMock card payment completes (200 receipt)",
+                "id": "7b0c1746caa52ebe7875f687db8dbeed",
+                "passes": 199,
+                "fails": 0
+            },
+            "payment-return returns 200": {
+                "passes": 198,
+                "fails": 1,
+                "name": "payment-return returns 200",
+                "path": "::payment-return returns 200",
+                "id": "5f39aa729d8089e5233e531a09a65c9e"
+            },
+            "booking status is CONFIRMED": {
+                "fails": 0,
+                "name": "booking status is CONFIRMED",
+                "path": "::booking status is CONFIRMED",
+                "id": "5150503b986f03f5778d697eee4fdfa8",
+                "passes": 199
+            },
+            "POST /bookings conflict handled (409)": {
+                "passes": 1,
+                "fails": 0,
+                "name": "POST /bookings conflict handled (409)",
+                "path": "::POST /bookings conflict handled (409)",
+                "id": "4f772f89f4f4bd609461efd61fb894d6"
+            }
+        }
+    },
+    "metrics": {
+        "http_req_duration{step:seat_status}": {
+            "med": 898.9012075,
+            "max": 3180.09539,
+            "p(90)": 1569.8519014,
+            "p(95)": 1770.3888314499998,
+            "p(99)": 2106.4872199300003,
+            "avg": 909.0464224033572,
+            "min": -2192.90493,
+            "thresholds": {
+                "p(95)<=2000": false
+            }
+        },
+        "http_req_waiting": {
+            "avg": 921.6124731921967,
+            "min": 0,
+            "med": 912.827973,
+            "max": 3176.652193,
+            "p(90)": 1584.3738554000001,
+            "p(95)": 1776.6979440499995,
+            "p(99)": 2110.8011078600002
+        },
+        "http_req_duration{step:payment_init}": {
+            "min": 66.349681,
+            "med": 1371.959054,
+            "max": 2540.859805,
+            "p(90)": 1990.5904008000002,
+            "p(95)": 2192.8164042999997,
+            "p(99)": 2438.2750567599996,
+            "avg": 1358.1164273266331,
+            "thresholds": {
+                "p(95)<=2000": true
+            }
+        },
+        "funnel_seat_status": {
+            "passes": 200,
+            "fails": 0,
+            "value": 1
+        },
+        "booking_success_rate": {
+            "fails": 1,
+            "passes": 198,
+            "thresholds": {
+                "rate>=0.99": false
+            },
+            "value": 0.9949748743718593
+        },
+        "http_req_duration{step:booking_status}": {
+            "min": 0.100878,
+            "med": 1082.837201,
+            "max": 2409.627688,
+            "p(90)": 1813.6162216000002,
+            "p(95)": 1937.1331181,
+            "p(99)": 2248.4646128400004,
+            "avg": 1109.7250187386937,
+            "thresholds": {
+                "p(95)<=2000": false
+            }
+        },
+        "http_req_duration{step:payment_return}": {
+            "min": -1386.231555,
+            "med": 1275.603605,
+            "max": 2517.247902,
+            "p(90)": 1864.8717786,
+            "p(95)": 1970.0009515999998,
+            "p(99)": 2239.2851331600004,
+            "avg": 1262.5552179269519,
+            "thresholds": {
+                "p(95)<=2000": false
+            }
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 3442.779413,
+            "p(90)": 1643.8668986,
+            "p(95)": 1840.2442134999997,
+            "p(99)": 2186.4171466000007,
+            "avg": 970.3119663190754,
+            "min": -2688.095003,
+            "med": 962.552896
+        },
+        "funnel_booking": {
+            "passes": 199,
+            "fails": 1,
+            "value": 0.995
+        },
+        "funnel_payment_init": {
+            "passes": 199,
+            "fails": 0,
+            "value": 1
+        },
+        "funnel_confirm": {
+            "passes": 198,
+            "fails": 1,
+            "value": 0.9949748743718593
+        },
+        "http_req_blocked": {
+            "p(99)": 0.06509557999999996,
+            "avg": 0.16244100352209692,
+            "min": 0,
+            "med": 0.009867,
+            "max": 1062.639692,
+            "p(90)": 0.015436,
+            "p(95)": 0.018046949999999982
+        },
+        "funnel_concerts": {
+            "passes": 200,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_duration{step:booking}": {
+            "med": 1238.2469765,
+            "max": 2307.047537,
+            "p(90)": 1865.1758393,
+            "p(95)": 1962.363944449999,
+            "p(99)": 2224.76999678,
+            "avg": 1228.5483878250009,
+            "min": 0.082812,
+            "thresholds": {
+                "p(95)<=2000": false
+            }
+        },
+        "funnel_paymock_submit": {
+            "passes": 199,
+            "fails": 0,
+            "value": 1
+        },
+        "vus": {
+            "value": 3,
+            "min": 0,
+            "max": 200
+        },
+        "iterations": {
+            "count": 57408,
+            "rate": 33.37323434900951
+        },
+        "http_req_failed": {
+            "passes": 1,
+            "fails": 116407,
+            "thresholds": {
+                "rate<=0.01": false
+            },
+            "value": 0.000008590474881451447
+        },
+        "http_req_duration{step:paymock_submit}": {
+            "p(95)": 323.7330875499999,
+            "p(99)": 486.56921985999935,
+            "avg": 215.5216993944724,
+            "min": 27.107834,
+            "med": 236.47185000000002,
+            "max": 703.945967,
+            "p(90)": 300.8402579,
+            "thresholds": {
+                "p(95)<=2000": false
+            }
+        },
+        "http_req_receiving": {
+            "avg": 48.64196996299237,
+            "min": -3584.846073,
+            "med": 77.299812,
+            "max": 1249.96669,
+            "p(90)": 103.92605160000001,
+            "p(95)": 123.01694194999995,
+            "p(99)": 265.55897411999973
+        },
+        "data_received": {
+            "count": 2223858741,
+            "rate": 1292805.1651770875
+        },
+        "checks": {
+            "passes": 116010,
+            "fails": 1,
+            "value": 0.9999913801277465
+        },
+        "data_sent": {
+            "count": 56680539,
+            "rate": 32950.336382998416
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "p(99)": 0,
+            "avg": 0.1360263071524293,
+            "min": -1488.977792,
+            "med": 0,
+            "max": 1062.044059,
+            "p(90)": 0
+        },
+        "http_req_duration{step:concerts}": {
+            "avg": 1034.8462907621915,
+            "min": -2688.095003,
+            "med": 1029.8544929999998,
+            "max": 3442.779413,
+            "p(90)": 1703.6355889000004,
+            "p(95)": 1895.3449133499996,
+            "p(99)": 2231.01800304,
+            "thresholds": {
+                "p(95)<=2000": false
+            }
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "avg": 0
+        },
+        "vus_max": {
+            "value": 200,
+            "min": 180,
+            "max": 200
+        },
+        "iteration_duration": {
+            "p(90)": 7479.508547800001,
+            "p(95)": 7896.7390889,
+            "p(99)": 8734.43535768,
+            "avg": 6071.31999659186,
+            "min": 2275.672256,
+            "med": 6036.2353915,
+            "max": 25936.224413
+        },
+        "http_req_duration{step:paymock_checkout}": {
+            "p(99)": 436.8642585800006,
+            "avg": 167.0015963718593,
+            "min": 122.107117,
+            "med": 150.498437,
+            "max": 562.350091,
+            "p(90)": 210.97266240000005,
+            "p(95)": 254.97140089999996,
+            "thresholds": {
+                "p(95)<=2000": false
+            }
+        },
+        "booking_conflict_rate": {
+            "passes": 1,
+            "fails": 199,
+            "value": 0.005
+        },
+        "bookings_confirmed_total": {
+            "count": 198,
+            "rate": 0.1151041736535654
+        },
+        "http_req_duration": {
+            "min": -2688.095003,
+            "med": 962.5526775000001,
+            "max": 3442.779413,
+            "p(90)": 1643.8665597,
+            "p(95)": 1840.2383487499992,
+            "p(99)": 2186.415559199999,
+            "avg": 970.3117344022197
+        },
+        "http_req_sending": {
+            "avg": 0.057291247044876495,
+            "min": 0,
+            "med": 0.048313,
+            "max": 20.344992,
+            "p(90)": 0.09598880000000001,
+            "p(95)": 0.11658224999999997,
+            "p(99)": 0.1914300099999996
+        },
+        "http_reqs": {
+            "count": 116408,
+            "rate": 67.67195276093051
+        }
+    }
+}

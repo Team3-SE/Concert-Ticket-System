@@ -55,7 +55,7 @@ const parsedBaseUrl = validateSafeUrl(configuredBaseUrl, 'BASE_URL');
 export const BASE_URL = parsedBaseUrl.origin;
 
 const defaultPaymockUrl = parsedBaseUrl.hostname === 'dekdee2.informatics.buu.ac.th'
-  ? 'http://dekdee2.informatics.buu.ac.th:8081'
+  ? 'http://dekdee2.informatics.buu.ac.th:9170'
   : 'http://127.0.0.1:8081';
 const configuredPaymockUrl = (__ENV.PAYMOCK_URL || defaultPaymockUrl).trim();
 export const PAYMOCK_URL = validateSafeUrl(configuredPaymockUrl, 'PAYMOCK_URL').origin;
@@ -375,7 +375,7 @@ export function extractPaymockPublicId(checkoutUrl) {
 }
 
 export function acceptBookingConflicts(http) {
-  http.setResponseCallback(http.expectedStatuses(200, 201, 204, 409));
+  http.setResponseCallback(http.expectedStatuses(200, 201, 204, 302, 409));
 }
 
 export function randomThinkTime(min, max) {

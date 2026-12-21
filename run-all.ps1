@@ -1,4 +1,4 @@
-# Runs Performance Test Case Specification V1.5.0 (PERF-001 to PERF-006).
+# Runs Performance Test Case Specification V1.6.0 (PERF-001 to PERF-007).
 # Example: .\run-all.ps1 -ConcertId 14 -ZoneId 40 -RefreshSessions
 param(
     [string]$BaseUrl = "http://dekdee2.informatics.buu.ac.th:9171",

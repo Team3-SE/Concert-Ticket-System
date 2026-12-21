@@ -24,7 +24,7 @@ except ImportError:
 
 EXCEL_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
-    'Performance_Test_Case_Specification_V1.5.0.xlsx',
+    'Performance_Test_Case_Specification_V1_6_0.xlsx',
 )
 SHEET_NAME = 'Performance Test'
 

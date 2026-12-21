@@ -1,4 +1,4 @@
-﻿# run-k6.ps1 - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-006 ตาม V1.5.0) บน Windows PowerShell
+﻿# run-k6.ps1 - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.6.0) บน Windows PowerShell
 #
 # ตัวอย่างการใช้งาน:
 #   .\run-k6.ps1 -Cases 001
@@ -22,11 +22,11 @@ Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force -Path "reports" | Out-Null
 
 if (-not $PaymockUrl) {
-    $PaymockUrl = if ($BaseUrl -match "dekdee2\.informatics\.buu\.ac\.th") { "http://dekdee2.informatics.buu.ac.th:8081" } else { "http://127.0.0.1:8081" }
+    $PaymockUrl = if ($BaseUrl -match "dekdee2\.informatics\.buu\.ac\.th") { "http://dekdee2.informatics.buu.ac.th:9170" } else { "http://127.0.0.1:8081" }
 }
 
 if ($Cases.Count -eq 1 -and ($Cases[0] -eq "ready" -or $Cases[0] -eq "all")) {
-    $Cases = @("001", "002", "003", "004", "005", "006")
+    $Cases = @("001", "002", "003", "004", "005", "006", "007")
 }
 
 if ($RefreshSessions) {
@@ -131,6 +131,10 @@ foreach ($rawId in $Cases) {
     }
     if ($id -eq "006" -and ($sessionCount -lt 1000 -or $seatedZoneCount -lt 3 -or $totalSeatCount -lt 4000)) {
         Write-Host "[SKIP] $caseName ต้องใช้ >= 1000 sessions ($sessionCount), >= 3 โซน ($seatedZoneCount) และ >= 4000 seats ($totalSeatCount)" -ForegroundColor Yellow
+        continue
+    }
+    if ($id -eq "007" -and ($sessionCount -lt 1000 -or $totalSeatCount -lt 1000)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 1000 sessions ($sessionCount) และ >= 1000 seats ($totalSeatCount)" -ForegroundColor Yellow
         continue
     }
 
