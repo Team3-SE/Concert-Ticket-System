@@ -20,6 +20,7 @@ param(
 
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force -Path "reports" | Out-Null
+New-Item -ItemType Directory -Force -Path "reports/screenshots" | Out-Null
 
 if (-not $PaymockUrl) {
     $PaymockUrl = if ($BaseUrl -match "dekdee2\.informatics\.buu\.ac\.th") { "http://dekdee2.informatics.buu.ac.th:9170" } else { "http://127.0.0.1:8081" }
@@ -65,7 +66,8 @@ try {
             }
         }
         $pools = $pools | Sort-Object @{Expression = { if ($_.zoneId -eq $ZoneId) { 0 } else { 1 } }}, @{Expression = { -$_.seats.Count }}
-        $pools | ConvertTo-Json -Depth 4 -Compress | Set-Content -Path $ZoneSeatsFile -Encoding UTF8
+        $jsonText = $pools | ConvertTo-Json -Depth 4 -Compress
+        [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot $ZoneSeatsFile), $jsonText, (New-Object System.Text.UTF8Encoding($false)))
         $seatedZoneCount = $pools.Count
         if ($seatedZoneCount -gt 0) {
             $zone0SeatCount = $pools[0].seats.Count
@@ -90,6 +92,25 @@ $env:ZONE_ID = "$ZoneId"
 $env:ZONE_SEATS_FILE = $ZoneSeatsFile
 $env:K6_SESSIONS_FILE = $SessionsFile
 $env:ENABLE_BROWSER_PROBE = if ($EnableBrowserProbe) { "true" } else { "false" }
+if ($EnableBrowserProbe) {
+    if (-not $env:K6_BROWSER_EXECUTABLE_PATH) {
+        $browserCandidates = @(
+            "C:\Program Files\Google\Chrome\Application\chrome.exe",
+            "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            "C:\Program Files\Microsoft\Edge\Application\msedge.exe"
+        )
+        foreach ($candidate in $browserCandidates) {
+            if (Test-Path $candidate) {
+                $env:K6_BROWSER_EXECUTABLE_PATH = $candidate
+                break
+            }
+        }
+    }
+    if (-not $env:K6_BROWSER_HEADLESS) { $env:K6_BROWSER_HEADLESS = "true" }
+    if (-not $env:BROWSER_SCREENSHOT) { $env:BROWSER_SCREENSHOT = "true" }
+    if (-not $env:BROWSER_SCREENSHOT_DIR) { $env:BROWSER_SCREENSHOT_DIR = "reports/screenshots" }
+}
 $env:K6_ALLOW_HIGH_LOAD = "true"
 $env:K6_ALLOW_DEPLOYED_TARGET = if ($BaseUrl -match "dekdee2\.informatics\.buu\.ac\.th") { "true" } else { "false" }
 $env:K6_WEB_DASHBOARD = "true"
@@ -99,7 +120,7 @@ Write-Host "k6 Runner (Run #$RunNo)" -ForegroundColor Cyan
 Write-Host "Target       : $BaseUrl | PayMock: $PaymockUrl" -ForegroundColor Cyan
 Write-Host "Concert/Zone : CONCERT_ID=$ConcertId, ZONE_ID=$ZoneId (Zones: $seatedZoneCount, Zone0: $zone0SeatCount, Total: $totalSeatCount)" -ForegroundColor Cyan
 Write-Host "Sessions     : $SessionsFile ($sessionCount sessions)" -ForegroundColor Cyan
-Write-Host "Browser Probe: $($env:ENABLE_BROWSER_PROBE)" -ForegroundColor Cyan
+Write-Host "Browser Probe: $($env:ENABLE_BROWSER_PROBE) $(if ($EnableBrowserProbe) { "($($env:K6_BROWSER_EXECUTABLE_PATH))" })" -ForegroundColor Cyan
 Write-Host "Cases        : $($Cases -join ', ')" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 

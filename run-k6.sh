@@ -108,7 +108,24 @@ PY
 
 IFS=':' read -r SEATED_ZONE_COUNT ZONE0_SEAT_COUNT TOTAL_SEAT_COUNT <<<"${ZONE_POOL_SUMMARY:-0:0:0}"
 
-mkdir -p reports
+mkdir -p reports reports/screenshots
+
+BROWSER_SCREENSHOT="${BROWSER_SCREENSHOT:-true}"
+BROWSER_SCREENSHOT_DIR="${BROWSER_SCREENSHOT_DIR:-reports/screenshots}"
+K6_BROWSER_HEADLESS="${K6_BROWSER_HEADLESS:-true}"
+if [[ "$ENABLE_BROWSER_PROBE" == "true" && -z "${K6_BROWSER_EXECUTABLE_PATH:-}" ]]; then
+  for candidate in \
+    "$(command -v chromium 2>/dev/null || true)" \
+    "$(command -v chromium-browser 2>/dev/null || true)" \
+    "$(command -v google-chrome 2>/dev/null || true)" \
+    "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" \
+    "/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"; do
+    if [[ -n "$candidate" && -x "$candidate" ]]; then
+      K6_BROWSER_EXECUTABLE_PATH="$candidate"
+      break
+    fi
+  done
+fi
 
 ALLOW_DEPLOYED="false"
 if [[ "$BASE_URL" == *"dekdee2.informatics.buu.ac.th"* ]]; then
@@ -125,7 +142,7 @@ echo "k6 Runner (Run #${RUN_NO})"
 echo "Target       : ${BASE_URL} | PayMock: ${PAYMOCK_URL}"
 echo "Concert/Zone : CONCERT_ID=${CONCERT_ID}, ZONE_ID=${ZONE_ID} (Zones: ${SEATED_ZONE_COUNT}, Zone0 seats: ${ZONE0_SEAT_COUNT}, Total seats: ${TOTAL_SEAT_COUNT})"
 echo "Sessions     : ${K6_SESSIONS_FILE} (${SESSION_COUNT} sessions)"
-echo "Browser Probe: ${ENABLE_BROWSER_PROBE}"
+echo "Browser Probe: ${ENABLE_BROWSER_PROBE} (${K6_BROWSER_EXECUTABLE_PATH:-auto})"
 echo "Cases        : ${CASES[*]}"
 echo "========================================"
 
@@ -195,6 +212,10 @@ for id in "${CASES[@]}"; do
   SEATED_ZONE_NAME="${SEATED_ZONE_NAME}" \
   K6_SESSIONS_FILE="${K6_SESSIONS_FILE}" \
   ENABLE_BROWSER_PROBE="${ENABLE_BROWSER_PROBE}" \
+  K6_BROWSER_EXECUTABLE_PATH="${K6_BROWSER_EXECUTABLE_PATH:-}" \
+  K6_BROWSER_HEADLESS="${K6_BROWSER_HEADLESS}" \
+  BROWSER_SCREENSHOT="${BROWSER_SCREENSHOT}" \
+  BROWSER_SCREENSHOT_DIR="${BROWSER_SCREENSHOT_DIR}" \
   K6_ALLOW_HIGH_LOAD="true" \
   K6_ALLOW_DEPLOYED_TARGET="${ALLOW_DEPLOYED}" \
   K6_WEB_DASHBOARD="true" \

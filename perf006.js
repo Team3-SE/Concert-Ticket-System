@@ -118,5 +118,5 @@ export function bookingStress() {
 
 export async function browserProbe() {
   const loadStep = exec.scenario.name.replace('browser_step_', '');
-  await probeSeatMapRender({ load_step: loadStep }, false);
+  await probeSeatMapRender({ load_step: loadStep }, false, `PERF-006_step${loadStep}`);
 }

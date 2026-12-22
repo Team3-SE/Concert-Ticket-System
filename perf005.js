@@ -125,5 +125,5 @@ export function bookingSpike() {
 
 export async function browserProbe() {
   const phase = exec.scenario.name.replace('browser_', '');
-  await probeSeatMapRender({ phase }, false);
+  await probeSeatMapRender({ phase }, false, `PERF-005_${phase}`);
 }

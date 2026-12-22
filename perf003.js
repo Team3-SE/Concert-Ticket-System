@@ -110,5 +110,5 @@ export function bookingEndurance() {
 }
 
 export async function browserProbe() {
-  await probeSeatMapRender({ phase: 'measurement_window', minute: currentMinuteTag() }, true);
+  await probeSeatMapRender({ phase: 'measurement_window', minute: currentMinuteTag() }, true, 'PERF-003');
 }

@@ -104,5 +104,5 @@ export function bookingLoad() {
 }
 
 export async function browserProbe() {
-  await probeSeatMapRender({ phase: 'measurement_window' }, true);
+  await probeSeatMapRender({ phase: 'measurement_window' }, true, 'PERF-004');
 }
