@@ -6,8 +6,8 @@
  * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
-import { openModal, closeModal } from './modal';
-import { openConfirmDialog } from './confirm-dialog';
+import { openModal, closeModal } from './modal.js';
+import { openConfirm } from './confirm-dialog.js';
 
 const STATUS_ACTIVE = 'active';
 const STATUS_BANNED = 'banned';
@@ -102,7 +102,7 @@ async function sendStatusRequest(reason) {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
     const response = await fetch(currentTarget.updateUrl, {
-        method: 'POST',
+        method: 'PATCH',
         headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',
@@ -137,7 +137,7 @@ async function submitStatusChange() {
     }
 
     closeModal(modal);
-    const isConfirmed = await openConfirmDialog(confirmDialog, {
+    const isConfirmed = await openConfirm(confirmDialog, {
         title: texts.confirmTitle,
         message: currentTarget.name,
         confirmVariant: texts.variant,
@@ -151,7 +151,7 @@ async function submitStatusChange() {
     try {
         const result = await sendStatusRequest(reason);
 
-        await openConfirmDialog(successDialog, {
+        await openConfirm(successDialog, {
             title: texts.successTitle,
             message: '',
             details: [

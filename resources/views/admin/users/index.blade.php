@@ -26,13 +26,14 @@
 
     @include('partials.backoffice.filter-bar', [
         'action' => route('admin.users.index'),
-        'searchValue' => $keyword,
+        'search' => $filters['q'],
         'placeholder' => 'ค้นหาชื่อ อีเมล หรือองค์กร',
-        'selects' => [
+        'filters' => [
             [
                 'name' => 'role',
-                'value' => $selectedRole,
-                'options' => $roleOptions,
+                'value' => $filters['role'],
+                'allLabel' => $roleOptions[''] ?? 'ทุกบทบาท',
+                'options' => \Illuminate\Support\Arr::except($roleOptions, ''),
             ],
         ],
     ])
@@ -78,7 +79,7 @@
                                         type="button"
                                         class="bo-btn bo-btn--sm bo-btn--primary"
                                         data-account-status-open
-                                        data-update-url="{{ route('admin.users.status', $user) }}"
+                                        data-update-url="{{ route('admin.users.status.update', $user->getKey()) }}"
                                         data-user-name="{{ $user->displayName() }}"
                                         data-user-contact="{{ $user->contactLabel() }}"
                                         data-current-status="{{ $user->isBanned() ? 'banned' : 'active' }}"

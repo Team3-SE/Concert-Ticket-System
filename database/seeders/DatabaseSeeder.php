@@ -6,8 +6,7 @@
  * ทุกบัญชีใช้รหัสผ่าน Password123!
  * Author :
  * Created :
- * Updated : 10/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace Database\Seeders;

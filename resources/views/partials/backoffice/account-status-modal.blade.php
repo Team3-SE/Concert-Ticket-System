@@ -8,7 +8,7 @@
 {{--
     ปุ่มที่เปิด popup ต้องมี:
     data-account-status-open
-    data-update-url="{{ route('admin.users.status', $user) }}"
+    data-update-url="{{ route('admin.users.status.update', $user->getKey()) }}"
     data-user-name="..." data-user-contact="..."
     data-current-status="active" หรือ "banned"
     ข้อความทั้งหมดของแต่ละโหมดอยู่ใน resources/js/backoffice/account-status.js
@@ -38,25 +38,25 @@
     <p class="bo-field__error" data-account-status-error hidden></p>
 
     @slot('footer')
-        <button type="button" class="bo-btn bo-btn--ghost" data-modal-close>ยกเลิก</button>
+        <button type="button" class="bo-btn bo-btn--secondary" data-modal-close>ยกเลิก</button>
         <button type="button" class="bo-btn bo-btn--danger" data-account-status-submit>ระงับบัญชี</button>
     @endslot
 @endcomponent
 
 @include('partials.backoffice.confirm-dialog', [
     'id' => 'account-status-confirm',
-    'icon' => 'question',
+    'icon' => '?',
     'title' => 'ยืนยันการระงับบัญชี',
     'confirmText' => 'ยืนยัน',
+    'cancelText' => 'ยกเลิก',
     'confirmVariant' => 'danger',
 ])
 
 @include('partials.backoffice.confirm-dialog', [
     'id' => 'account-status-success',
-    'icon' => 'success',
+    'icon' => '✓',
     'title' => 'ระงับบัญชีสำเร็จ',
     'confirmText' => 'ตกลง',
     'confirmVariant' => 'primary',
-    'showCancel' => false,
     'hasDetails' => true,
 ])
