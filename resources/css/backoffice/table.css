@@ -5,6 +5,7 @@
  * ใช้กับ : organizer/buyers/index.blade.php (และหน้าที่มีตารางอื่น ๆ)
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
 /*
@@ -34,3 +35,5 @@
   padding:56px 24px;color:#778094;font-size:16px;text-align:center;white-space:normal;
 }
 .bo .bo-table tbody tr:hover td.bo-table__empty{background:transparent;}
+/* บังคับจัดกลางเฉพาะช่อง (หน้าจัดการผู้ใช้) */
+.bo .bo-table .bo-table__cell--center{text-align:center;}

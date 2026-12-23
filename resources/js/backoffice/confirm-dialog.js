@@ -3,7 +3,7 @@
  * เปิด popup ยืนยัน/แจ้งผล (partials/backoffice/confirm-dialog) แล้วรอผู้ใช้กดปุ่ม
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
 /*
@@ -11,6 +11,7 @@
  *   import { openConfirm } from '../backoffice/confirm-dialog.js';
  *   const ok = await openConfirm('reissueConfirm');                      // true = กดยืนยัน/ตกลง
  *   await openConfirm('reissueSuccess', { message: 'ข้อความอื่นแทนค่าเดิม' });
+ *   await openConfirm(dialogElement, { confirmVariant: 'danger', details: [{ label: 'ชื่อ', value: '...' }] });
  *
  * ฟอร์มที่ต้องยืนยันก่อนส่ง (เช่น ฟอร์มสร้างคอนเสิร์ต): ใส่ที่ปุ่ม submit
  *   data-confirm="true" data-confirm-target="{id ของ popup}"
@@ -33,13 +34,49 @@ const setDialogText = (element, text) => {
 };
 
 /**
- * openConfirm(id, options)
+ * setConfirmVariant(button, variant)
+ * เปลี่ยนสีปุ่มยืนยัน (bo-btn--primary / danger / success) ไม่ส่ง variant = คงสีเดิมจาก Blade
+ * param : button, variant
+ * return : -
+ */
+const setConfirmVariant = (button, variant) => {
+  if (!button || !variant) return;
+  button.classList.remove('bo-btn--primary', 'bo-btn--danger', 'bo-btn--success');
+  button.classList.add(`bo-btn--${variant}`);
+};
+
+/**
+ * renderDetails(container, details)
+ * ใส่แถวรายละเอียดลงกล่อง <dl data-confirm-details> ด้วย textContent (กัน XSS) ไม่มีแถว = ซ่อนกล่อง
+ * param : container, details [{ label, value }]
+ * return : -
+ */
+const renderDetails = (container, details = []) => {
+  if (!container) return;
+  container.replaceChildren();
+  container.hidden = details.length === 0;
+
+  details.forEach((detail) => {
+    const row = document.createElement('div');
+    row.className = 'bo-confirm__detail-row';
+    const label = document.createElement('dt');
+    label.textContent = detail.label;
+    const value = document.createElement('dd');
+    value.textContent = detail.value || '-';
+    row.append(label, value);
+    container.append(row);
+  });
+};
+
+/**
+ * openConfirm(target, options)
  * เปิด popup แล้วคืน Promise ที่ resolve เมื่อปิด popup
- * param : id (id ของ <dialog>), options { title, message, confirmText } (ไม่ส่ง = ใช้ข้อความเดิมใน Blade)
+ * param : target (id หรือ element ของ <dialog>),
+ *         options { title, message, confirmText, confirmVariant, details } (ไม่ส่ง = ใช้ข้อความเดิมใน Blade)
  * return : Promise<boolean> (true = กดปุ่ม data-confirm-ok, false = ยกเลิก หรือกด Esc)
  */
-export const openConfirm = (id, options = {}) => {
-  const dialog = document.getElementById(id);
+export const openConfirm = (target, options = {}) => {
+  const dialog = typeof target === 'string' ? document.getElementById(target) : target;
   if (!dialog) return Promise.resolve(false);
 
   const okButton = dialog.querySelector('[data-confirm-ok]');
@@ -47,6 +84,8 @@ export const openConfirm = (id, options = {}) => {
   setDialogText(dialog.querySelector('[data-confirm-title]'), options.title);
   setDialogText(dialog.querySelector('[data-confirm-message]'), options.message);
   setDialogText(okButton, options.confirmText);
+  setConfirmVariant(okButton, options.confirmVariant);
+  renderDetails(dialog.querySelector('[data-confirm-details]'), options.details);
 
   return new Promise((resolve) => {
     let confirmed = false;

@@ -4,7 +4,7 @@
  * ใช้กับ : partials/backoffice/confirm-dialog.blade.php
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
 .bo .bo-confirm{
@@ -27,3 +27,10 @@
 .bo .bo-confirm__actions{display:flex;justify-content:center;gap:12px;width:100%;}
 .bo .bo-confirm__actions .bo-btn{flex:1;max-width:166px;height:52px;min-width:0;}
 .bo .bo-confirm__actions--single .bo-btn{max-width:200px;}
+
+/* กล่องรายละเอียดใน popup แจ้งผล (hasDetails) เช่น ชื่อ / สถานะใหม่ / เหตุผล */
+.bo .bo-confirm__details{width:100%;margin:0;padding:12px 16px;border:1px solid #e5e7eb;border-radius:8px;background:#f9fafb;text-align:left;}
+.bo .bo-confirm__details[hidden]{display:none;}
+.bo .bo-confirm__detail-row{display:grid;grid-template-columns:88px 1fr;gap:8px;padding:4px 0;}
+.bo .bo-confirm__detail-row dt{color:#6b7280;}
+.bo .bo-confirm__detail-row dd{margin:0;overflow-wrap:anywhere;}

@@ -11,7 +11,7 @@
  *   admin.audit-logs.index (ประวัติการใช้งาน), admin.organizations.index (จัดการองค์กร)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 08/12/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 09/12/2569 67160282 คมชาญ ปุเรตัง
  */
 
 use App\Http\Controllers\Admin\AccountInvitationController;
@@ -32,6 +32,11 @@ Route::prefix('admin')
         Route::get('/users', [UserController::class, 'index'])
             ->middleware('role:ADMIN')
             ->name('users.index');
+
+        Route::patch('/users/{userId}/status', [UserController::class, 'updateStatus'])
+            ->whereNumber('userId')
+            ->middleware(['role:ADMIN', 'throttle:20,1,admin-user-status'])
+            ->name('users.status.update');
 
         Route::middleware('role:ADMIN')->group(function () {
             Route::get('/check-booking', [CheckBookingController::class, 'index'])

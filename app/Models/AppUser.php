@@ -5,7 +5,7 @@
  * บัญชีผู้ใช้ทุกประเภท (CUSTOMER / ORGANIZER / STAFF / ADMIN) ในตาราง app_user
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160282 คมชาญ ปุเรตัง
  */
 
 namespace App\Models;
@@ -306,5 +306,39 @@ class AppUser extends Authenticatable
         $fullName = trim($this->first_name . ' ' . $this->last_name);
 
         return $fullName !== '' ? $fullName : (string) ($this->username ?: $this->email);
+    }
+
+    /**
+     * roleLabel()
+     * แปลงค่า role ในฐานข้อมูลเป็นชื่อบทบาทที่แสดงบนหน้าจอ (USER แสดงเป็น Customer)
+     *
+     * @return string ชื่อบทบาทสำหรับแสดงผล
+     */
+    public function roleLabel(): string
+    {
+        return match (strtoupper((string) $this->role)) {
+            self::ROLE_ORGANIZER => 'Organizer',
+            self::ROLE_ADMIN     => 'Admin',
+            self::ROLE_STAFF     => 'Staff',
+            default              => 'Customer',
+        };
+    }
+
+    /**
+     * contactLabel()
+     * คืนข้อมูลติดต่อหลักสำหรับแสดงในตาราง โดยเรียงลำดับจากอีเมล เบอร์โทร และ username
+     *
+     * @return string อีเมล เบอร์โทร หรือ username ตัวแรกที่มีข้อมูล
+     */
+    public function contactLabel(): string
+    {
+        foreach ([$this->email, $this->phone, $this->username] as $contact) {
+            $trimmed = trim((string) $contact);
+            if ($trimmed !== '') {
+                return $trimmed;
+            }
+        }
+
+        return '';
     }
 }

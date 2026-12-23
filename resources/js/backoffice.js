@@ -4,7 +4,7 @@
  * แต่ละไฟล์ตรวจเองว่าหน้านั้นมี element ที่ต้องใช้ไหม (ฝั่ง User ใช้ user.js)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
 import './backoffice/layout.js';      // เปิด/ปิด sidebar บนมือถือ/แท็บเล็ต
@@ -23,6 +23,8 @@ import './shared/password-toggle.js'; // ปุ่มรูปตาแสดง
 import './shared/realtime.js';       // ตัวเชื่อม Real-time (Laravel Echo + Reverb) พร้อมดึงข้อมูลซ้ำสำรอง
 import './shared/check-in.js';       // ตรวจสอบสิทธิ์เข้างาน (Organizer + Staff)
 import './user/concert-search.js';   // ช่องค้นหาและรายการแนะนำคอนเสิร์ต
+
+import './backoffice/account-status.js';  // popup ระงับ/ปลดระงับบัญชี (partials/backoffice/account-status-modal)
 
 // organizer/   views/organizer/*   (เพิ่ม import ของหน้า Organizer ตรงนี้)
 import './organizer/dashboard.js';   // แผงควบคุม

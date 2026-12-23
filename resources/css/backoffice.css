@@ -5,7 +5,7 @@
  * ใช้กับ : layouts/backoffice.blade.php, layouts/staff.blade.php (@vite)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
 /* shared/      ใช้ร่วมกับฝั่ง User */
@@ -41,6 +41,7 @@
 @import './admin/users.css';
 @import './admin/anomaly-report.css';
 @import './admin/check-booking.css';
+@import './admin/user-management.css';
 
 /* staff/       layouts/staff + views/staff/* */
 @import './staff/layout.css';

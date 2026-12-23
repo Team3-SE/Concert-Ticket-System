@@ -4,7 +4,7 @@
  * ใช้กับ : organizer/buyers/index.blade.php (และหน้าอื่นที่แสดงสถานะ)
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
 /*
@@ -20,3 +20,5 @@
 .bo .bo-badge--warning{background:#fffbeb;color:#b45309;}
 .bo .bo-badge--danger{background:#ffc7c7;color:var(--bo-error);}
 .bo .bo-badge--muted{background:var(--bo-surface-muted);color:var(--bo-neutral-text);}
+.bo .bo-badge--info{background:#dbeafe;color:#1d4ed8;}
+.bo .bo-badge--purple{background:#ede9fe;color:#6d28d9;}

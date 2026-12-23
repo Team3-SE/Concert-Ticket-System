@@ -35,6 +35,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
+
+        // ตรวจสถานะบัญชีทุกคำขอในกลุ่ม web หากบัญชีถูกระงับให้บังคับออกจากระบบทันที
+        $middleware->web(append: [
+            \App\Http\Middleware\EnsureAccountActive::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // หน้าต่าง (open_modal) ของฟอร์มลืมรหัสผ่าน/ตรวจอีเมลใน user/partials/auth-modals ตาม route ที่ส่งมา (ฟอร์มอื่น = null)

@@ -4,7 +4,7 @@
  * ใช้กับ : partials/backoffice/modal.blade.php, partials/backoffice/confirm-dialog.blade.php
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 20/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
  */
 
 .bo .bo-modal{
@@ -44,3 +44,22 @@
   .bo .bo-modal__header,.bo .bo-modal__body,.bo .bo-modal__footer{padding-left:16px;padding-right:16px;}
   .bo .bo-modal__footer .bo-btn{flex:1;min-width:0;}
 }
+
+/* ปุ่มเพิ่มเติม (หน้าจัดการผู้ใช้) */
+.bo .bo-btn--sm{min-height:34px;padding:6px 14px;font-size:15px;}
+.bo .bo-btn--success{background:#059669;color:var(--bo-white);}
+.bo .bo-btn--success:hover{background:#047857;}
+.bo .bo-btn--disabled{background:var(--bo-disabled);color:var(--bo-white);cursor:not-allowed;}
+
+/* ช่องกรอกใน popup (partials/backoffice/account-status-modal) */
+.bo .bo-field__label{display:block;margin-bottom:6px;font-weight:600;}
+.bo .bo-field__required{color:var(--bo-error);}
+.bo .bo-field__textarea{width:100%;padding:10px 12px;border:1px solid var(--bo-input-border);border-radius:8px;font:inherit;font-size:16px;resize:vertical;}
+.bo .bo-field__textarea:focus{outline:0;border-color:var(--bo-input-focus);}
+.bo .bo-field__error{margin:6px 0 0;color:var(--bo-error);font-size:14px;}
+.bo .bo-field__error[hidden]{display:none;}
+
+/* กล่องชื่อและช่องทางติดต่อของผู้ใช้ใน popup ระงับ/ปลดระงับบัญชี */
+.bo .bo-account-status__user{display:flex;flex-direction:column;gap:2px;margin-bottom:16px;padding:12px 16px;border-radius:8px;background:#f9fafb;}
+.bo .bo-account-status__name{font-weight:600;}
+.bo .bo-account-status__contact{color:#6b7280;font-size:14px;}
