@@ -1,4 +1,5 @@
-reports/raw*
+*reports/raw*
+*raw*
 *.log
 .DS_Store
 .env
