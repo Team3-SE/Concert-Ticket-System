@@ -5,7 +5,7 @@
  * query ของหน้ารายการผู้ซื้อตั๋ว: คอนเสิร์ตใน dropdown, โซน และตาราง 1 แถวต่อตั๋ว (การจองที่ยังไม่ออกตั๋ว = 1 แถว "ยังไม่ออกตั๋ว")
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 25/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Services;
@@ -49,7 +49,8 @@ class BuyerListService
 
     /**
      * concertsForPicker($organizationId)
-     * คอนเสิร์ตขององค์กรที่เปิดขายแล้ว (เรียงงานล่าสุดก่อน) สำหรับ dropdown "เลือกคอนเสิร์ต"
+     * คอนเสิร์ตขององค์กรที่เปิดขายแล้วและยังไม่ถึงเวลาแสดง (เรียงงานล่าสุดก่อน) สำหรับ dropdown "เลือกคอนเสิร์ต"
+     * คอนเสิร์ตที่แสดงจบแล้วไม่แสดง เหมือนหน้าตรวจสอบสิทธิ์เข้างาน
      *
      * @param int $organizationId รหัสองค์กร
      * @return array [['id', 'name', 'artist'], ...]
@@ -60,7 +61,8 @@ class BuyerListService
             ->where('c_organization_id', $organizationId)
             ->orderByDesc('event_datetime')
             ->get()
-            ->reject(fn (Concert $concert) => in_array($concert->displayStatus(), self::NOT_ON_SALE_YET, true))
+            ->reject(fn (Concert $concert) => $concert->hasEnded()
+                || in_array($concert->displayStatus(), self::NOT_ON_SALE_YET, true))
             ->map(fn (Concert $concert) => [
                 'id' => (int) $concert->c_id,
                 'name' => (string) $concert->name,
