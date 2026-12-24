@@ -238,7 +238,7 @@ export async function probeSeatMapRender(tags = {}, enforceThreshold = false, ca
     if (enforceThreshold) {
       check(initialStatus, {
         'initial booking page rendered completely': (s) => s.ok === true,
-        'initial booking page rendered within 2 seconds': () => initialDuration <= 2000,
+        'initial booking page rendered under 2 seconds': () => initialDuration < 2000,
       });
     } else {
       check(initialStatus, {
@@ -283,7 +283,7 @@ export async function probeSeatMapRender(tags = {}, enforceThreshold = false, ca
       if (enforceThreshold) {
         check(zoneStatus, {
           'zone seat map rendered completely': (s) => s.ok === true,
-          'zone seat map rendered within 2 seconds': () => zoneDuration <= 2000,
+          'zone seat map rendered under 2 seconds': () => zoneDuration < 2000,
         });
       } else {
         check(zoneStatus, {

@@ -1,16 +1,17 @@
 /**
  * perf001.js
  * PERF-001 / TS-PERF-01 — คืนสถานะที่นั่งเป็นว่างภายใน 1 นาที เมื่อหมดเวลา (Load Test)
- * อ้างอิง: Performance_Test_Case_Specification_V1.5.0.xlsx
+ * อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx (V1.15.0)
  * เป้าหมาย: http://dekdee2.informatics.buu.ac.th:9171/
  *
- * Flow: 200 USER sessions จองคนละ 1 ที่นั่งที่ไม่ซ้ำกัน (กระจายหลายโซนได้ผ่าน ZONE_POOLS)
- *       + เรียก POST /payments (method: "credit") เพื่อล็อกที่นั่งเต็ม 10 นาที (SEAT_LOCK_MINUTES=10)
- *       แล้วไม่ชำระเงิน (scheduler รัน releaseExpired ทุก 5 วินาที) → poll GET /concerts/{id}/seat-status
- * เปิด Browser Probe ด้วย: ENABLE_BROWSER_PROBE=true
+ * Flow (V1.15.0 — ไม่มี Browser Probe):
+ *   200 USER sessions จองคนละ 1 ที่นั่งที่ไม่ซ้ำกัน ด้วย POST /bookings อย่างเดียว (ไม่ชำระเงิน)
+ *   (กำหนด HOLD_WITH_PAYMENT=true เฉพาะเมื่อต้องการเรียก POST /payments เพื่อคงล็อกเต็ม 10 นาที)
+ *   รอ Hold หมดเวลา 10 นาที (SEAT_LOCK_MINUTES=10, scheduler รัน releaseExpired ทุก 5 วินาที)
+ *   → poll GET /concerts/{id}/seat-status ทุก 5 วินาทีจนที่นั่งว่าง
  *
  * Author : 67160300 มนพัทธ์
- * Updated : 18/12/2569
+ * Updated : 22/12/2569
  */
 
 import http from 'k6/http';
@@ -19,61 +20,48 @@ import { Rate, Trend } from 'k6/metrics';
 import {
   BASE_URL,
   CONCERT_ID,
-  ENABLE_BROWSER_PROBE,
   SEAT_LOCK_MINUTES,
   SUMMARY_STATS,
   acceptBookingConflicts,
   assertLoadProfile,
-  assertSeatPool,
   assertSessionPool,
   assertZoneConfigured,
+  assertZonePoolRequirements,
   authenticatedJsonParams,
   buildBookingPayload,
-  getTargetSeatAssignment,
+  getZoneCappedSeatAssignment,
 } from './config.js';
-import { probeSeatReleaseScreen } from './browser-probe.js';
 
 assertLoadProfile(200);
 assertZoneConfigured();
-assertSeatPool(200);
+assertZonePoolRequirements({ minZones: 1, minSeatsPerZone: 200, minTotalSeats: 1040 });
 assertSessionPool(200);
 acceptBookingConflicts(http);
 
-const HOLD_WITH_PAYMENT = __ENV.HOLD_WITH_PAYMENT !== 'false';
+/* V1.15.0: ค่าเริ่มต้นล็อกที่นั่งด้วย POST /bookings อย่างเดียว */
+const HOLD_WITH_PAYMENT = __ENV.HOLD_WITH_PAYMENT === 'true';
 const seatReleaseTime = new Trend('seat_release_time_ms', true);
 const seatReleaseSuccess = new Rate('seat_release_success');
 
-const scenarios = {
-  seat_release_flow: {
-    executor: 'ramping-vus',
-    exec: 'seatReleaseFlow',
-    startVUs: 0,
-    stages: [
-      { duration: '1m', target: 200 },   /* Ramp-up 1 นาที */
-      { duration: '12m', target: 200 },  /* รอ Hold 10 นาที + Poll */
-    ],
-    gracefulStop: '1m',
-  },
-};
-
-if (ENABLE_BROWSER_PROBE) {
-  scenarios.browser_probe = {
-    executor: 'constant-vus',
-    exec: 'browserProbe',
-    vus: 5,
-    startTime: '9m30s',
-    duration: '2m30s',
-    options: { browser: { type: 'chromium' } },
-  };
-}
-
 export const options = {
   summaryTrendStats: SUMMARY_STATS,
-  scenarios,
+  scenarios: {
+    seat_release_flow: {
+      executor: 'ramping-vus',
+      exec: 'seatReleaseFlow',
+      startVUs: 0,
+      stages: [
+        { duration: '1m', target: 200 },   /* Ramp-up 1 นาที */
+        { duration: '11m', target: 200 },  /* รอ Hold 10 นาที + Poll 1 นาที (รวม 12 นาที) */
+      ],
+      gracefulStop: '1m',
+    },
+  },
   thresholds: {
     seat_release_time_ms: ['max<=60000'],
     seat_release_success: ['rate==1'],
     http_req_failed: ['rate<=0.01'],
+    'http_req_duration{step:seat_status}': ['p(95)<=2000'],
   },
 };
 
@@ -83,13 +71,19 @@ export function seatReleaseFlow() {
     return;
   }
 
-  const { zoneId, seatLabel } = getTargetSeatAssignment(__VU - 1);
+  const { zoneId, seatLabel } = getZoneCappedSeatAssignment(__VU, 200);
   const requestedAt = Date.now();
   const booking = http.post(
     `${BASE_URL}/bookings`,
     JSON.stringify(buildBookingPayload([seatLabel], zoneId)),
-    authenticatedJsonParams('POST_bookings'),
+    authenticatedJsonParams('POST_bookings', { step: 'booking' }),
   );
+
+  if (booking.status === 409) {
+    /* HTTP 409 ไม่นับเป็น Error ตามสเปค; ที่นั่งนี้ไม่ได้ Hold จึงไม่วัด release time */
+    check(booking, { 'booking conflict handled (409)': (r) => r.status === 409 });
+    return;
+  }
 
   const bookingCreated = check(booking, {
     'booking created with HTTP 201': (r) => r.status === 201,
@@ -105,7 +99,7 @@ export function seatReleaseFlow() {
     const payInit = http.post(
       `${BASE_URL}/payments`,
       JSON.stringify({ booking_id: bookingId, method: 'credit', protection: [] }),
-      authenticatedJsonParams('POST_payments'),
+      authenticatedJsonParams('POST_payments', { step: 'payment_init' }),
     );
     check(payInit, {
       'payment initiated to hold full 10 minutes': (r) => r.status === 200,
@@ -123,7 +117,7 @@ export function seatReleaseFlow() {
 
   while (Date.now() <= pollDeadline) {
     const response = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, {
-      tags: { name: 'GET_seat_status_poll' },
+      tags: { name: 'GET_seat_status_poll', step: 'seat_status' },
     });
     check(response, { 'seat status poll returns 200': (r) => r.status === 200 });
 
@@ -151,8 +145,4 @@ export function seatReleaseFlow() {
 
   seatReleaseSuccess.add(released);
   check(released, { 'seat is available within 60 seconds of hold expiry': (v) => v });
-}
-
-export async function browserProbe() {
-  await probeSeatReleaseScreen({ phase: 'seat_release_window' });
 }

@@ -24,22 +24,22 @@ except ImportError:
 
 EXCEL_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
-    'Performance_Test_Case_Specification_V1_6_0.xlsx',
+    '2569-12-22_PTC_V1_15_0.xlsx',
 )
 SHEET_NAME = 'Performance Test'
 
-# ตำแหน่งคอลัมน์ใน Excel (1-based index)
-COL_TEST_CASE_ID = 4   # คอลัมน์ D: Test Case ID
-COL_ACTUAL_RESULT = 15  # คอลัมน์ O: Actual Result (เดิม)
-COL_AVG_RESPONSE = 16   # คอลัมน์ P: Average Response Time (ms)
-COL_P90 = 17            # คอลัมน์ Q: p90 (ms)
-COL_P95 = 18            # คอลัมน์ R: p95 (ms)
-COL_P99 = 19            # คอลัมน์ S: p99 (ms)
-COL_THROUGHPUT = 20     # คอลัมน์ T: Throughput (req/s)
-COL_ERROR_RATE = 21     # คอลัมน์ U: Error Rate (%)
-COL_EXECUTION_TOOL = 22 # คอลัมน์ V: Execution Tool
-COL_STATUS = 23         # คอลัมน์ W: Status (เดิม)
-COL_TESTER = 24         # คอลัมน์ X: Tester
+# ตำแหน่งคอลัมน์ใน Excel V1.15.0 (1-based index; แยกคอลัมน์ Test Data / Test Flow แล้ว)
+COL_TEST_CASE_ID = 4    # คอลัมน์ D: Test Case ID
+COL_ACTUAL_RESULT = 16  # คอลัมน์ P: Actual Result (เดิม)
+COL_AVG_RESPONSE = 17   # คอลัมน์ Q: Average Response Time (ms)
+COL_P90 = 18            # คอลัมน์ R: p90 (ms)
+COL_P95 = 19            # คอลัมน์ S: p95 (ms)
+COL_P99 = 20            # คอลัมน์ T: p99 (ms)
+COL_THROUGHPUT = 21     # คอลัมน์ U: Throughput (req/s)
+COL_ERROR_RATE = 22     # คอลัมน์ V: Error Rate (%)
+COL_EXECUTION_TOOL = 23 # คอลัมน์ W: Execution Tool
+COL_STATUS = 24         # คอลัมน์ X: Status (เดิม)
+COL_TESTER = 25         # คอลัมน์ Y: Tester
 
 
 def load_result(json_file):

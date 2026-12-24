@@ -1,0 +1,458 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "GET /concerts returns 200": {
+                "id": "40c56888dcfe8df49d72802d9793f5b2",
+                "passes": 5150,
+                "fails": 452,
+                "name": "GET /concerts returns 200",
+                "path": "::GET /concerts returns 200"
+            },
+            "GET /seat-status returns 200 with zones": {
+                "path": "::GET /seat-status returns 200 with zones",
+                "id": "85d4b2e97b4c8d474e759fd536ee44d6",
+                "passes": 4440,
+                "fails": 331,
+                "name": "GET /seat-status returns 200 with zones"
+            },
+            "POST /bookings returns 201 with booking_id": {
+                "name": "POST /bookings returns 201 with booking_id",
+                "path": "::POST /bookings returns 201 with booking_id",
+                "id": "6720a60c614b4aca3e2910b45b9aabd7",
+                "passes": 185,
+                "fails": 17
+            },
+            "POST /payments returns 200 with PayMock checkout_url": {
+                "id": "81c6a5f20527de03ade07b964ba84da6",
+                "passes": 138,
+                "fails": 2,
+                "name": "POST /payments returns 200 with PayMock checkout_url",
+                "path": "::POST /payments returns 200 with PayMock checkout_url"
+            },
+            "PayMock checkout page returns 200 with CSRF token": {
+                "name": "PayMock checkout page returns 200 with CSRF token",
+                "path": "::PayMock checkout page returns 200 with CSRF token",
+                "id": "752eaf7e378e9e4ce03acadb36de1dd1",
+                "passes": 87,
+                "fails": 47
+            },
+            "initial booking page rendered completely": {
+                "id": "f2ad3b6ccc0a5f79c544287757c9eb90",
+                "passes": 5,
+                "fails": 0,
+                "name": "initial booking page rendered completely",
+                "path": "::initial booking page rendered completely"
+            },
+            "initial booking page rendered under 2 seconds": {
+                "name": "initial booking page rendered under 2 seconds",
+                "path": "::initial booking page rendered under 2 seconds",
+                "id": "c45a7903bcf3b2052847683de433ccc3",
+                "passes": 0,
+                "fails": 5
+            },
+            "zone seat map rendered completely": {
+                "name": "zone seat map rendered completely",
+                "path": "::zone seat map rendered completely",
+                "id": "285495b8c74d3070779e922d65602ffa",
+                "passes": 85,
+                "fails": 0
+            },
+            "zone seat map rendered under 2 seconds": {
+                "fails": 6,
+                "name": "zone seat map rendered under 2 seconds",
+                "path": "::zone seat map rendered under 2 seconds",
+                "id": "2f2d331c0612302e21326d6a72ccaf4b",
+                "passes": 79
+            },
+            "PayMock card payment completes (200 receipt)": {
+                "passes": 87,
+                "fails": 0,
+                "name": "PayMock card payment completes (200 receipt)",
+                "path": "::PayMock card payment completes (200 receipt)",
+                "id": "7b0c1746caa52ebe7875f687db8dbeed"
+            },
+            "GET /concert-detail returns 200": {
+                "name": "GET /concert-detail returns 200",
+                "path": "::GET /concert-detail returns 200",
+                "id": "b1d1bdc979435115e507facff748db87",
+                "passes": 653,
+                "fails": 133
+            },
+            "POST /bookings/{id}/cancel returns 200 with cancelled=true": {
+                "name": "POST /bookings/{id}/cancel returns 200 with cancelled=true",
+                "path": "::POST /bookings/{id}/cancel returns 200 with cancelled=true",
+                "id": "48ae2571f8faf4c5de933dcbebf32e1d",
+                "passes": 43,
+                "fails": 2
+            },
+            "payment-return returns 200": {
+                "passes": 70,
+                "fails": 16,
+                "name": "payment-return returns 200",
+                "path": "::payment-return returns 200",
+                "id": "5f39aa729d8089e5233e531a09a65c9e"
+            },
+            "booking status is CONFIRMED": {
+                "fails": 12,
+                "name": "booking status is CONFIRMED",
+                "path": "::booking status is CONFIRMED",
+                "id": "5150503b986f03f5778d697eee4fdfa8",
+                "passes": 74
+            },
+            "GET /profile/edit returns 200": {
+                "name": "GET /profile/edit returns 200",
+                "path": "::GET /profile/edit returns 200",
+                "id": "63fc08cbb6c538a63df481a96167cf08",
+                "passes": 657,
+                "fails": 122
+            },
+            "GET /seat-status returns 200": {
+                "passes": 644,
+                "fails": 144,
+                "name": "GET /seat-status returns 200",
+                "path": "::GET /seat-status returns 200",
+                "id": "421311b92bf78badb2a21563edc0dbde"
+            },
+            "GET /orders/history returns 200": {
+                "name": "GET /orders/history returns 200",
+                "path": "::GET /orders/history returns 200",
+                "id": "aa67098a707638abaf78e93802c05bc1",
+                "passes": 654,
+                "fails": 127
+            },
+            "GET /tickets returns 200": {
+                "name": "GET /tickets returns 200",
+                "path": "::GET /tickets returns 200",
+                "id": "add5a448bfdf3d68453d108f3939e5f9",
+                "passes": 667,
+                "fails": 121
+            },
+            "GET /seat-status (rebook) returns 200 with zones": {
+                "name": "GET /seat-status (rebook) returns 200 with zones",
+                "path": "::GET /seat-status (rebook) returns 200 with zones",
+                "id": "e65cd2d80fe1b90dc1ffe45b006179f5",
+                "passes": 41,
+                "fails": 2
+            },
+            "GET /seat-status (retry) returns 200 with zones": {
+                "name": "GET /seat-status (retry) returns 200 with zones",
+                "path": "::GET /seat-status (retry) returns 200 with zones",
+                "id": "b4fd311ae44ed36437ae1c7e5932834d",
+                "passes": 30,
+                "fails": 17
+            },
+            "GET / returns 200": {
+                "name": "GET / returns 200",
+                "path": "::GET / returns 200",
+                "id": "0f185b9b7091d81e7f0641da7e4a71a0",
+                "passes": 656,
+                "fails": 126
+            },
+            "POST /bookings conflict handled (409)": {
+                "name": "POST /bookings conflict handled (409)",
+                "path": "::POST /bookings conflict handled (409)",
+                "id": "4f772f89f4f4bd609461efd61fb894d6",
+                "passes": 35,
+                "fails": 0
+            }
+        }
+    },
+    "metrics": {
+        "browser_web_vital_cls": {
+            "avg": 0.1474241727852527,
+            "min": 0,
+            "med": 0.23585648148148147,
+            "max": 0.23596745635609567,
+            "p(90)": 0.23588977394386573,
+            "p(95)": 0.2359286151499807,
+            "p(99)": 0.23595968811487267
+        },
+        "funnel_paymock_submit": {
+            "passes": 87,
+            "fails": 47,
+            "value": 0.6492537313432836
+        },
+        "http_req_connecting": {
+            "max": 20963.9917,
+            "p(90)": 0,
+            "p(95)": 1848.6509999999998,
+            "p(99)": 13132.555250000001,
+            "avg": 494.44465590365905,
+            "min": 0,
+            "med": 0
+        },
+        "http_reqs": {
+            "count": 16151,
+            "rate": 8.655511261756873
+        },
+        "iterations": {
+            "count": 10402,
+            "rate": 5.574554401881926
+        },
+        "booking_conflict_rate": {
+            "passes": 35,
+            "fails": 202,
+            "value": 0.14767932489451477
+        },
+        "http_req_sending": {
+            "p(99)": 1.5275,
+            "avg": 0.4291989350504627,
+            "min": 0,
+            "med": 0,
+            "max": 400.6474,
+            "p(90)": 0,
+            "p(95)": 0.5111
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 60341.8922,
+            "p(90)": 23733.24045,
+            "p(95)": 31355.286274999995,
+            "p(99)": 46990.13010299999,
+            "avg": 12044.014755075972,
+            "min": 114.1699,
+            "med": 9345.25585
+        },
+        "funnel_booking": {
+            "passes": 140,
+            "fails": 7,
+            "value": 0.9523809523809523
+        },
+        "seat_map_render_duration": {
+            "p(99)": 3250.15999999999,
+            "avg": 1152.1882352941177,
+            "min": 181,
+            "med": 1060,
+            "max": 5687,
+            "p(90)": 1732,
+            "p(95)": 2239.7999999999993,
+            "thresholds": {
+                "p(95)<2000": true
+            }
+        },
+        "booking_initial_load_duration": {
+            "avg": 36587.8,
+            "min": 26082,
+            "med": 39849,
+            "max": 43647,
+            "p(90)": 43468.2,
+            "p(95)": 43557.6,
+            "p(99)": 43629.12,
+            "thresholds": {
+                "p(95)<2000": true
+            }
+        },
+        "checks": {
+            "passes": 14480,
+            "fails": 1682,
+            "value": 0.8959287216928598
+        },
+        "browser_web_vital_inp": {
+            "med": 4,
+            "max": 8,
+            "p(90)": 8,
+            "p(95)": 8,
+            "p(99)": 8,
+            "avg": 4,
+            "min": 0
+        },
+        "booking_cancel_rate": {
+            "passes": 43,
+            "fails": 2,
+            "value": 0.9555555555555556
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0
+        },
+        "funnel_seat_status": {
+            "passes": 147,
+            "fails": 6,
+            "value": 0.9607843137254902
+        },
+        "http_req_duration": {
+            "max": 112862.7544,
+            "p(90)": 28996.1014,
+            "p(95)": 45685.01955,
+            "p(99)": 60875.90335,
+            "avg": 13563.347085908073,
+            "min": 0,
+            "med": 9271.7915
+        },
+        "booking_success_rate": {
+            "passes": 68,
+            "fails": 127,
+            "thresholds": {
+                "rate>=0.99": true
+            },
+            "value": 0.3487179487179487
+        },
+        "vus_max": {
+            "value": 205,
+            "min": 205,
+            "max": 205
+        },
+        "http_req_blocked": {
+            "avg": 566.5218903349639,
+            "min": 0,
+            "med": 0,
+            "max": 25118.3218,
+            "p(90)": 0,
+            "p(95)": 3969.3457500000004,
+            "p(99)": 13740.5212
+        },
+        "browser_web_vital_lcp": {
+            "med": 27756,
+            "max": 42792,
+            "p(90)": 41915.6,
+            "p(95)": 42353.8,
+            "p(99)": 42704.36,
+            "avg": 32212,
+            "min": 24688
+        },
+        "all_zones_render_complete": {
+            "passes": 5,
+            "fails": 0,
+            "thresholds": {
+                "rate==1": false
+            },
+            "value": 1
+        },
+        "http_req_failed": {
+            "passes": 1671,
+            "fails": 14480,
+            "thresholds": {
+                "rate<=0.01": true
+            },
+            "value": 0.10346108600086681
+        },
+        "data_sent": {
+            "count": 8918435,
+            "rate": 4779.49443252719
+        },
+        "funnel_confirm": {
+            "passes": 68,
+            "fails": 18,
+            "value": 0.7906976744186046
+        },
+        "data_received": {
+            "count": 518060763,
+            "rate": 277634.8689505825
+        },
+        "browser_http_req_failed": {
+            "passes": 25,
+            "fails": 135,
+            "value": 0.15625
+        },
+        "http_req_receiving": {
+            "p(90)": 10959.5991,
+            "p(95)": 20563.554949999998,
+            "p(99)": 40855.68195,
+            "avg": 3065.78109809921,
+            "min": 0,
+            "med": 90.0574,
+            "max": 58009.2851
+        },
+        "funnel_payment_init": {
+            "passes": 138,
+            "fails": 2,
+            "value": 0.9857142857142858
+        },
+        "http_req_waiting": {
+            "avg": 10497.136788873817,
+            "min": 0,
+            "med": 7663.2179,
+            "max": 112862.7544,
+            "p(90)": 20350.6705,
+            "p(95)": 25863.21675,
+            "p(99)": 60081.52804999999
+        },
+        "browser_web_vital_ttfb": {
+            "p(90)": 3.7200000010430814,
+            "p(95)": 4.250000000186263,
+            "p(99)": 5.089999999143182,
+            "avg": 2.18666666696469,
+            "min": 0.8000000007450581,
+            "med": 1.900000000372529,
+            "max": 5.299999998882413
+        },
+        "vus": {
+            "value": 2,
+            "min": 1,
+            "max": 205
+        },
+        "browser_http_req_duration": {
+            "p(99)": 33047.40854041,
+            "avg": 11863.154631256246,
+            "min": 1135.996999,
+            "med": 9764.7179995,
+            "max": 40941.022001,
+            "p(90)": 21727.5703992,
+            "p(95)": 24481.145500949988
+        },
+        "bookings_confirmed_total": {
+            "count": 68,
+            "rate": 0.036442001473559985
+        },
+        "booking_retry_count": {
+            "count": 47,
+            "rate": 0.02518785395966646
+        },
+        "funnel_cancel": {
+            "passes": 43,
+            "fails": 2,
+            "value": 0.9555555555555556
+        },
+        "http_req_duration{step:seat_status}": {
+            "max": 96381.0487,
+            "p(90)": 34927.805459999996,
+            "p(95)": 49483.36751999997,
+            "p(99)": 60220.72201199999,
+            "avg": 15064.21008288187,
+            "min": 0,
+            "med": 10261.154,
+            "thresholds": {
+                "p(95)<=2000": true
+            }
+        },
+        "funnel_concerts": {
+            "passes": 153,
+            "fails": 47,
+            "value": 0.765
+        },
+        "browser_data_sent": {
+            "count": 329652,
+            "rate": 176.6643922023823
+        },
+        "browser_web_vital_fcp": {
+            "med": 27756,
+            "max": 42792,
+            "p(90)": 41915.6,
+            "p(95)": 42353.8,
+            "p(99)": 42704.36,
+            "avg": 32212,
+            "min": 24688
+        },
+        "iteration_duration": {
+            "p(95)": 103861.24355499988,
+            "p(99)": 300946.661799,
+            "avg": 33879.18467613904,
+            "min": 1548.986,
+            "med": 19832.382449999997,
+            "max": 892137.707,
+            "p(90)": 67427.50617
+        },
+        "browser_data_received": {
+            "count": 8430979,
+            "rate": 4518.261016787548
+        }
+    }
+}

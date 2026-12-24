@@ -206,6 +206,12 @@ export function assertZoneConfigured() {
   }
 }
 
+export function getEligibleZonePools(minSeatsPerZone = 1) {
+  return ZONE_POOLS
+    .filter((pool) => pool.seats.length >= minSeatsPerZone)
+    .sort((a, b) => b.seats.length - a.seats.length);
+}
+
 export function assertSeatPool(minimumCount, minimumZones = 1) {
   const totalSeats = ZONE_POOLS.reduce((sum, pool) => sum + pool.seats.length, 0);
   if (ZONE_POOLS.length < minimumZones) {
@@ -213,6 +219,21 @@ export function assertSeatPool(minimumCount, minimumZones = 1) {
   }
   if (totalSeats < minimumCount) {
     throw new Error(`Need at least ${minimumCount} real, unique seats across ZONE_POOLS (found ${totalSeats}).`);
+  }
+}
+
+export function assertZonePoolRequirements({ minZones = 1, minSeatsPerZone = 1, minTotalSeats = 1 } = {}) {
+  const totalSeats = ZONE_POOLS.reduce((sum, pool) => sum + pool.seats.length, 0);
+  const eligible = getEligibleZonePools(minSeatsPerZone);
+  if (eligible.length < minZones) {
+    throw new Error(
+      `Need at least ${minZones} seated zone(s) with >= ${minSeatsPerZone} seats each (found ${eligible.length} eligible out of ${ZONE_POOLS.length}).`,
+    );
+  }
+  if (totalSeats < minTotalSeats) {
+    throw new Error(
+      `Need at least ${minTotalSeats} real, unique seats across ZONE_POOLS (found ${totalSeats}).`,
+    );
   }
 }
 
@@ -247,12 +268,50 @@ export function getTargetSeatAssignment(index) {
 }
 
 /**
- * Assign a contiguous slice of `seatsPerBooking` unique seats from a single zone for a VU.
- * `zoneRanges` optionally maps VU ranges (1-based) to zone pool indices, e.g. [[1, 200], [201, 400], [401, 1000]].
+ * Assign a unique single seat ensuring no more than `maxPerZone` VUs target the same zone.
+ * Used by TS-PERF-01 (PERF-001, PERF-002, PERF-007) per spec V1.14.0.
  */
-export function getBookingSeatAllocation(vuNumber, seatsPerBooking = 4, zoneRanges = null, randomContention = false) {
-  if (ZONE_POOLS.length === 0) {
-    throw new Error('ZONE_POOLS is empty. Configure ZONE_ID+SEAT_LABELS or ZONE_SEATS / ZONE_SEATS_FILE.');
+export function getZoneCappedSeatAssignment(vuNumber, maxPerZone = 200) {
+  const eligible = getEligibleZonePools(maxPerZone);
+  if (eligible.length === 0) {
+    throw new Error(`No zone has at least ${maxPerZone} unique seats in ZONE_POOLS.`);
+  }
+
+  const poolIndex = Math.floor((vuNumber - 1) / maxPerZone);
+  const localIndex = (vuNumber - 1) % maxPerZone;
+  if (poolIndex >= eligible.length) {
+    throw new Error(
+      `VU ${vuNumber} exceeds capacity with max ${maxPerZone} VUs/zone across ${eligible.length} eligible zone(s).`,
+    );
+  }
+
+  const pool = eligible[poolIndex];
+  return {
+    zoneId: pool.zoneId,
+    zoneName: pool.zoneName,
+    seatLabel: pool.seats[localIndex],
+  };
+}
+
+/**
+ * Assign a contiguous slice of `seatsPerBooking` unique seats from a single zone for a VU.
+ * `zoneRanges` optionally maps VU ranges (1-based) to eligible zone pool indices,
+ * e.g. [[1, 200], [201, 400]] or 5 zones for PERF-006.
+ */
+export function getBookingSeatAllocation(
+  vuNumber,
+  seatsPerBooking = 4,
+  zoneRanges = null,
+  randomContention = false,
+  minSeatsPerZone = 0,
+) {
+  const pools = minSeatsPerZone > 0 ? getEligibleZonePools(minSeatsPerZone) : ZONE_POOLS;
+  if (pools.length === 0) {
+    throw new Error(
+      minSeatsPerZone > 0
+        ? `No zone in ZONE_POOLS has at least ${minSeatsPerZone} seats.`
+        : 'ZONE_POOLS is empty. Configure ZONE_ID+SEAT_LABELS or ZONE_SEATS / ZONE_SEATS_FILE.',
+    );
   }
 
   let poolIndex = 0;
@@ -263,19 +322,19 @@ export function getBookingSeatAllocation(vuNumber, seatsPerBooking = 4, zoneRang
     for (let idx = 0; idx < zoneRanges.length; idx += 1) {
       const [startVu, endVu] = zoneRanges[idx];
       if (vuNumber >= startVu && vuNumber <= endVu) {
-        poolIndex = idx % ZONE_POOLS.length;
+        poolIndex = idx % pools.length;
         localVuIndex = vuNumber - startVu;
         matched = true;
         break;
       }
     }
     if (!matched) {
-      poolIndex = (vuNumber - 1) % ZONE_POOLS.length;
-      localVuIndex = Math.floor((vuNumber - 1) / ZONE_POOLS.length);
+      poolIndex = (vuNumber - 1) % pools.length;
+      localVuIndex = Math.floor((vuNumber - 1) / pools.length);
     }
   }
 
-  const pool = ZONE_POOLS[poolIndex];
+  const pool = pools[poolIndex];
   if (pool.seats.length < seatsPerBooking) {
     throw new Error(`Zone ${pool.zoneId} only has ${pool.seats.length} seats; need at least ${seatsPerBooking}.`);
   }
@@ -296,6 +355,47 @@ export function getBookingSeatAllocation(vuNumber, seatsPerBooking = 4, zoneRang
     picked.push(pool.seats[(startIdx + i) % pool.seats.length]);
   }
   return { zoneId: pool.zoneId, seats: picked };
+}
+
+/**
+ * Pick `seatCount` fresh available seats in `zoneId` using the latest seat-status JSON response.
+ * Falls back to rotating through `ZONE_POOLS` if seat-status cache is temporarily stale.
+ */
+export function pickFreshSeatsForZone(zoneId, seatCount, seatStatusJson, excludedSeats = new Set(), attemptOffset = 0) {
+  const pool = ZONE_POOLS.find((entry) => entry.zoneId === Number(zoneId));
+  if (!pool || pool.seats.length < seatCount) {
+    return null;
+  }
+
+  const unavailable = new Set();
+  const zoneStatus = Array.isArray(seatStatusJson?.zones)
+    ? seatStatusJson.zones.find((item) => Number(item.zone_id) === Number(zoneId))
+    : null;
+  if (zoneStatus) {
+    if (Array.isArray(zoneStatus.occupied)) {
+      zoneStatus.occupied.forEach((label) => unavailable.add(String(label)));
+    }
+    if (Array.isArray(zoneStatus.pending)) {
+      zoneStatus.pending.forEach((label) => unavailable.add(String(label)));
+    }
+  }
+
+  const available = pool.seats.filter((label) => !unavailable.has(label) && !excludedSeats.has(label));
+  const candidates = available.length >= seatCount
+    ? available
+    : pool.seats.filter((label) => !unavailable.has(label));
+  const source = candidates.length >= seatCount ? candidates : pool.seats;
+
+  const picked = [];
+  const start = Math.floor(Math.random() * source.length + attemptOffset * seatCount) % source.length;
+  for (let i = 0; i < source.length && picked.length < seatCount; i += 1) {
+    const label = source[(start + i) % source.length];
+    if (!picked.includes(label)) {
+      picked.push(label);
+    }
+  }
+
+  return picked.length === seatCount ? picked : null;
 }
 
 export function buildBookingPayload(seatLabelsToBook, zoneIdOverride = null) {

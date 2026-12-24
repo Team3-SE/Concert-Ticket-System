@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.6.0)
+# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.15.0)
+# อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx
 #
 # ตัวอย่างการใช้งาน:
 #   ./run-k6.sh 001
@@ -95,18 +96,20 @@ for z in zones:
     avail = [s for s in all_seats if s not in unavail]
     if avail:
         pools.append({"zoneId": int(z["zone_id"]), "zoneName": str(z.get("name", "")), "seats": avail})
-pools.sort(key=lambda p: (0 if p["zoneId"] == pref_zid else 1, -len(p["seats"])))
+pools.sort(key=lambda p: (-len(p["seats"]), 0 if p["zoneId"] == pref_zid else 1))
 with open(out_file, "w", encoding="utf-8") as f:
     json.dump(pools, f, ensure_ascii=False)
 first_seats = ",".join(pools[0]["seats"]) if pools else ""
 first_name = pools[0]["zoneName"].replace(" ", "_") if pools else ""
 total_seats = sum(len(p["seats"]) for p in pools)
 first_count = len(pools[0]["seats"]) if pools else 0
-print(f"{first_seats} {first_name} {len(pools)}:{first_count}:{total_seats}")
+z200 = sum(1 for p in pools if len(p["seats"]) >= 200)
+z800 = sum(1 for p in pools if len(p["seats"]) >= 800)
+print(f"{first_seats} {first_name} {len(pools)}:{first_count}:{total_seats}:{z200}:{z800}")
 PY
 )
 
-IFS=':' read -r SEATED_ZONE_COUNT ZONE0_SEAT_COUNT TOTAL_SEAT_COUNT <<<"${ZONE_POOL_SUMMARY:-0:0:0}"
+IFS=':' read -r SEATED_ZONE_COUNT ZONE0_SEAT_COUNT TOTAL_SEAT_COUNT ZONES_200_COUNT ZONES_800_COUNT <<<"${ZONE_POOL_SUMMARY:-0:0:0:0:0}"
 
 mkdir -p reports reports/screenshots
 
@@ -157,38 +160,38 @@ for id in "${CASES[@]}"; do
 
   case "$id" in
     001)
-      if (( SESSION_COUNT < 200 || TOTAL_SEAT_COUNT < 200 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (${SESSION_COUNT}) และ >= 200 seats (${TOTAL_SEAT_COUNT})"
+      if (( SESSION_COUNT < 200 || ZONES_200_COUNT < 1 || TOTAL_SEAT_COUNT < 1040 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (${SESSION_COUNT}), >= 1 โซนที่มี >= 200 seats (${ZONES_200_COUNT}) และ >= 1,040 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
     002)
-      if (( SESSION_COUNT < 3000 || TOTAL_SEAT_COUNT < 3000 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 3000 sessions (${SESSION_COUNT}) และ >= 3000 seats (${TOTAL_SEAT_COUNT})"
+      if (( SESSION_COUNT < 3000 || ZONES_200_COUNT < 15 || TOTAL_SEAT_COUNT < 3000 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 3000 sessions (${SESSION_COUNT}), >= 15 โซนที่มี >= 200 seats (${ZONES_200_COUNT}) และ >= 3000 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
     003|004)
-      if (( SESSION_COUNT < 200 || ZONE0_SEAT_COUNT < 800 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (${SESSION_COUNT}) และ >= 800 seats ในโซนหลัก (${ZONE0_SEAT_COUNT})"
+      if (( SESSION_COUNT < 200 || ZONES_800_COUNT < 1 || TOTAL_SEAT_COUNT < 1040 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 200 sessions (${SESSION_COUNT}), >= 1 โซนที่มี >= 800 seats (${ZONES_800_COUNT}) และ >= 1,040 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
     005)
-      if (( SESSION_COUNT < 400 || SEATED_ZONE_COUNT < 2 || TOTAL_SEAT_COUNT < 1600 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 400 sessions (${SESSION_COUNT}), >= 2 โซน (${SEATED_ZONE_COUNT}) และ >= 1600 seats (${TOTAL_SEAT_COUNT})"
+      if (( SESSION_COUNT < 400 || ZONES_800_COUNT < 2 || TOTAL_SEAT_COUNT < 1600 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 400 sessions (${SESSION_COUNT}), >= 2 โซนที่มี >= 800 seats (${ZONES_800_COUNT}) และ >= 1600 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
     006)
-      if (( SESSION_COUNT < 1000 || SEATED_ZONE_COUNT < 3 || TOTAL_SEAT_COUNT < 4000 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}), >= 3 โซน (${SEATED_ZONE_COUNT}) และ >= 4000 seats (${TOTAL_SEAT_COUNT})"
+      if (( SESSION_COUNT < 1000 || ZONES_800_COUNT < 5 || TOTAL_SEAT_COUNT < 4000 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}), >= 5 โซนที่มี >= 800 seats (${ZONES_800_COUNT}) และ >= 4000 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
     007)
-      if (( SESSION_COUNT < 1000 || TOTAL_SEAT_COUNT < 1000 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}) และ >= 1000 seats (${TOTAL_SEAT_COUNT})"
+      if (( SESSION_COUNT < 1000 || ZONES_200_COUNT < 5 || TOTAL_SEAT_COUNT < 1040 )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}), >= 5 โซนที่มี >= 200 seats (${ZONES_200_COUNT}) และ >= 1,040 seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;

@@ -1,43 +1,55 @@
 /**
  * perf003.js
- * PERF-003 / TS-PERF-02 — Endurance / Soak Test Booking Journey ผู้ใช้พร้อมกัน 200 คน ต่อเนื่อง 30 นาที
- * อ้างอิง: Performance_Test_Case_Specification_V1.5.0.xlsx
+ * PERF-003 / TS-PERF-02 — Endurance / Soak Test Booking ผู้ใช้พร้อมกัน 200 คน ต่อเนื่อง 30 นาที
+ * อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx (V1.15.0)
  * เป้าหมาย: http://dekdee2.informatics.buu.ac.th:9171/
  *
- * Flow: ทุก VU ทำ Booking Journey เต็ม (4 ที่นั่งในโซนเดียว + บัตรเครดิต PayMock 4242 4242 4242 4242) 1 ครั้ง
- *       ณ เวลาสุ่มในช่วงวัดผล (นาทีที่ 3–25) ก่อนและหลังทำ journey ครบ VU วนดู GET /concerts → seat-status ต่อ
- * เปิด Browser Probe ด้วย: ENABLE_BROWSER_PROBE=true
+ * Flow (V1.15.0):
+ *   1) Ramp-up 3 นาที ถึง 200 VU ระหว่างนั้นวนดู GET /concerts → GET seat-status
+ *   2) แต่ละ VU จอง 1 ครั้ง ณ เวลาสุ่ม (นาทีที่ 3–25) คนละ 4 ที่นั่งในโซนเดียว (จองไม่ผ่านจองใหม่)
+ *   3) 30% (60 VU, (__VU - 1) % 10 < 3): POST /bookings/{id}/cancel → โหลด seat-status → จองใหม่รอบ 2 (เก็บจริง)
+ *      70% (140 VU): จองครั้งเดียว
+ *   4) 100% ชำระเงินการจองรอบสุดท้ายผ่าน PayMock (4242 4242 4242 4242) → payment-return → CONFIRMED
+ *   5) หลังจองสำเร็จ ไปดูหน้าอื่นต่อ (หน้าแรก, รายการคอนเสิร์ต, รายละเอียดคอนเสิร์ต, seat-status, โปรไฟล์, ตั๋ว, ประวัติ)
+ *   6) Browser Probe (5 ตัว, ENABLE_BROWSER_PROBE=true): เปิดหลัง Ramp-up 3 นาที (ที่ 200 VU)
  *
  * Author : 67160300 มนพัทธ์
- * Updated : 18/12/2569
+ * Updated : 22/12/2569
  */
 
 import http from 'k6/http';
+import exec from 'k6/execution';
 import {
   ENABLE_BROWSER_PROBE,
   SUMMARY_STATS,
   acceptBookingConflicts,
   assertLoadProfile,
-  assertSeatPool,
   assertSessionPool,
   assertZoneConfigured,
+  assertZonePoolRequirements,
   getBookingSeatAllocation,
 } from './config.js';
-import { browseStep, executeBookingJourney } from './booking-journey.js';
+import { browseOtherPages, browseStep, executeBookingJourney } from './booking-journey.js';
 import { probeSeatMapRender } from './browser-probe.js';
 
 assertLoadProfile(200);
 assertZoneConfigured();
-assertSeatPool(800, 1);
+assertZonePoolRequirements({ minZones: 1, minSeatsPerZone: 800, minTotalSeats: 1040 });
 assertSessionPool(200);
 acceptBookingConflicts(http);
 
-const RUN_STARTED_AT = Date.now();
+const RAMP_UP_MS = 3 * 60 * 1000;
+const RETRY_DEADLINE_OFFSET_MS = 29 * 60 * 1000;
+
 let hasBooked = false;
-let bookingTriggerAtMs = null;
+let bookingTriggerOffsetMs = null;
+
+function elapsedTestMs() {
+  return exec.instance.currentTestRunDuration;
+}
 
 function currentMinuteTag() {
-  const minuteNum = Math.floor((Date.now() - RUN_STARTED_AT) / 60000) + 1;
+  const minuteNum = Math.floor(elapsedTestMs() / 60000) + 1;
   return `min_${String(minuteNum).padStart(2, '0')}`;
 }
 
@@ -50,20 +62,14 @@ const scenarios = {
       { duration: '27m', target: 200 },  /* Soak 27 นาที (รวม 30 นาที) */
       { duration: '1m', target: 0 },     /* Ramp-down 1 นาที */
     ],
+    gracefulStop: '30s',
   },
 };
 
 const thresholds = {
   http_req_failed: ['rate<=0.01'],
   booking_success_rate: ['rate>=0.99'],
-  'http_req_duration{step:concerts}': ['p(95)<=2000'],
   'http_req_duration{step:seat_status}': ['p(95)<=2000'],
-  'http_req_duration{step:booking}': ['p(95)<=2000'],
-  'http_req_duration{step:payment_init}': ['p(95)<=2000'],
-  'http_req_duration{step:paymock_checkout}': ['p(95)<=2000'],
-  'http_req_duration{step:paymock_submit}': ['p(95)<=2000'],
-  'http_req_duration{step:payment_return}': ['p(95)<=2000'],
-  'http_req_duration{step:booking_status}': ['p(95)<=2000'],
 };
 
 if (ENABLE_BROWSER_PROBE) {
@@ -75,7 +81,9 @@ if (ENABLE_BROWSER_PROBE) {
     duration: '27m',
     options: { browser: { type: 'chromium' } },
   };
-  thresholds.seat_map_render_duration = ['p(95)<=2000'];
+  thresholds.booking_initial_load_duration = ['p(95)<2000'];
+  thresholds.seat_map_render_duration = ['p(95)<2000'];
+  thresholds.all_zones_render_complete = ['rate==1'];
 }
 
 export const options = {
@@ -85,24 +93,33 @@ export const options = {
 };
 
 export function bookingEndurance() {
-  if (bookingTriggerAtMs === null) {
+  const elapsedMs = elapsedTestMs();
+  if (bookingTriggerOffsetMs === null) {
     /* กระจายการจองตลอดนาทีที่ 3 ถึง 25 (เหลือ 5 นาทีท้ายให้เสร็จและไม่มีที่นั่งค้าง HELD) */
-    bookingTriggerAtMs = RUN_STARTED_AT + (180 + Math.random() * 1320) * 1000;
+    bookingTriggerOffsetMs = (180 + Math.random() * 1320) * 1000;
   }
 
   const minute = currentMinuteTag();
-  const phase = (Date.now() - RUN_STARTED_AT) >= 180000 ? 'measurement_window' : 'ramp_up';
+  const phase = elapsedMs >= RAMP_UP_MS ? 'measurement_window' : 'ramp_up';
 
-  if (!hasBooked && Date.now() >= bookingTriggerAtMs) {
+  if (!hasBooked && elapsedMs >= bookingTriggerOffsetMs) {
     hasBooked = true;
-    const { zoneId, seats } = getBookingSeatAllocation(__VU, 4);
+    const { zoneId, seats } = getBookingSeatAllocation(__VU, 4, null, false, 800);
+    const retryUntilMs = Date.now() + Math.max(0, RETRY_DEADLINE_OFFSET_MS - elapsedMs);
     executeBookingJourney({
       zoneId,
       seats,
+      shouldCancelFirst: (__VU - 1) % 10 < 3, /* 30% ยกเลิกแล้วจองใหม่ (60/200 VU) */
+      retryUntilMs,
       tags: { phase, minute },
       thinkMin: 1,
       thinkMax: 3,
     });
+    return;
+  }
+
+  if (hasBooked) {
+    browseOtherPages({ phase: 'post_booking', minute }, 1, 3);
     return;
   }
 

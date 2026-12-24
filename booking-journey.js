@@ -11,19 +11,25 @@ import {
   buildBookingPayload,
   extractPaymockPublicId,
   getSessionForVu,
+  pickFreshSeatsForZone,
   randomThinkTime,
   resolvePaymockUrl,
 } from './config.js';
 
 export const bookingSuccessRate = new Rate('booking_success_rate');
 export const bookingConflictRate = new Rate('booking_conflict_rate');
+export const bookingCancelRate = new Rate('booking_cancel_rate');
+export const bookingRetryCount = new Counter('booking_retry_count');
 export const funnelConcerts = new Rate('funnel_concerts');
 export const funnelSeatStatus = new Rate('funnel_seat_status');
 export const funnelBooking = new Rate('funnel_booking');
+export const funnelCancel = new Rate('funnel_cancel');
 export const funnelPaymentInit = new Rate('funnel_payment_init');
 export const funnelPaymockSubmit = new Rate('funnel_paymock_submit');
 export const funnelConfirm = new Rate('funnel_confirm');
 export const bookingsConfirmedTotal = new Counter('bookings_confirmed_total');
+
+let otherPageCursor = 0;
 
 function buildConcertJar(session) {
   const jar = http.cookieJar();
@@ -67,10 +73,141 @@ export function browseStep(tags = {}, thinkMin = 1, thinkMax = 3) {
   sleep(randomThinkTime(thinkMin, thinkMax));
 }
 
-export function executeBookingJourney({ zoneId, seats, tags = {}, thinkMin = 1, thinkMax = 3 }) {
+export function browseOtherPages(tags = {}, thinkMin = 1, thinkMax = 3) {
   const session = getSessionForVu(__VU);
   const concertJar = buildConcertJar(session);
-  const paymockJar = http.cookieJar();
+  const stepIndex = (otherPageCursor + __VU) % 7;
+  otherPageCursor += 1;
+
+  if (stepIndex === 0) {
+    const res = http.get(`${BASE_URL}/`, {
+      tags: { name: 'GET_home', step: 'home', ...tags },
+    });
+    check(res, { 'GET / returns 200': (r) => r.status === 200 });
+  } else if (stepIndex === 1) {
+    const res = http.get(`${BASE_URL}/concerts`, {
+      tags: { name: 'GET_concerts_page', step: 'concerts', ...tags },
+    });
+    check(res, { 'GET /concerts returns 200': (r) => r.status === 200 });
+  } else if (stepIndex === 2) {
+    const res = http.get(`${BASE_URL}/concert-detail?concert_id=${CONCERT_ID}`, {
+      tags: { name: 'GET_concert_detail', step: 'concert_detail', ...tags },
+    });
+    check(res, { 'GET /concert-detail returns 200': (r) => r.status === 200 });
+  } else if (stepIndex === 3) {
+    const res = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, {
+      tags: { name: 'GET_seat_status', step: 'seat_status', ...tags },
+    });
+    check(res, { 'GET /seat-status returns 200': (r) => r.status === 200 });
+  } else if (stepIndex === 4) {
+    const res = http.get(
+      `${BASE_URL}/profile/edit`,
+      authenticatedGetParams('GET_profile_edit', { step: 'profile', ...tags }, concertJar),
+    );
+    check(res, { 'GET /profile/edit returns 200': (r) => r.status === 200 });
+  } else if (stepIndex === 5) {
+    const res = http.get(
+      `${BASE_URL}/tickets`,
+      authenticatedGetParams('GET_tickets', { step: 'tickets', ...tags }, concertJar),
+    );
+    check(res, { 'GET /tickets returns 200': (r) => r.status === 200 });
+  } else {
+    const res = http.get(
+      `${BASE_URL}/orders/history`,
+      authenticatedGetParams('GET_orders_history', { step: 'orders_history', ...tags }, concertJar),
+    );
+    check(res, { 'GET /orders/history returns 200': (r) => r.status === 200 });
+  }
+
+  sleep(randomThinkTime(thinkMin, thinkMax));
+}
+
+function createBookingWithRetry({
+  zoneId,
+  initialSeats,
+  concertJar,
+  tags,
+  thinkMin,
+  thinkMax,
+  retryUntilMs,
+  excludedSeats,
+  roundLabel,
+}) {
+  let seatsToBook = initialSeats;
+  let attempt = 0;
+
+  while (true) {
+    const bookingRes = http.post(
+      `${BASE_URL}/bookings`,
+      JSON.stringify(buildBookingPayload(seatsToBook, zoneId)),
+      authenticatedJsonParams('POST_bookings', { step: 'booking', round: roundLabel, ...tags }, concertJar),
+    );
+
+    if (bookingRes.status === 409) {
+      bookingConflictRate.add(1);
+      check(bookingRes, { 'POST /bookings conflict handled (409)': (r) => r.status === 409 });
+    } else {
+      bookingConflictRate.add(0);
+      const bookingJson = bookingRes.status === 201 ? bookingRes.json() : null;
+      const bookingId = bookingJson?.booking_id;
+      const ok = check(bookingRes, {
+        'POST /bookings returns 201 with booking_id': (r) =>
+          r.status === 201 && Number.isInteger(bookingId) && bookingId > 0,
+      });
+      if (ok) {
+        return { ok: true, bookingId, bookedSeats: seatsToBook };
+      }
+    }
+
+    seatsToBook.forEach((label) => excludedSeats.add(label));
+
+    if (!retryUntilMs || Date.now() >= retryUntilMs) {
+      return {
+        ok: false,
+        outcome: bookingRes.status === 409 ? 'conflict' : 'error',
+      };
+    }
+
+    attempt += 1;
+    bookingRetryCount.add(1, { round: roundLabel, ...tags });
+    sleep(randomThinkTime(thinkMin, thinkMax));
+
+    const refreshRes = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, {
+      tags: { name: 'GET_seat_status_retry', step: 'seat_status', round: roundLabel, ...tags },
+    });
+    const refreshJson = refreshRes.status === 200 ? refreshRes.json() : null;
+    check(refreshRes, {
+      'GET /seat-status (retry) returns 200 with zones': (r) =>
+        r.status === 200 && refreshJson !== null && Array.isArray(refreshJson.zones),
+    });
+
+    const freshSeats = pickFreshSeatsForZone(
+      zoneId,
+      initialSeats.length,
+      refreshJson,
+      excludedSeats,
+      attempt,
+    );
+    if (!freshSeats) {
+      return { ok: false, outcome: 'conflict' };
+    }
+    seatsToBook = freshSeats;
+  }
+}
+
+export function executeBookingJourney({
+  zoneId,
+  seats,
+  shouldCancelFirst = false,
+  skipPayment = false,
+  retryUntilMs = null,
+  tags = {},
+  thinkMin = 1,
+  thinkMax = 3,
+}) {
+  const session = getSessionForVu(__VU);
+  const concertJar = buildConcertJar(session);
+  const excludedSeats = new Set();
 
   /* 1. Browse concerts */
   const concertsRes = http.get(`${BASE_URL}/concerts`, {
@@ -81,6 +218,7 @@ export function executeBookingJourney({ zoneId, seats, tags = {}, thinkMin = 1, 
   });
   funnelConcerts.add(concertsOk ? 1 : 0);
   if (!concertsOk) {
+    bookingSuccessRate.add(0);
     return { outcome: 'error', stage: 'concerts' };
   }
   sleep(randomThinkTime(thinkMin, thinkMax));
@@ -96,37 +234,101 @@ export function executeBookingJourney({ zoneId, seats, tags = {}, thinkMin = 1, 
   });
   funnelSeatStatus.add(seatOk ? 1 : 0);
   if (!seatOk) {
+    bookingSuccessRate.add(0);
     return { outcome: 'error', stage: 'seat_status' };
   }
   sleep(randomThinkTime(thinkMin, thinkMax));
 
-  /* 3. Create booking (4 seats in 1 zone) */
-  const bookingRes = http.post(
-    `${BASE_URL}/bookings`,
-    JSON.stringify(buildBookingPayload(seats, zoneId)),
-    authenticatedJsonParams('POST_bookings', { step: 'booking', ...tags }, concertJar),
-  );
-
-  if (bookingRes.status === 409) {
-    bookingConflictRate.add(1);
-    funnelBooking.add(0);
-    check(bookingRes, { 'POST /bookings conflict handled (409)': (r) => r.status === 409 });
-    return { outcome: 'conflict', stage: 'booking' };
-  }
-  bookingConflictRate.add(0);
-
-  const bookingJson = bookingRes.status === 201 ? bookingRes.json() : null;
-  const bookingId = bookingJson?.booking_id;
-  const bookingOk = check(bookingRes, {
-    'POST /bookings returns 201 with booking_id': (r) =>
-      r.status === 201 && Number.isInteger(bookingId) && bookingId > 0,
+  /* 3. Round 1 booking (4 seats in 1 zone; retries on failure until retryUntilMs) */
+  const round1 = createBookingWithRetry({
+    zoneId,
+    initialSeats: seats,
+    concertJar,
+    tags,
+    thinkMin,
+    thinkMax,
+    retryUntilMs,
+    excludedSeats,
+    roundLabel: '1',
   });
-  funnelBooking.add(bookingOk ? 1 : 0);
-  if (!bookingOk) {
+  if (!round1.ok) {
+    funnelBooking.add(0);
     bookingSuccessRate.add(0);
-    return { outcome: 'error', stage: 'booking' };
+    return { outcome: round1.outcome, stage: 'booking_round_1' };
   }
+
+  let bookingId = round1.bookingId;
+
+  /* 3b. 30% cancel round 1 and re-book round 2 (keep round 2, no further cancel) */
+  if (shouldCancelFirst) {
+    sleep(randomThinkTime(thinkMin, thinkMax));
+    const cancelRes = http.post(
+      `${BASE_URL}/bookings/${bookingId}/cancel`,
+      JSON.stringify({}),
+      authenticatedJsonParams('POST_booking_cancel', { step: 'booking_cancel', ...tags }, concertJar),
+    );
+    const cancelJson = cancelRes.status === 200 ? cancelRes.json() : null;
+    const cancelOk = check(cancelRes, {
+      'POST /bookings/{id}/cancel returns 200 with cancelled=true': (r) =>
+        r.status === 200 && cancelJson?.cancelled === true,
+    });
+    funnelCancel.add(cancelOk ? 1 : 0);
+    bookingCancelRate.add(cancelOk ? 1 : 0);
+    if (!cancelOk) {
+      funnelBooking.add(0);
+      bookingSuccessRate.add(0);
+      return { outcome: 'error', stage: 'booking_cancel' };
+    }
+
+    round1.bookedSeats.forEach((label) => excludedSeats.add(label));
+    sleep(randomThinkTime(thinkMin, thinkMax));
+
+    const seatRefreshRes = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, {
+      tags: { name: 'GET_seat_status_rebook', step: 'seat_status', round: '2', ...tags },
+    });
+    const seatRefreshJson = seatRefreshRes.status === 200 ? seatRefreshRes.json() : null;
+    check(seatRefreshRes, {
+      'GET /seat-status (rebook) returns 200 with zones': (r) =>
+        r.status === 200 && seatRefreshJson !== null && Array.isArray(seatRefreshJson.zones),
+    });
+
+    const round2Seats = pickFreshSeatsForZone(
+      zoneId,
+      seats.length,
+      seatRefreshJson,
+      excludedSeats,
+      1,
+    ) || seats;
+
+    const round2 = createBookingWithRetry({
+      zoneId,
+      initialSeats: round2Seats,
+      concertJar,
+      tags,
+      thinkMin,
+      thinkMax,
+      retryUntilMs,
+      excludedSeats,
+      roundLabel: '2',
+    });
+    if (!round2.ok) {
+      funnelBooking.add(0);
+      bookingSuccessRate.add(0);
+      return { outcome: round2.outcome, stage: 'booking_round_2' };
+    }
+    bookingId = round2.bookingId;
+  }
+
+  funnelBooking.add(1);
+
+  if (skipPayment) {
+    bookingSuccessRate.add(1);
+    return { outcome: 'booked', bookingId };
+  }
+
   sleep(randomThinkTime(thinkMin, thinkMax));
+
+  const paymockJar = http.cookieJar();
 
   /* 4. Initiate payment (method=credit -> PayMock checkout_url) */
   const payInitRes = http.post(
