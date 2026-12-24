@@ -3,7 +3,7 @@
  * ส่วนแบบฟอร์มสร้างคอนเสิร์ต 3 ขั้นตอนฝั่ง Organizer
  * @Author 67160308 สิรวิชญ์ สุภาผล
  * @Create Date 07/12/2569
- * @Update Date 20/12/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 25/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @php
     $mode = $mode ?? 'create';
@@ -29,12 +29,6 @@
             สร้างคอนเสิร์ตใหม่
         </h1>
     </div>
-
-    @if (session('success'))
-        <div class="bo-alert bo-alert--ok" role="alert">
-            {{ session('success') }}
-        </div>
-    @endif
 
     @if ($errors->any())
         <div class="bo-alert bo-alert--error" role="alert">

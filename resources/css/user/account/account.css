@@ -5,7 +5,7 @@
  *          user/account/my-ticket.blade.php
  * Author : ธีรเมธ พลสาย
  * Created : 07/10/2569
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 25/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /* layouts/user-account (sidebar) + views/account pages. Scoped to <body class="page-account"> */
@@ -48,22 +48,6 @@
     padding-left:13px;margin-bottom:26px;
   }
   .page-title::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:5px;height:30px;background-color:#F47B1F;border-radius:2px;}
-  /* ข้อความแจ้งผล: การ์ดขาว เส้นสีด้านซ้าย ไอคอนวงกลม ปุ่มปิด (เขียว = สำเร็จ, แดง = ผิดพลาด) */
-  .status-msg{
-    --sm:#13b57a;--sm-bg:#e9faf2;
-    display:flex;align-items:center;gap:14px;
-    margin:0 0 18px;padding:14px 16px;
-    background:#fff;border-left:5px solid var(--sm);border-radius:10px;
-    box-shadow:0 4px 18px rgba(20,58,123,.10);
-    transition:opacity .3s ease,transform .3s ease;
-  }
-  .status-msg--error{--sm:#e5484d;--sm-bg:#fdecea;}
-  .status-msg.is-hiding{opacity:0;transform:translateY(-6px);}
-  .status-msg__icon{flex:0 0 36px;height:36px;border-radius:50%;background:var(--sm-bg);color:var(--sm);display:grid;place-items:center;}
-  .status-msg__text b{display:block;font-size:15px;font-weight:700;color:#1f2a44;}
-  .status-msg__text span{font-size:13px;color:#6b7a99;}
-  .status-msg__close{margin-left:auto;background:none;border:0;color:#6b7a99;font-size:22px;line-height:1;cursor:pointer;padding:0 4px;}
-  .status-msg__close:hover{color:#1f2a44;}
   /*
    * GRID & CARDS (profile page)
    */

@@ -4,7 +4,7 @@
  * แต่ละไฟล์ตรวจเองว่าหน้านั้นมี element ที่ต้องใช้ไหม (ฝั่ง User ใช้ user.js)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 09/12/2569 67160124 จิราณุ วรรณารักษ์
+ * Updated : 25/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 import './backoffice/layout.js';      // เปิด/ปิด sidebar บนมือถือ/แท็บเล็ต
@@ -20,6 +20,7 @@ import './backoffice/seat-matrix.js';  // ตั้งผังที่นั�
 import './shared/dropdown.js';        // เมนู dropdown (เมนูออกจากระบบของ Staff, ตัวกรองต่าง ๆ)
 import './shared/pagination.js';      // ปุ่ม "…" ในตัวแบ่งหน้า
 import './shared/password-toggle.js'; // ปุ่มรูปตาแสดง/ซ่อนรหัสผ่าน
+import './shared/flash-alert.js';    // ข้อความแจ้งผลหลังทำรายการ (Toast มุมขวาบน)
 import './shared/realtime.js';       // ตัวเชื่อม Real-time (Laravel Echo + Reverb) พร้อมดึงข้อมูลซ้ำสำรอง
 import './shared/check-in.js';       // ตรวจสอบสิทธิ์เข้างาน (Organizer + Staff)
 import './user/concert-search.js';   // ช่องค้นหาและรายการแนะนำคอนเสิร์ต
@@ -37,18 +38,3 @@ import './organizer/staff.js';
 import './admin/users.js';           // จัดการผู้ใช้
 import './admin/anomaly-report.js';  // รายการความผิดปกติ
 import './admin/check-booking.js';   // ตรวจสอบการจอง
-
-function dismissSuccessAlerts() {
-  document.querySelectorAll('.bo-alert--ok[role="status"]').forEach((alertElement) => {
-    window.setTimeout(() => {
-      alertElement.classList.add('is-fading');
-      window.setTimeout(() => alertElement.remove(), 250);
-    }, 4000);
-  });
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', dismissSuccessAlerts, { once: true });
-} else {
-  dismissSuccessAlerts();
-}

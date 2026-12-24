@@ -4,7 +4,7 @@
  * หลังบ้าน Organizer/Admin/Staff ใช้ backoffice.js
  * Author : ธีรเมธ พลสาย
  * Created : 09/10/2569
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 25/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 import './user/navbar.js';          // เมนูโปรไฟล์, ตัวอักษรในวงกลมโปรไฟล์, ปุ่มเข้าสู่ระบบ
@@ -13,6 +13,7 @@ import './user/auth-flow.js';       // ช่องรหัส 6 หลัก �
 import './shared/password-toggle.js'; // ปุ่มรูปตาแสดง/ซ่อนรหัสผ่าน (หน้าต่าง login/สมัครสมาชิก และหน้าเปลี่ยนรหัสผ่าน)
 import './shared/pagination.js';    // ปุ่ม "…" ในตัวแบ่งหน้า
 import './shared/dropdown.js';      // เมนู dropdown (ตัวกรองสถานะหน้าคอนเสิร์ตทั้งหมด)
+import './shared/flash-alert.js';   // ข้อความแจ้งผลหลังทำรายการ (Toast มุมขวาบน หน้า account)
 import './user/concert-search.js';  // ช่องค้นหาที่มีรายการแนะนำ (หน้า Home / คอนเสิร์ตทั้งหมด)
 import './user/my-ticket.js';       // popup แสดง e-ticket ในหน้าตั๋วของฉัน
 import './user/concert-realtime.js'; // ตารางโซน "ที่นั่งว่าง" และผังที่นั่งแบบ Real-time (หน้ารายละเอียดคอนเสิร์ต/หน้าจอง)

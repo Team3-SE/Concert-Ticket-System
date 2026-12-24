@@ -1,0 +1,77 @@
+/*
+ * resources/css/shared/flash-alert.css
+ * หน้าที่ : ข้อความแจ้งผลหลังทำรายการแบบ Toast การ์ดขาว (.flash-toast) ลอยมุมขวาบนใต้แถบด้านบน ใช้ทั้งฝั่ง User และหลังบ้าน
+ *          สำเร็จ = วงแหวนสีเขียวนับถอยหลังแล้วหายเอง, ผิดพลาด = สีแดง ค้างไว้จนกดปิด
+ * ใช้กับ : partials/flash-alert.blade.php, js/shared/flash-alert.js (import ใน user.css และ backoffice.css)
+ * Author : 67160292 ธีรเมธ พลสาย
+ * Created : 25/12/2569
+ */
+
+/* ระยะจากขอบบนจอ: ฝั่ง User ใต้ navbar, หลังบ้านใต้แถบด้านบน (.bo มีความสูงอยู่ใน --bo-header-h) */
+.flash-stack{
+  --flash-top:84px;
+  --flash-duration:4s;
+  --flash-success:#16a34a;
+  --flash-error:#dc2626;
+  position:fixed;top:var(--flash-top);right:24px;z-index:60;
+  display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 48px));pointer-events:none;
+  font-family:'IBM Plex Sans Thai',sans-serif;
+}
+.bo .flash-stack{--flash-top:calc(var(--bo-header-h) + 16px);}
+
+.flash-toast{
+  box-sizing:border-box;display:flex;align-items:flex-start;gap:12px;padding:14px;pointer-events:auto;
+  background:#fff;border:1px solid #e2e8f0;border-radius:14px;
+  box-shadow:0 12px 32px rgba(15,23,42,.14);
+  animation:flash-toast-in .28s ease-out both;
+}
+.flash-toast.is-leaving{animation:flash-toast-out .22s ease-in both;}
+
+.flash-toast__icon{position:relative;flex:none;width:36px;height:36px;}
+.flash-toast__ring{position:absolute;inset:0;width:36px;height:36px;transform:rotate(-90deg);}
+.flash-toast__ring circle{fill:none;stroke-width:3;}
+.flash-toast__glyph{
+  position:absolute;inset:8px;width:20px;height:20px;
+  fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;
+}
+
+.flash-toast--success .flash-toast__icon{color:var(--flash-success);}
+.flash-toast--success .flash-toast__ring-track{stroke:#dcfce7;}
+.flash-toast--success .flash-toast__ring-progress{
+  stroke:var(--flash-success);stroke-dasharray:100;stroke-dashoffset:0;
+  animation:flash-toast-countdown var(--flash-duration) linear forwards;
+}
+/* เอาเมาส์ชี้หรือโฟกัสปุ่มปิด = หยุดนับถอยหลัง */
+.flash-toast:hover .flash-toast__ring-progress,
+.flash-toast:focus-within .flash-toast__ring-progress{animation-play-state:paused;}
+
+.flash-toast--error .flash-toast__icon{color:var(--flash-error);}
+.flash-toast--error .flash-toast__ring-track{stroke:#fecaca;fill:#fee2e2;}
+
+.flash-toast__body{flex:1;min-width:0;}
+.flash-toast__title{margin:0;color:#0f172a;font-size:15px;font-weight:600;line-height:1.4;}
+.flash-toast__message{margin:2px 0 0;color:#475569;font-size:14px;line-height:1.5;overflow-wrap:anywhere;}
+
+.flash-toast__close{
+  flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-4px -4px 0 0;padding:0;
+  border:0;border-radius:8px;background:transparent;color:#94a3b8;cursor:pointer;
+}
+.flash-toast__close:hover{background:#f1f5f9;color:#334155;}
+.flash-toast__close:focus-visible{outline:2px solid #3b5bdb;outline-offset:2px;}
+.flash-toast__close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;}
+
+@keyframes flash-toast-in{from{opacity:0;transform:translateX(24px);}to{opacity:1;transform:none;}}
+@keyframes flash-toast-out{from{opacity:1;transform:none;}to{opacity:0;transform:translateX(24px);}}
+@keyframes flash-toast-countdown{from{stroke-dashoffset:0;}to{stroke-dashoffset:100;}}
+
+/* มือถือ: เต็มความกว้างจอ */
+@media (max-width:600px){
+  .flash-stack{--flash-top:76px;right:12px;left:12px;width:auto;}
+  .bo .flash-stack{--flash-top:calc(var(--bo-header-h) + 10px);}
+}
+
+/* ผู้ใช้ที่ตั้งค่าลดการเคลื่อนไหว: ไม่เลื่อนเข้า/ออก วงแหวนเต็ม (JS ใช้เวลานับแทน) */
+@media (prefers-reduced-motion:reduce){
+  .flash-toast,.flash-toast.is-leaving{animation:none;}
+  .flash-toast--success .flash-toast__ring-progress{animation:none;}
+}
