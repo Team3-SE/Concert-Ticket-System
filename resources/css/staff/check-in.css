@@ -3,7 +3,7 @@
  * หน้าตรวจสอบสิทธิ์เข้างานสำหรับ Staff ออกแบบ Mobile First
  * Author : 67160279 กนกพล แซ่ตั๊น
  * Created : 27/10/2569
- * Updated : 04/12/2569 67160279 กนกพล แซ่ตั๊น
+ * Updated : 25/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 .st.page-staff-check-in {
@@ -527,30 +527,6 @@
   font-size: 14px;
 }
 
-@media (min-width: 900px) {
-  .st.page-staff-check-in .st-content {
-    max-width: 552px;
-    height: calc(100vh - 56px);
-    height: calc(100dvh - 56px);
-    padding: 24px 16px calc(32px + env(safe-area-inset-bottom));
-  }
-
-  .staff-check-in-manual {
-    right: max(16px, calc((100vw - 552px) / 2));
-    bottom: 16px;
-    left: max(16px, calc((100vw - 552px) / 2));
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .staff-check-in-result {
-    right: max(16px, calc((100vw - 552px) / 2));
-    left: max(16px, calc((100vw - 552px) / 2));
-    bottom: 84px;
-  }
-}
-
 @media (max-height: 700px) {
   .staff-check-in-camera {
     min-height: 140px;
@@ -568,5 +544,92 @@
 
   .staff-check-in-history__list {
     max-height: min(40px, 8dvh);
+  }
+}
+
+/*
+ * จอกว้าง (คอม/แท็บเล็ตแนวนอน) และมือถือแนวนอน: กล้องอยู่คอลัมน์ซ้าย ข้อมูลอยู่คอลัมน์ขวา
+ * ช่องพิมพ์รหัสตั๋วอยู่ท้ายคอลัมน์ขวา (ไม่ลอยทับประวัติการสแกนเหมือนเดิม) และประวัติใช้พื้นที่ที่เหลือทั้งหมด
+ */
+@media (min-width: 900px), (min-width: 640px) and (orientation: landscape) and (max-height: 600px) {
+  .st.page-staff-check-in .st-content {
+    max-width: 1120px;
+    padding: 20px 24px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .staff-check-in-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "scanner picker"
+      "scanner stats"
+      "scanner history"
+      "scanner manual";
+    gap: 12px 24px;
+  }
+
+  .staff-check-in-concert-picker {
+    grid-area: picker;
+  }
+
+  .staff-check-in-stats {
+    grid-area: stats;
+  }
+
+  .staff-check-in-scanner {
+    grid-area: scanner;
+    min-height: 0;
+  }
+
+  .staff-check-in-camera {
+    min-height: 0;
+  }
+
+  .staff-check-in-history {
+    grid-area: history;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  .staff-check-in-history__list {
+    flex: 1 1 auto;
+    max-height: none;
+  }
+
+  .staff-check-in-empty {
+    grid-column: 1 / -1;
+  }
+
+  .staff-check-in-manual {
+    position: static;
+    grid-area: manual;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  /* ผลการตรวจลอยเหนือช่องพิมพ์รหัส ในคอลัมน์ขวา */
+  .staff-check-in-result {
+    right: max(24px, calc((100vw - 1120px) / 2 + 24px));
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    left: auto;
+    width: min(420px, calc(100vw - 48px));
+  }
+}
+
+/* มือถือแนวนอน/จอเตี้ย: ลดระยะขอบให้กล้องและประวัติมีพื้นที่มากขึ้น */
+@media (min-width: 640px) and (orientation: landscape) and (max-height: 600px) {
+  .st.page-staff-check-in .st-content {
+    padding-top: 10px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .staff-check-in-page {
+    gap: 8px 16px;
+  }
+
+  .staff-check-in-concert-picker__button {
+    min-height: 48px;
   }
 }
