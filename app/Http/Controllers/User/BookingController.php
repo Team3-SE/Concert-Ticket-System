@@ -5,7 +5,7 @@
  * จัดการการจองบัตรของลูกค้า: หน้าเลือกที่นั่ง ตรวจความปลอดภัย สร้างการจอง และประวัติการจอง
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 25/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 namespace App\Http\Controllers\User;
@@ -237,11 +237,12 @@ class BookingController extends Controller
         $this->assertSingleZoneRequest($seatIds, $standingQuantities);
 
         // รหัสการจองใช้เป็นเจ้าของล็อกใน Redis จึงสร้างไว้ก่อนเริ่มธุรกรรม
+        $expiresAt = now()->addMinutes(Booking::SEAT_LOCK_MINUTES);
         $hold = [
             'code' => self::BOOKING_CODE_PREFIX.strtoupper(Str::random(self::BOOKING_CODE_RANDOM_LENGTH)),
-            'expiresAt' => now()->addMinutes(Booking::SEAT_LOCK_MINUTES),
-            // ล็อกใน Redis ช่วงแรก 45 วินาที หน้าชำระเงินต่อเวลาให้เรื่อย ๆ ตราบที่ยังเปิดอยู่
-            'holdUntil' => now()->addSeconds(Booking::PRESENCE_HOLD_SECONDS),
+            'expiresAt' => $expiresAt,
+            // ล็อกใน Redis ทันทีเต็มเวลาการจอง (10 นาที) ตามสเปค
+            'holdUntil' => $expiresAt,
             'seatZoneId' => $seatIds ? $this->resolveSeatZoneId($seatIds) : null,
             'standingZoneId' => $standingQuantities ? (int) array_key_first($standingQuantities) : null,
         ];

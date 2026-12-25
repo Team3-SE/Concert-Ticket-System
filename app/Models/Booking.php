@@ -5,7 +5,7 @@
  * การจองบัตรคอนเสิร์ต (ตาราง booking)
  * Author :
  * Created :
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย 
+ * Updated : 26/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 /*
@@ -418,15 +418,13 @@ class Booking extends Model
 
     /**
      * presenceHoldUntil()
-     * เวลาที่ล็อกถือต่อได้เมื่อยังอยู่หน้าชำระเงิน = อีก 45 วินาที แต่ไม่เกินเวลาหมดอายุของการจอง
+     * เวลาที่ล็อกถือต่อได้เมื่ออยู่หน้าชำระเงิน = จนถึงเวลาหมดอายุของการจอง (10 นาที) เพื่อไม่ให้ลดเวลาล็อกลงเหลือ 45 วินาที
      *
      * @return CarbonInterface เวลาที่ถือล็อกถึง
      */
     public function presenceHoldUntil(): CarbonInterface
     {
-        $until = now()->addSeconds(self::PRESENCE_HOLD_SECONDS);
-
-        return $this->expiry_time !== null && $this->expiry_time->lt($until) ? $this->expiry_time : $until;
+        return $this->expiry_time ?? now()->addMinutes(self::SEAT_LOCK_MINUTES);
     }
 
     /**
