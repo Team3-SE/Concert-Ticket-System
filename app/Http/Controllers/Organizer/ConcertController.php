@@ -5,7 +5,7 @@
  * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงการสร้างคอนเสิร์ต ตรวจสอบรายละเอียด ผังที่นั่ง และรายงานยอดขาย
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
- * Updated : 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+ * @Update Date 25/12/2569 67160434 จิตฏิยากร โสภา
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -155,8 +155,7 @@ class ConcertController extends Controller
             'remainingSeats' => $summary['remainingSeats'],
             'totalSeats' => $summary['totalSeats'],
             'statusConfig' => $this->getConcertStatusConfig(
-                $displayStatus,
-                $concert->event_datetime?->isToday() ?? false
+                $displayStatus
             ),
             'zoneReports' => $summary['zoneReports'],
             'seatRows' => $seatMapData['rows'],
@@ -179,10 +178,7 @@ class ConcertController extends Controller
     {
         $concert = $this->buildOwnedConcertQuery()->findOrFail($concertId);
         $targetStatus = strtoupper((string) $request->input('target_status', ''));
-        $statusConfig = $this->getConcertStatusConfig(
-            $concert->displayStatus(),
-            $concert->event_datetime?->isToday() ?? false
-        );
+        $statusConfig = $this->getConcertStatusConfig($concert->displayStatus());
         abort_unless(
             in_array($targetStatus, [
                 Concert::STATUS_ON_SALE,
@@ -225,10 +221,7 @@ class ConcertController extends Controller
         $concert = $this->buildOwnedConcertQuery()->with('zones')->findOrFail($concertId);
         $summary = $this->buildSummary($concert);
         $seatMapData = $this->buildSeatMapData($concert);
-        $statusConfig = $this->getConcertStatusConfig(
-            $concert->displayStatus(),
-            $concert->event_datetime?->isToday() ?? false
-        );
+        $statusConfig = $this->getConcertStatusConfig($concert->displayStatus());
 
         return response()->json([
             'totalRevenue' => number_format($summary['totalRevenue']) . ' บาท',
@@ -343,6 +336,7 @@ class ConcertController extends Controller
                 $seatStatistic = $seatStatistics->get($zone->z_id);
                 $totalSeats = (int) ($seatStatistic->total_seats ?? $zone->capacity ?? 0);
                 $soldTickets = (int) ($seatStatistic->sold_tickets ?? 0);
+                $heldTickets = 0;
                 // ที่นั่งว่าง = ว่างในฐานข้อมูล เปิดใช้งาน และไม่ได้ถูกล็อกรอชำระเงินใน Redis
                 $remainingSeats = $zone->getAvailableSeats()->count();
             }
@@ -368,6 +362,7 @@ class ConcertController extends Controller
                 'totalSeats' => $totalSeats,
                 'soldTickets' => $soldTickets,
                 'soldSeats' => $soldTickets,
+                'heldTickets' => $heldTickets,
                 'remainingSeats' => $remainingSeats,
                 'checkedInTickets' => $checkedInTickets,
                 'revenue' => $revenue,
@@ -442,7 +437,8 @@ class ConcertController extends Controller
                 'seatNumber' => $seatNumber,
                 'label' => $rowLabel . $seatNumber,
                 'status' => $seat->displayStatus(isset($heldLookupByZone[$zoneKey][(int) $seat->s_id])),
-                'isCheckedIn' => (bool) ($seat->ticket?->is_used ?? false),
+                'isCheckedIn' => strtoupper((string) $seat->seat_booking_status)
+                    === strtoupper(Seat::STATUS_CHECKED_IN),
             ];
 
             $seatMapsByZone[$zoneKey][$rowLabel][] = $seatData;
@@ -469,7 +465,7 @@ class ConcertController extends Controller
      * @param string $displayStatus สถานะการแสดงผลของคอนเสิร์ต
      * @return array ค่าคอนฟิกสำหรับแสดงผลในหน้าตรวจสอบคอนเสิร์ต
      */
-    private function getConcertStatusConfig(string $displayStatus, bool $isEventDay = false): array
+    private function getConcertStatusConfig(string $displayStatus): array
     {
         $normalizedStatus = strtoupper($displayStatus);
         $statusConfig = match ($normalizedStatus) {
@@ -533,7 +529,7 @@ class ConcertController extends Controller
             Concert::DISPLAY_COMPLETED => [
                 'label' => 'เสร็จสิ้น',
                 'textClass' => 'status-text--ended',
-                'isCheckInMode' => false,
+                'isCheckInMode' => true,
                 'targetStatus' => Concert::STATUS_SALE_CLOSED,
                 'actionButtonLabel' => 'เปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--open-concert',
@@ -573,19 +569,6 @@ class ConcertController extends Controller
                 'confirmationModal' => null,
             ],
         };
-
-        if (
-            $isEventDay
-            && in_array($normalizedStatus, [
-                Concert::STATUS_ON_SALE,
-                Concert::STATUS_SCHEDULED,
-                Concert::STATUS_SALE_SUSPENDED,
-                Concert::DISPLAY_SOLD_OUT,
-                Concert::DISPLAY_SALE_CLOSED,
-            ], true)
-        ) {
-            $statusConfig['isCheckInMode'] = true;
-        }
 
         return $statusConfig;
     }

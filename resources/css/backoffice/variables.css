@@ -4,6 +4,7 @@
  *          สีหลักของหลังบ้าน (--bo-ink, --bo-muted, --bo-orange, --bo-navy) อยู่ใน backoffice/layout.css
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
+ * @Update Date 25/12/2569 67160434 จิตฏิยากร โสภา
  */
 
 .bo{
@@ -35,4 +36,8 @@
   /* ผังที่นั่ง */
   --bo-zone-default:#4d7ee0;
   --bo-seat-sold:#9ca3af;
+  --bo-seat-standing-sold:#a3a8ae;
+  --bo-seat-pending:#f59e0b;
+  --bo-seat-available:#e5e7eb;
+  --bo-seat-disabled:#6b7280;
 }
