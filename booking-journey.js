@@ -6,6 +6,7 @@ import {
   CONCERT_ID,
   CREDIT_CARD,
   PAYMOCK_URL,
+  SEAT_STATUS_CACHE_SECONDS,
   authenticatedGetParams,
   authenticatedJsonParams,
   buildBookingPayload,
@@ -122,6 +123,14 @@ export function browseOtherPages(tags = {}, thinkMin = 1, thinkMax = 3) {
   sleep(randomThinkTime(thinkMin, thinkMax));
 }
 
+function safeJson(res) {
+  try {
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
 function createBookingWithRetry({
   zoneId,
   initialSeats,
@@ -135,6 +144,7 @@ function createBookingWithRetry({
 }) {
   let seatsToBook = initialSeats;
   let attempt = 0;
+  let cacheRechecked = false;
 
   while (true) {
     const bookingRes = http.post(
@@ -148,7 +158,7 @@ function createBookingWithRetry({
       check(bookingRes, { 'POST /bookings conflict handled (409)': (r) => r.status === 409 });
     } else {
       bookingConflictRate.add(0);
-      const bookingJson = bookingRes.status === 201 ? bookingRes.json() : null;
+      const bookingJson = bookingRes.status === 201 ? safeJson(bookingRes) : null;
       const bookingId = bookingJson?.booking_id;
       const ok = check(bookingRes, {
         'POST /bookings returns 201 with booking_id': (r) =>
@@ -156,6 +166,11 @@ function createBookingWithRetry({
       });
       if (ok) {
         return { ok: true, bookingId, bookedSeats: seatsToBook };
+      }
+      if (retryUntilMs && Date.now() < retryUntilMs) {
+        console.warn(
+          `[booking-journey] step=booking_round_${roundLabel} attempt=${attempt + 1} status=${bookingRes.status} (will retry)`,
+        );
       }
     }
 
@@ -165,6 +180,7 @@ function createBookingWithRetry({
       return {
         ok: false,
         outcome: bookingRes.status === 409 ? 'conflict' : 'error',
+        lastStatus: bookingRes.status,
       };
     }
 
@@ -175,22 +191,57 @@ function createBookingWithRetry({
     const refreshRes = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, {
       tags: { name: 'GET_seat_status_retry', step: 'seat_status', round: roundLabel, ...tags },
     });
-    const refreshJson = refreshRes.status === 200 ? refreshRes.json() : null;
+    const refreshJson = refreshRes.status === 200 ? safeJson(refreshRes) : null;
+    if (refreshRes.status !== 200 || !refreshJson || !Array.isArray(refreshJson.zones)) {
+      console.warn(
+        `[booking-journey] step=seat_status_retry round=${roundLabel} attempt=${attempt} status=${refreshRes.status}`,
+      );
+    }
     check(refreshRes, {
       'GET /seat-status (retry) returns 200 with zones': (r) =>
         r.status === 200 && refreshJson !== null && Array.isArray(refreshJson.zones),
     });
 
-    const freshSeats = pickFreshSeatsForZone(
+    let freshSeats = pickFreshSeatsForZone(
       zoneId,
       initialSeats.length,
       refreshJson,
       excludedSeats,
       attempt,
     );
-    if (!freshSeats) {
-      return { ok: false, outcome: 'conflict' };
+    const hasZoneStatus = Array.isArray(refreshJson?.zones)
+      && refreshJson.zones.some((item) => Number(item.zone_id) === Number(zoneId));
+
+    // Guard against false-empty caused by the 5-second server seat-status cache: re-check once after cache expiry.
+    if (!freshSeats && hasZoneStatus && !cacheRechecked && retryUntilMs && Date.now() < retryUntilMs) {
+      cacheRechecked = true;
+      const waitMs = Math.min((SEAT_STATUS_CACHE_SECONDS + 1) * 1000, Math.max(0, retryUntilMs - Date.now()));
+      if (waitMs > 0) {
+        sleep(waitMs / 1000);
+      }
+
+      const recheckRes = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, {
+        tags: { name: 'GET_seat_status_retry_cache_recheck', step: 'seat_status', round: roundLabel, ...tags },
+      });
+      const recheckJson = recheckRes.status === 200 ? safeJson(recheckRes) : null;
+      if (recheckRes.status !== 200 || !recheckJson || !Array.isArray(recheckJson.zones)) {
+        console.warn(
+          `[booking-journey] step=seat_status_retry_cache_recheck round=${roundLabel} attempt=${attempt} status=${recheckRes.status}`,
+        );
+      }
+      freshSeats = pickFreshSeatsForZone(
+        zoneId,
+        initialSeats.length,
+        recheckJson,
+        excludedSeats,
+        attempt,
+      );
     }
+
+    if (!freshSeats) {
+      return { ok: false, outcome: 'no_seats', lastStatus: bookingRes.status };
+    }
+    cacheRechecked = false;
     seatsToBook = freshSeats;
   }
 }
@@ -252,6 +303,9 @@ export function executeBookingJourney({
     roundLabel: '1',
   });
   if (!round1.ok) {
+    if (round1.outcome === 'conflict' || round1.outcome === 'no_seats') {
+      return { outcome: round1.outcome, stage: 'booking_round_1' };
+    }
     funnelBooking.add(0);
     bookingSuccessRate.add(0);
     return { outcome: round1.outcome, stage: 'booking_round_1' };
@@ -259,7 +313,7 @@ export function executeBookingJourney({
 
   let bookingId = round1.bookingId;
 
-  /* 3b. 30% cancel round 1 and re-book round 2 (keep round 2, no further cancel) */
+  /* 3b. Optional cancel round 1 and re-book round 2 (disabled in PERF-003–006 per V1.18.0/V1.19.0) */
   if (shouldCancelFirst) {
     sleep(randomThinkTime(thinkMin, thinkMax));
     const cancelRes = http.post(
@@ -267,7 +321,7 @@ export function executeBookingJourney({
       JSON.stringify({}),
       authenticatedJsonParams('POST_booking_cancel', { step: 'booking_cancel', ...tags }, concertJar),
     );
-    const cancelJson = cancelRes.status === 200 ? cancelRes.json() : null;
+    const cancelJson = cancelRes.status === 200 ? safeJson(cancelRes) : null;
     const cancelOk = check(cancelRes, {
       'POST /bookings/{id}/cancel returns 200 with cancelled=true': (r) =>
         r.status === 200 && cancelJson?.cancelled === true,
@@ -286,7 +340,12 @@ export function executeBookingJourney({
     const seatRefreshRes = http.get(`${BASE_URL}/concerts/${CONCERT_ID}/seat-status`, {
       tags: { name: 'GET_seat_status_rebook', step: 'seat_status', round: '2', ...tags },
     });
-    const seatRefreshJson = seatRefreshRes.status === 200 ? seatRefreshRes.json() : null;
+    const seatRefreshJson = seatRefreshRes.status === 200 ? safeJson(seatRefreshRes) : null;
+    if (seatRefreshRes.status !== 200 || !seatRefreshJson || !Array.isArray(seatRefreshJson.zones)) {
+      console.warn(
+        `[booking-journey] step=seat_status_rebook round=2 status=${seatRefreshRes.status}`,
+      );
+    }
     check(seatRefreshRes, {
       'GET /seat-status (rebook) returns 200 with zones': (r) =>
         r.status === 200 && seatRefreshJson !== null && Array.isArray(seatRefreshJson.zones),
@@ -312,6 +371,9 @@ export function executeBookingJourney({
       roundLabel: '2',
     });
     if (!round2.ok) {
+      if (round2.outcome === 'conflict' || round2.outcome === 'no_seats') {
+        return { outcome: round2.outcome, stage: 'booking_round_2' };
+      }
       funnelBooking.add(0);
       bookingSuccessRate.add(0);
       return { outcome: round2.outcome, stage: 'booking_round_2' };
@@ -398,14 +460,20 @@ export function executeBookingJourney({
     `${BASE_URL}/bookings/${bookingId}/payment-return`,
     authenticatedGetParams('GET_payment_return', { step: 'payment_return', ...tags }, concertJar, 1),
   );
+  if (returnRes.status !== 200) {
+    console.warn(`[booking-journey] step=payment_return status=${returnRes.status} booking_id=${bookingId}`);
+  }
+  check(returnRes, {
+    'payment-return returns 200': (r) => r.status === 200,
+  });
+
   const statusRes = http.get(
     `${BASE_URL}/bookings/${bookingId}/status`,
     authenticatedGetParams('GET_booking_status', { step: 'booking_status', ...tags }, concertJar),
   );
-  const statusJson = statusRes.status === 200 ? statusRes.json() : null;
+  const statusJson = statusRes.status === 200 ? safeJson(statusRes) : null;
 
   const confirmOk = check(statusRes, {
-    'payment-return returns 200': () => returnRes.status === 200,
     'booking status is CONFIRMED': (r) =>
       r.status === 200 && statusJson?.status === 'CONFIRMED' && statusJson?.payment_status === 'COMPLETED',
   });

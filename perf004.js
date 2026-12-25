@@ -1,15 +1,14 @@
 /**
  * perf004.js
  * PERF-004 / TS-PERF-02 — Load Test Booking: ครบ 200 คนแล้วจองพร้อมกันคนละ 4 ที่นั่ง
- * อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx (V1.15.0)
+ * อ้างอิง: 2569-12-25_PTC_V1_19_0.xlsx (V1.19.0)
  * เป้าหมาย: http://dekdee2.informatics.buu.ac.th:9171/
  *
- * Flow (V1.15.0):
+ * Flow (V1.19.0):
  *   1) Ramp-up 2 นาที ถึง 200 VU ระหว่างนั้นวนดู GET /concerts → GET seat-status
  *   2) เมื่อครบ 200 VU ทุกคนเริ่มจองพร้อมกัน (4 ที่นั่งในโซนเดียว; จองไม่ผ่านโหลด seat-status แล้วจองใหม่)
- *   3) 30% (60 VU, (__VU - 1) % 10 < 3): POST /bookings/{id}/cancel → โหลด seat-status → จองใหม่รอบ 2 (เก็บจริง)
- *      70% (140 VU): จองครั้งเดียว
- *   4) 100% ชำระเงินการจองรอบสุดท้ายผ่าน PayMock (4242 4242 4242 4242) → payment-return → CONFIRMED
+ *   3) จองครั้งเดียว ไม่ยกเลิก (ยกเลิกแล้วจองใหม่อยู่ใน PERF-008 / TS-PERF-03)
+ *   4) 100% ชำระเงินการจองผ่าน PayMock (4242 4242 4242 4242) → payment-return → CONFIRMED
  *   5) หลังจองสำเร็จ ไปดูหน้าอื่นต่อ (หน้าแรก, รายการคอนเสิร์ต, รายละเอียดคอนเสิร์ต, seat-status, โปรไฟล์, ตั๋ว, ประวัติ)
  *   6) Browser Probe (5 ตัว, ENABLE_BROWSER_PROBE=true): เปิดเฉพาะเมื่อครบ 200 VU (นาทีที่ 2–12)
  *
@@ -91,7 +90,7 @@ export function bookingLoad() {
     executeBookingJourney({
       zoneId,
       seats,
-      shouldCancelFirst: (__VU - 1) % 10 < 3, /* 30% ยกเลิกแล้วจองใหม่ (60/200 VU) */
+      shouldCancelFirst: false, /* การยกเลิกทดสอบแยกใน perf008.js */
       retryUntilMs,
       tags: { phase: 'measurement_window' },
       thinkMin: 1,

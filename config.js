@@ -87,6 +87,20 @@ function requiredPositiveInteger(name) {
 export const CONCERT_ID = requiredPositiveInteger('CONCERT_ID');
 export const SUMMARY_STATS = ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'];
 export const SEAT_LOCK_MINUTES = 10;
+export const SEAT_STATUS_CACHE_SECONDS = 5;
+export const MIN_SEATS_PER_ZONE_BOOKING = 1040;
+export const PERF_SEAT_REQUIREMENTS = Object.freeze({
+  '005': Object.freeze({
+    minZones: 2,
+    minSeatsPerZone: MIN_SEATS_PER_ZONE_BOOKING,
+    minTotalSeats: 2 * MIN_SEATS_PER_ZONE_BOOKING,
+  }),
+  '006': Object.freeze({
+    minZones: 5,
+    minSeatsPerZone: MIN_SEATS_PER_ZONE_BOOKING,
+    minTotalSeats: 5 * MIN_SEATS_PER_ZONE_BOOKING,
+  }),
+});
 
 const configuredZoneId = __ENV.ZONE_ID;
 export const ZONE_ID = configuredZoneId && /^\d+$/.test(configuredZoneId)
@@ -359,7 +373,9 @@ export function getBookingSeatAllocation(
 
 /**
  * Pick `seatCount` fresh available seats in `zoneId` using the latest seat-status JSON response.
- * Falls back to rotating through `ZONE_POOLS` if seat-status cache is temporarily stale.
+ * Seats do not need to be adjacent. Returns `null` when confirmed available seats in the zone
+ * are fewer than `seatCount` (never falls back to `pool.seats` when seat-status reports insufficient seats).
+ * If `zoneStatus` is missing (e.g. transient seat-status fetch failure), picks from `pool.seats` excluding `excludedSeats`.
  */
 export function pickFreshSeatsForZone(zoneId, seatCount, seatStatusJson, excludedSeats = new Set(), attemptOffset = 0) {
   const pool = ZONE_POOLS.find((entry) => entry.zoneId === Number(zoneId));
@@ -367,24 +383,34 @@ export function pickFreshSeatsForZone(zoneId, seatCount, seatStatusJson, exclude
     return null;
   }
 
-  const unavailable = new Set();
   const zoneStatus = Array.isArray(seatStatusJson?.zones)
     ? seatStatusJson.zones.find((item) => Number(item.zone_id) === Number(zoneId))
     : null;
+
+  let source;
   if (zoneStatus) {
+    const unavailable = new Set();
     if (Array.isArray(zoneStatus.occupied)) {
       zoneStatus.occupied.forEach((label) => unavailable.add(String(label)));
     }
     if (Array.isArray(zoneStatus.pending)) {
       zoneStatus.pending.forEach((label) => unavailable.add(String(label)));
     }
-  }
 
-  const available = pool.seats.filter((label) => !unavailable.has(label) && !excludedSeats.has(label));
-  const candidates = available.length >= seatCount
-    ? available
-    : pool.seats.filter((label) => !unavailable.has(label));
-  const source = candidates.length >= seatCount ? candidates : pool.seats;
+    const allAvailable = pool.seats.filter((label) => !unavailable.has(label));
+    if (allAvailable.length < seatCount) {
+      return null;
+    }
+
+    const freshUnexcluded = allAvailable.filter((label) => !excludedSeats.has(label));
+    source = freshUnexcluded.length >= seatCount ? freshUnexcluded : allAvailable;
+  } else {
+    const unexcluded = pool.seats.filter((label) => !excludedSeats.has(label));
+    if (unexcluded.length < seatCount) {
+      return null;
+    }
+    source = unexcluded;
+  }
 
   const picked = [];
   const start = Math.floor(Math.random() * source.length + attemptOffset * seatCount) % source.length;

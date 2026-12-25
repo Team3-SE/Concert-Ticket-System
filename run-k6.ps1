@@ -1,5 +1,5 @@
-﻿# run-k6.ps1 - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.15.0) บน Windows PowerShell
-# อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx
+﻿# run-k6.ps1 - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.19.0) บน Windows PowerShell
+# อ้างอิง: 2569-12-25_PTC_V1_19_0.xlsx
 #
 # ตัวอย่างการใช้งาน:
 #   .\run-k6.ps1 -Cases 001
@@ -81,8 +81,15 @@ try {
     Write-Host "[WARN] ไม่สามารถดึงผังโซนจาก $BaseUrl ได้อัตโนมัติ: $_" -ForegroundColor Yellow
 }
 
+$MinSeatsPerZone1040 = 1040
+$Perf005MinZones = 2
+$Perf005MinTotalSeats = $Perf005MinZones * $MinSeatsPerZone1040
+$Perf006MinZones = 5
+$Perf006MinTotalSeats = $Perf006MinZones * $MinSeatsPerZone1040
+
 $zones200Count = 0
 $zones800Count = 0
+$zones1040Count = 0
 if (Test-Path $ZoneSeatsFile) {
     try {
         $zonePools = Get-Content $ZoneSeatsFile -Raw | ConvertFrom-Json
@@ -92,6 +99,7 @@ if (Test-Path $ZoneSeatsFile) {
             $totalSeatCount = ($zonePools | ForEach-Object { $_.seats.Count } | Measure-Object -Sum).Sum
             $zones200Count = @($zonePools | Where-Object { $_.seats.Count -ge 200 }).Count
             $zones800Count = @($zonePools | Where-Object { $_.seats.Count -ge 800 }).Count
+            $zones1040Count = @($zonePools | Where-Object { $_.seats.Count -ge $MinSeatsPerZone1040 }).Count
         }
     } catch {
         Write-Host "[WARN] อ่านไฟล์ $ZoneSeatsFile ไม่สำเร็จ: $_" -ForegroundColor Yellow
@@ -164,12 +172,12 @@ foreach ($rawId in $Cases) {
         Write-Host "[SKIP] $caseName ต้องใช้ >= 200 sessions ($sessionCount), >= 1 โซนที่มี >= 800 seats ($zones800Count) และ >= 1,040 seats รวม ($totalSeatCount)" -ForegroundColor Yellow
         continue
     }
-    if ($id -eq "005" -and ($sessionCount -lt 400 -or $zones800Count -lt 2 -or $totalSeatCount -lt 1600)) {
-        Write-Host "[SKIP] $caseName ต้องใช้ >= 400 sessions ($sessionCount), >= 2 โซนที่มี >= 800 seats ($zones800Count) และ >= 1600 seats ($totalSeatCount)" -ForegroundColor Yellow
+    if ($id -eq "005" -and ($sessionCount -lt 400 -or $zones1040Count -lt $Perf005MinZones -or $totalSeatCount -lt $Perf005MinTotalSeats)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 400 sessions ($sessionCount), >= $Perf005MinZones โซนที่มี >= $MinSeatsPerZone1040 seats ($zones1040Count) และ >= $Perf005MinTotalSeats seats ($totalSeatCount)" -ForegroundColor Yellow
         continue
     }
-    if ($id -eq "006" -and ($sessionCount -lt 1000 -or $zones800Count -lt 5 -or $totalSeatCount -lt 4000)) {
-        Write-Host "[SKIP] $caseName ต้องใช้ >= 1000 sessions ($sessionCount), >= 5 โซนที่มี >= 800 seats ($zones800Count) และ >= 4000 seats ($totalSeatCount)" -ForegroundColor Yellow
+    if ($id -eq "006" -and ($sessionCount -lt 1000 -or $zones1040Count -lt $Perf006MinZones -or $totalSeatCount -lt $Perf006MinTotalSeats)) {
+        Write-Host "[SKIP] $caseName ต้องใช้ >= 1000 sessions ($sessionCount), >= $Perf006MinZones โซนที่มี >= $MinSeatsPerZone1040 seats ($zones1040Count) และ >= $Perf006MinTotalSeats seats ($totalSeatCount)" -ForegroundColor Yellow
         continue
     }
     if ($id -eq "007" -and ($sessionCount -lt 1000 -or $zones200Count -lt 5 -or $totalSeatCount -lt 1040)) {

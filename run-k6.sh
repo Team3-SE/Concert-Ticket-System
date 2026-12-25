@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.15.0)
-# อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx
+# run-k6.sh - สคริปต์สำหรับรัน k6 Performance Tests (PERF-001 ถึง PERF-007 ตาม V1.19.0)
+# อ้างอิง: 2569-12-25_PTC_V1_19_0.xlsx
 #
 # ตัวอย่างการใช้งาน:
 #   ./run-k6.sh 001
@@ -74,17 +74,23 @@ if [[ "$REFRESH_SESSIONS" == "true" ]]; then
     --out "$K6_SESSIONS_FILE"
 fi
 
-read -r SEAT_LABELS SEATED_ZONE_NAME ZONE_POOL_SUMMARY < <(python3 - "$BASE_URL" "$CONCERT_ID" "$ZONE_ID" "$ZONE_SEATS_FILE" <<'PY'
+MIN_SEATS_PER_ZONE_1040=1040
+PERF005_MIN_ZONES=2
+PERF005_MIN_TOTAL_SEATS=$((PERF005_MIN_ZONES * MIN_SEATS_PER_ZONE_1040))
+PERF006_MIN_ZONES=5
+PERF006_MIN_TOTAL_SEATS=$((PERF006_MIN_ZONES * MIN_SEATS_PER_ZONE_1040))
+
+read -r SEAT_LABELS SEATED_ZONE_NAME ZONE_POOL_SUMMARY < <(python3 - "$BASE_URL" "$CONCERT_ID" "$ZONE_ID" "$ZONE_SEATS_FILE" "$MIN_SEATS_PER_ZONE_1040" <<'PY'
 import json, re, sys, urllib.request
-base, cid, pref_zid, out_file = sys.argv[1].rstrip('/'), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+base, cid, pref_zid, out_file, min_zone_seats = sys.argv[1].rstrip('/'), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], int(sys.argv[5])
 try:
     html = urllib.request.urlopen(f"{base}/booking?concert_id={cid}", timeout=10).read().decode("utf-8", "ignore")
 except Exception:
-    print("  0:0:0")
+    print("  0:0:0:0:0:0")
     sys.exit(0)
 m = re.search(r"const dbZones = (\[.*?\]);", html)
 if not m:
-    print("  0:0:0")
+    print("  0:0:0:0:0:0")
     sys.exit(0)
 zones = json.loads(m.group(1))
 pools = []
@@ -105,11 +111,12 @@ total_seats = sum(len(p["seats"]) for p in pools)
 first_count = len(pools[0]["seats"]) if pools else 0
 z200 = sum(1 for p in pools if len(p["seats"]) >= 200)
 z800 = sum(1 for p in pools if len(p["seats"]) >= 800)
-print(f"{first_seats} {first_name} {len(pools)}:{first_count}:{total_seats}:{z200}:{z800}")
+z1040 = sum(1 for p in pools if len(p["seats"]) >= min_zone_seats)
+print(f"{first_seats} {first_name} {len(pools)}:{first_count}:{total_seats}:{z200}:{z800}:{z1040}")
 PY
 )
 
-IFS=':' read -r SEATED_ZONE_COUNT ZONE0_SEAT_COUNT TOTAL_SEAT_COUNT ZONES_200_COUNT ZONES_800_COUNT <<<"${ZONE_POOL_SUMMARY:-0:0:0:0:0}"
+IFS=':' read -r SEATED_ZONE_COUNT ZONE0_SEAT_COUNT TOTAL_SEAT_COUNT ZONES_200_COUNT ZONES_800_COUNT ZONES_1040_COUNT <<<"${ZONE_POOL_SUMMARY:-0:0:0:0:0:0}"
 
 mkdir -p reports reports/screenshots
 
@@ -178,14 +185,14 @@ for id in "${CASES[@]}"; do
       fi
       ;;
     005)
-      if (( SESSION_COUNT < 400 || ZONES_800_COUNT < 2 || TOTAL_SEAT_COUNT < 1600 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 400 sessions (${SESSION_COUNT}), >= 2 โซนที่มี >= 800 seats (${ZONES_800_COUNT}) และ >= 1600 seats (${TOTAL_SEAT_COUNT})"
+      if (( SESSION_COUNT < 400 || ZONES_1040_COUNT < PERF005_MIN_ZONES || TOTAL_SEAT_COUNT < PERF005_MIN_TOTAL_SEATS )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 400 sessions (${SESSION_COUNT}), >= ${PERF005_MIN_ZONES} โซนที่มี >= ${MIN_SEATS_PER_ZONE_1040} seats (${ZONES_1040_COUNT}) และ >= ${PERF005_MIN_TOTAL_SEATS} seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;
     006)
-      if (( SESSION_COUNT < 1000 || ZONES_800_COUNT < 5 || TOTAL_SEAT_COUNT < 4000 )); then
-        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}), >= 5 โซนที่มี >= 800 seats (${ZONES_800_COUNT}) และ >= 4000 seats (${TOTAL_SEAT_COUNT})"
+      if (( SESSION_COUNT < 1000 || ZONES_1040_COUNT < PERF006_MIN_ZONES || TOTAL_SEAT_COUNT < PERF006_MIN_TOTAL_SEATS )); then
+        echo "[SKIP] ${CASE_NAME} ต้องใช้ >= 1000 sessions (${SESSION_COUNT}), >= ${PERF006_MIN_ZONES} โซนที่มี >= ${MIN_SEATS_PER_ZONE_1040} seats (${ZONES_1040_COUNT}) และ >= ${PERF006_MIN_TOTAL_SEATS} seats (${TOTAL_SEAT_COUNT})"
         continue
       fi
       ;;

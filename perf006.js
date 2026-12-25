@@ -1,17 +1,16 @@
 /**
  * perf006.js
  * PERF-006 / TS-PERF-02 — Stress Test Booking: เพิ่มโหลดเป็นขั้น 200 → 1,000 VU (5 โซน โซนละไม่เกิน 200 VU)
- * อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx (V1.15.0)
+ * อ้างอิง: 2569-12-25_PTC_V1_19_0.xlsx (V1.19.0)
  * เป้าหมาย: http://dekdee2.informatics.buu.ac.th:9171/
  *
- * Flow (V1.15.0):
+ * Flow (V1.19.0):
  *   1) เพิ่มโหลดเป็นขั้น 200 → 400 → 600 → 800 → 1,000 VU (5 ขั้น ขั้นละ 3 นาที: ramp 1m + hold 2m)
  *      ระหว่างนั้นวนดู GET /concerts → GET seat-status
  *   2) เมื่อครบ VU สูงสุด (ค่าเริ่มต้น 1,000 VU นาทีที่ 13) ทุกคนจองพร้อมกันคนละ 4 ที่นั่งในโซนของตน
  *      (5 โซน: VU 1–200 โซน 1, 201–400 โซน 2, 401–600 โซน 3, 601–800 โซน 4, 801–1,000 โซน 5; จองไม่ผ่านจองใหม่)
- *   3) 30% (300 VU, (__VU - 1) % 10 < 3): POST /bookings/{id}/cancel → โหลด seat-status → จองใหม่รอบ 2 (เก็บจริง)
- *      70% (700 VU): จองครั้งเดียว
- *   4) 100% ชำระเงินการจองรอบสุดท้ายผ่าน PayMock (4242 4242 4242 4242) → payment-return → CONFIRMED
+ *   3) จองครั้งเดียว ไม่ยกเลิก (ยกเลิกแล้วจองใหม่อยู่ใน PERF-008 / TS-PERF-03)
+ *   4) 100% ชำระเงินการจองผ่าน PayMock (4242 4242 4242 4242) → payment-return → CONFIRMED
  *   5) หลังจองสำเร็จ ไปดูหน้าอื่นต่อ (หน้าแรก, รายการคอนเสิร์ต, รายละเอียดคอนเสิร์ต, seat-status, โปรไฟล์, ตั๋ว, ประวัติ)
  *   6) Browser Probe (5 ตัว, ENABLE_BROWSER_PROBE=true): เปิดเฉพาะเมื่อถึงขั้น VU สูงสุด (นาทีที่ 13–15 @ 1,000 VU)
  *      ถ้าระบบไปไม่ถึง 1,000 VU สามารถตั้ง STRESS_MAX_VU=200|400|600|800 เพื่อรันซ้ำที่ขั้นสูงสุดที่ทำได้
@@ -24,6 +23,7 @@ import http from 'k6/http';
 import exec from 'k6/execution';
 import {
   ENABLE_BROWSER_PROBE,
+  PERF_SEAT_REQUIREMENTS,
   SUMMARY_STATS,
   acceptBookingConflicts,
   assertLoadProfile,
@@ -53,13 +53,18 @@ const PEAK_STEP = ACTIVE_STEPS[ACTIVE_STEPS.length - 1];
 const MAX_VU = PEAK_STEP.target;
 const ZONE_RANGES = ACTIVE_STEPS.map((_, idx) => [idx * 200 + 1, (idx + 1) * 200]);
 
+const BASE_SEAT_REQ = PERF_SEAT_REQUIREMENTS['006'];
+const SEAT_REQ = {
+  minZones: ACTIVE_STEPS.length,
+  minSeatsPerZone: BASE_SEAT_REQ.minSeatsPerZone,
+  minTotalSeats: ACTIVE_STEPS.length === ALL_STEPS.length
+    ? BASE_SEAT_REQ.minTotalSeats
+    : ACTIVE_STEPS.length * BASE_SEAT_REQ.minSeatsPerZone,
+};
+
 assertLoadProfile(MAX_VU);
 assertZoneConfigured();
-assertZonePoolRequirements({
-  minZones: ACTIVE_STEPS.length,
-  minSeatsPerZone: 800,
-  minTotalSeats: MAX_VU * 4,
-});
+assertZonePoolRequirements(SEAT_REQ);
 assertSessionPool(MAX_VU);
 acceptBookingConflicts(http);
 
@@ -127,13 +132,13 @@ export function bookingStress() {
       4,
       ZONE_RANGES,
       false,
-      800,
+      SEAT_REQ.minSeatsPerZone,
     );
     const retryUntilMs = Date.now() + Math.max(0, RETRY_DEADLINE_OFFSET_MS - elapsedMs);
     executeBookingJourney({
       zoneId,
       seats,
-      shouldCancelFirst: (__VU - 1) % 10 < 3, /* 30% ยกเลิกแล้วจองใหม่ (300/1,000 VU; โซนละ 60/200) */
+      shouldCancelFirst: false, /* การยกเลิกทดสอบแยกใน perf008.js */
       retryUntilMs,
       tags: stepTags,
       thinkMin: 1,

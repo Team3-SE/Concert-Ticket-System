@@ -1,15 +1,14 @@
 /**
  * perf005.js
  * PERF-005 / TS-PERF-02 — Spike Test Booking: เปิดขายบัตร 20 → 400 → 20 VU แล้วจองพร้อมกันคนละ 4 ที่นั่ง
- * อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx (V1.15.0)
+ * อ้างอิง: 2569-12-25_PTC_V1_19_0.xlsx (V1.19.0)
  * เป้าหมาย: http://dekdee2.informatics.buu.ac.th:9171/
  *
- * Flow (V1.15.0):
+ * Flow (V1.19.0):
  *   1) เริ่ม 20 VU นาน 1 นาที แล้วเพิ่มเป็น 400 VU ใน 30 วินาที
  *   2) เมื่อครบ 400 VU (นาทีที่ 1:30) ทุกคนจองพร้อมกันใน 2 โซน (โซนละ 200 VU; จองไม่ผ่านจองใหม่)
- *   3) 30% (120 VU, (__VU - 1) % 10 < 3): POST /bookings/{id}/cancel → โหลด seat-status → จองใหม่รอบ 2 (เก็บจริง)
- *      70% (280 VU): จองครั้งเดียว
- *   4) 100% ชำระเงินการจองรอบสุดท้ายผ่าน PayMock (4242 4242 4242 4242) → payment-return → CONFIRMED
+ *   3) จองครั้งเดียว ไม่ยกเลิก (ยกเลิกแล้วจองใหม่อยู่ใน PERF-008 / TS-PERF-03)
+ *   4) 100% ชำระเงินการจองผ่าน PayMock (4242 4242 4242 4242) → payment-return → CONFIRMED
  *   5) หลังจองสำเร็จ วนดู GET /concerts → GET seat-status ต่อ แล้วลดเหลือ 20 VU
  *   6) Browser Probe (5 ตัว, ENABLE_BROWSER_PROBE=true): เปิดเฉพาะช่วงยอด 400 VU (นาทีที่ 1:30–3:50)
  *
@@ -21,6 +20,7 @@ import http from 'k6/http';
 import exec from 'k6/execution';
 import {
   ENABLE_BROWSER_PROBE,
+  PERF_SEAT_REQUIREMENTS,
   SUMMARY_STATS,
   acceptBookingConflicts,
   assertLoadProfile,
@@ -32,9 +32,11 @@ import {
 import { browseStep, executeBookingJourney } from './booking-journey.js';
 import { probeSeatMapRender } from './browser-probe.js';
 
+const SEAT_REQ = PERF_SEAT_REQUIREMENTS['005'];
+
 assertLoadProfile(400);
 assertZoneConfigured();
-assertZonePoolRequirements({ minZones: 2, minSeatsPerZone: 800, minTotalSeats: 1600 });
+assertZonePoolRequirements(SEAT_REQ);
 assertSessionPool(400);
 acceptBookingConflicts(http);
 
@@ -107,13 +109,13 @@ export function bookingSpike() {
       4,
       [[1, 200], [201, 400]],
       RANDOM_CONTENTION,
-      800,
+      SEAT_REQ.minSeatsPerZone,
     );
     const retryUntilMs = Date.now() + Math.max(0, RETRY_DEADLINE_OFFSET_MS - elapsedMs);
     executeBookingJourney({
       zoneId,
       seats,
-      shouldCancelFirst: (__VU - 1) % 10 < 3, /* 30% ยกเลิกแล้วจองใหม่ (120/400 VU; โซนละ 60/200) */
+      shouldCancelFirst: false, /* การยกเลิกทดสอบแยกใน perf008.js */
       retryUntilMs,
       tags: { phase },
       thinkMin: 1,

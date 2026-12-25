@@ -1,7 +1,8 @@
 
 /**
- * perf005.js
- * PERF-005 / TS-PERF-02 — Concurrent Booking Contention
+ * perf-009.js
+ * PERF-009 — Concurrent Booking Contention (200 VU, คนละ 3 ที่นั่ง, ไม่ยกเลิก, ไม่ชำระเงิน)
+ * หมายเหตุ: ไฟล์ทดสอบเสริม — ไม่ได้อยู่ในรายการเคสหลักของ 2569-12-25_PTC_V1_19_0.xlsx
  *
  * เป้าหมาย:
  *   - Ramp-up ผู้ใช้ 0 -> 200 VU ภายใน 1 นาที
@@ -116,7 +117,7 @@ export function bookingContention() {
       lastCountdownMark !== remainingSeconds
     ) {
       console.log(
-        `[PERF-005] ผู้ใช้ ${TARGET_VUS} VU จะเริ่มจองพร้อมกันในอีก ${remainingSeconds} วินาที`,
+        `[PERF-009] ผู้ใช้ ${TARGET_VUS} VU จะเริ่มจองพร้อมกันในอีก ${remainingSeconds} วินาที`,
       );
 
       lastCountdownMark = remainingSeconds;

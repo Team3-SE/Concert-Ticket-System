@@ -1,7 +1,7 @@
 /**
  * perf001.js
  * PERF-001 / TS-PERF-01 — คืนสถานะที่นั่งเป็นว่างภายใน 1 นาที เมื่อหมดเวลา (Load Test)
- * อ้างอิง: 2569-12-22_PTC_V1_15_0.xlsx (V1.15.0)
+ * อ้างอิง: 2569-12-25_PTC_V1_19_0.xlsx (V1.19.0)
  * เป้าหมาย: http://dekdee2.informatics.buu.ac.th:9171/
  *
  * Flow (V1.15.0 — ไม่มี Browser Probe):
