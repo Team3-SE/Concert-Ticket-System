@@ -230,8 +230,8 @@
 
 .page-organizer-concert-form .bo-input::placeholder,
 .page-organizer-concert-form .bo-textarea::placeholder {
-    color: #000000;
-    opacity: 1;
+    color: #cbd5e1;
+    opacity: 0.85;
 }
 
 .page-organizer-concert-form .bo-help,
@@ -1119,29 +1119,37 @@
 .page-organizer-concert-form .cf-zone-item__actions {
     display: flex;
     flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
     gap: 6px;
 }
 
 .page-organizer-concert-form .cf-zone-action {
+    height: 28px !important;
     min-height: 28px;
-    padding: 4px 10px;
+    min-width: 0;
+    padding: 0 8px;
     border: 0;
     border-radius: 4px;
     color: #ffffff;
     font-size: 12px;
+    font-weight: 500;
     line-height: 1.2;
     white-space: nowrap;
 }
 
 .page-organizer-concert-form .cf-zone-action--copy {
+    width: 82px;
     background: #4d7ee0;
 }
 
 .page-organizer-concert-form .cf-zone-action--edit {
+    width: 52px;
     background: #9ca3af;
 }
 
 .page-organizer-concert-form .cf-zone-action--delete {
+    width: 44px;
     background: #ef4444;
 }
 
@@ -1760,6 +1768,10 @@
     .page-organizer-concert-form .cf-zone-item {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .page-organizer-concert-form .cf-zone-item__actions {
+        align-self: flex-end;
     }
 
     .page-organizer-concert-form .cf-zone-item__text {

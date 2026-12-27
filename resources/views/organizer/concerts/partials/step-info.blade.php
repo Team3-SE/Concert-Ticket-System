@@ -146,6 +146,7 @@
             'minFontSize' => 12,
             'maxFontSize' => 32,
         ])
+        <span class="bo-error" data-description-error hidden>กรุณากรอกรายละเอียดคอนเสิร์ต</span>
         @error('description')
             <span class="bo-error">{{ $message }}</span>
         @enderror

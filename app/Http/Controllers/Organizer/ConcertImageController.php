@@ -133,7 +133,7 @@ class ConcertImageController extends Controller
             'zones.*.price'        => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'zones.*.color'        => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'zones.*.zone_type'    => ['nullable', Rule::in(self::ZONE_TYPES)],
-            'zones.*.capacity'     => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'zones.*.capacity'     => ['nullable', 'integer', 'min:1', 'max:15000'],
             'zones.*.total_rows'   => ['nullable', 'integer', 'min:1', 'max:' . self::MAX_ROWS],
             'zones.*.seats_per_row'     => ['nullable', 'integer', 'min:1', 'max:' . self::MAX_SEATS_PER_ROW],
             'zones.*.seat_number_start' => ['nullable', 'integer', 'min:1', 'max:999'],

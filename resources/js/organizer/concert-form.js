@@ -15,6 +15,9 @@ const DEFAULT_ZONE_COLOR = '#1D4ED8';
 const DEFAULT_ROW_START = 'A';
 const DEFAULT_TOTAL_ROWS = 5;
 const DEFAULT_SEATS_PER_ROW = 10;
+const MAX_TOTAL_ROWS = 26;
+const MAX_SEATS_PER_ROW = 40;
+const MAX_STANDING_CAPACITY = 15000;
 
 document.addEventListener('DOMContentLoaded', () => {
     const rootElement = document.querySelector('[data-concert-form]');
@@ -913,6 +916,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalRows = isCustomFull
             ? customRowConfig.lines.length
             : (isPrefixAuto ? Number(customRowConfig.count || 1) : Number(totalRowsInput?.value || 1));
+        const seatsPerRow = Number(seatsPerRowInput?.value || 1);
+
+        if (!Number.isInteger(totalRows) || totalRows < 1 || totalRows > MAX_TOTAL_ROWS) {
+            showZoneFormError(`จำนวนแถวต้องอยู่ระหว่าง 1 ถึง ${MAX_TOTAL_ROWS} แถว`);
+            totalRowsInput?.focus();
+            return;
+        }
+        if (!Number.isInteger(seatsPerRow) || seatsPerRow < 1 || seatsPerRow > MAX_SEATS_PER_ROW) {
+            showZoneFormError(`ที่นั่งต่อแถวต้องอยู่ระหว่าง 1 ถึง ${MAX_SEATS_PER_ROW} ที่นั่ง`);
+            seatsPerRowInput?.focus();
+            return;
+        }
 
         matrixApi?.setMatrixFromConfig({
             patternType,
@@ -920,7 +935,7 @@ document.addEventListener('DOMContentLoaded', () => {
             rowStart: rowStartInput?.value || DEFAULT_ROW_START,
             seatNumberStart: Number(seatNumberStartInput?.value || 1),
             totalRows,
-            seatsPerRow: Number(seatsPerRowInput?.value || 1),
+            seatsPerRow,
             prefix: customRowConfig.prefix,
             customItems: customRowConfig.lines,
             unavailableKeys: currentUnavailableKeys,
@@ -1045,12 +1060,28 @@ document.addEventListener('DOMContentLoaded', () => {
             const standingCapacity = Number(standingCapacityInput?.value);
             if (!standingCapacity || standingCapacity < 1) {
                 showZoneFormError('กรุณากรอกจำนวนความจุสูงสุดของโซนยืน (อย่างน้อย 1 คน)');
+                standingCapacityInput?.focus();
+                return;
+            }
+            if (!Number.isInteger(standingCapacity) || standingCapacity > MAX_STANDING_CAPACITY) {
+                showZoneFormError(`ความจุโซนยืนต้องไม่เกิน ${MAX_STANDING_CAPACITY.toLocaleString()} คน`);
+                standingCapacityInput?.focus();
                 return;
             }
             zonePayload.capacity = standingCapacity;
         } else {
             if (!currentMatrixRows.length) {
                 showZoneFormError('กรุณากด "สร้างผัง" ก่อนเพิ่มโซนนั่ง');
+                return;
+            }
+            if (currentMatrixRows.length > MAX_TOTAL_ROWS) {
+                showZoneFormError(`จำนวนแถวต้องไม่เกิน ${MAX_TOTAL_ROWS} แถว`);
+                return;
+            }
+            const seatsPerRow = currentMatrixRows[0]?.seats?.length || 0;
+            if (!seatsPerRow || seatsPerRow > MAX_SEATS_PER_ROW) {
+                showZoneFormError(`ที่นั่งต่อแถวต้องอยู่ระหว่าง 1 ถึง ${MAX_SEATS_PER_ROW} ที่นั่ง`);
+                seatsPerRowInput?.focus();
                 return;
             }
             const duplicate = findDuplicateSeatRowLabel(currentMatrixRows.map((rowItem) => rowItem.row));
@@ -1130,6 +1161,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const descriptionValue = rteApi
                 ? rteApi.getHtml().trim()
                 : (rootElement.querySelector('[name="description"]')?.value.trim() || '');
+            const descriptionErrorElement = rootElement.querySelector('[data-description-error]');
+            if (descriptionErrorElement) {
+                descriptionErrorElement.hidden = Boolean(descriptionValue);
+            }
 
             const phoneValue = rootElement.querySelector('[name="phone"]')?.value.trim();
             const lineValue = rootElement.querySelector('[name="line"]')?.value.trim();
@@ -1142,6 +1177,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 contactErrorElement.hidden = hasContactChannel;
             }
 
+            if (!descriptionValue && descriptionErrorElement) {
+                descriptionErrorElement.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
             if (!nameValue || !artistValue || !dateValue || !timeValue || !venueValue || !descriptionValue || !hasContactChannel) {
                 formElement?.reportValidity();
                 return false;

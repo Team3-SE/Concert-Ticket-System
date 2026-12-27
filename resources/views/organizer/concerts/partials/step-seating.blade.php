@@ -159,6 +159,7 @@
                     type="number"
                     id="standing_capacity"
                     min="1"
+                    max="{{ config('concert.max_standing_capacity', 15000) }}"
                     step="1"
                     class="bo-input"
                     placeholder="ระบุจำนวนคน"

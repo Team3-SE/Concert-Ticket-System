@@ -131,7 +131,7 @@
           <div class="flex flex-col gap-4">
             <h2 class="heading-label">รายละเอียดงาน</h2>
             <div class="body-text text-gray-600">
-              {{ $concert->description ?: 'ยังไม่มีรายละเอียดเพิ่มเติมสำหรับคอนเสิร์ตนี้' }}
+              {!! $concert->description ?: 'ยังไม่มีรายละเอียดเพิ่มเติมสำหรับคอนเสิร์ตนี้' !!}
             </div>
           </div>
         </section>

@@ -26,4 +26,5 @@ return [
     'max_ticket_per_order' => 4,
     'max_total_rows' => 26,
     'max_seats_per_row' => 40,
+    'max_standing_capacity' => 15000,
 ];

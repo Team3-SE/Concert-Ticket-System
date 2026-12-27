@@ -49,7 +49,7 @@ class StoreConcertRequest extends FormRequest
 
     private const MAX_ZONE_PRICE = 9999999.99;
 
-    private const MAX_STANDING_CAPACITY = 100000;
+    private const MAX_STANDING_CAPACITY = 15000;
 
     private const DEFAULT_MAX_ROWS = 26;
 
@@ -425,7 +425,7 @@ class StoreConcertRequest extends FormRequest
         );
 
         if ($capacity === null) {
-            $validator->errors()->add('zones', "โซน {$zoneName}: ความจุโซนยืนต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 100,000 คน");
+            $validator->errors()->add('zones', "โซน {$zoneName}: ความจุโซนยืนต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 15,000 คน");
 
             return null;
         }
