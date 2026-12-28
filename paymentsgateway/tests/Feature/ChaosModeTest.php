@@ -23,7 +23,7 @@ class ChaosModeTest extends TestCase
         return $this->withHeaders(array_merge([
             'Authorization'   => 'Bearer ' . $this->apiKey,
             'Idempotency-Key' => 'KEY_' . uniqid(),
-        ], $headers))->postJson('/v1/payments', [
+        ], $headers))->postJson('/payments', [
             'payment_id'   => (string) random_int(1000, 999999),
             'amount'       => 1000,
             'method'       => 'card',

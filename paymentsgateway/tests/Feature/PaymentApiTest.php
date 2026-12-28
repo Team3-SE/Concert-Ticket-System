@@ -25,7 +25,7 @@ class PaymentApiTest extends TestCase
         $response = $this->withHeaders([
             'Authorization'   => 'Bearer ' . $this->apiKey,
             'Idempotency-Key' => 'BOOKING_001',
-        ])->postJson('/v1/payments', [
+        ])->postJson('/payments', [
             'payment_id'   => '101',
             'booking_ref'  => 'TK-BOOKING-101',
             'amount'       => 1500.00,
@@ -64,7 +64,7 @@ class PaymentApiTest extends TestCase
     {
         $response = $this->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
-        ])->postJson('/v1/payments', [
+        ])->postJson('/payments', [
             'payment_id'   => 'LEGACY-101',
             'order_ref'    => 'TK-LEGACY-101',
             'amount'       => 1500,
@@ -83,7 +83,7 @@ class PaymentApiTest extends TestCase
         $response = $this->withHeaders([
             'Authorization'   => 'Bearer ' . $this->apiKey,
             'Idempotency-Key' => 'PP_PENDING_001',
-        ])->postJson('/v1/payments', [
+        ])->postJson('/payments', [
             'payment_id'   => '555',
             'booking_ref'  => 'TK-PP-555',
             'amount'       => 2200.00,
@@ -111,7 +111,7 @@ class PaymentApiTest extends TestCase
         $response = $this->withHeaders([
             'Authorization'   => 'Bearer ' . $this->apiKey,
             'Idempotency-Key' => 'MISSING_PAYMENT_ID',
-        ])->postJson('/v1/payments', [
+        ])->postJson('/payments', [
             'amount'       => 1800.00,
             'method'       => 'promptpay',
             'callback_url' => 'http://concert/webhooks/payment',
@@ -134,12 +134,12 @@ class PaymentApiTest extends TestCase
         $res1 = $this->withHeaders([
             'Authorization'   => 'Bearer ' . $this->apiKey,
             'Idempotency-Key' => 'KEY_SAME',
-        ])->postJson('/v1/payments', $payload);
+        ])->postJson('/payments', $payload);
 
         $res2 = $this->withHeaders([
             'Authorization'   => 'Bearer ' . $this->apiKey,
             'Idempotency-Key' => 'KEY_SAME',
-        ])->postJson('/v1/payments', $payload);
+        ])->postJson('/payments', $payload);
 
         $this->assertEquals(1, Payment::count());
         $this->assertEquals($res1->json('id'), $res2->json('id'));
@@ -156,11 +156,11 @@ class PaymentApiTest extends TestCase
 
         $first = $this->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
-        ])->postJson('/v1/payments', $payload);
+        ])->postJson('/payments', $payload);
 
         $second = $this->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
-        ])->postJson('/v1/payments', $payload);
+        ])->postJson('/payments', $payload);
 
         $first->assertCreated();
         $second->assertCreated()->assertJsonPath('id', $first->json('id'));
@@ -171,7 +171,7 @@ class PaymentApiTest extends TestCase
         ]);
     }
 
-    /** Test: GET /v1/payments/{id} คืนสถานะถูกต้อง */
+    /** Test: GET /payments/{id} คืนสถานะถูกต้อง */
     public function test_can_query_payment_status(): void
     {
         $payment = Payment::create([
@@ -186,7 +186,7 @@ class PaymentApiTest extends TestCase
 
         $response = $this->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
-        ])->getJson('/v1/payments/' . $payment->public_id);
+        ])->getJson('/payments/' . $payment->public_id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -213,7 +213,7 @@ class PaymentApiTest extends TestCase
 
         $response = $this->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
-        ])->getJson('/v1/payments/' . $payment->public_id);
+        ])->getJson('/payments/' . $payment->public_id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -222,7 +222,7 @@ class PaymentApiTest extends TestCase
             ]);
     }
 
-    /** Test: POST /v1/payments/{id}/cancel ยกเลิกได้ก่อนจ่าย */
+    /** Test: POST /payments/{id}/cancel ยกเลิกได้ก่อนจ่าย */
     public function test_can_cancel_pending_payment(): void
     {
         $payment = Payment::create([
@@ -237,7 +237,7 @@ class PaymentApiTest extends TestCase
 
         $response = $this->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
-        ])->postJson('/v1/payments/' . $payment->public_id . '/cancel');
+        ])->postJson('/payments/' . $payment->public_id . '/cancel');
 
         $response->assertStatus(200)
             ->assertJson(['ok' => true, 'status' => 'FAILED', 'failure_code' => 'cancelled']);
@@ -245,7 +245,7 @@ class PaymentApiTest extends TestCase
         $this->assertEquals('FAILED', $payment->fresh()->status);
     }
 
-    /** GET /v1/payments แสดง chaos_mode และ webhook_mode จาก Admin */
+    /** GET /payments แสดง chaos_mode และ webhook_mode จาก Admin */
     public function test_index_exposes_admin_mock_modes(): void
     {
         Setting::set('chaos_mode', 'normal');
@@ -253,7 +253,7 @@ class PaymentApiTest extends TestCase
 
         $response = $this->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
-        ])->getJson('/v1/payments');
+        ])->getJson('/payments');
 
         $response->assertStatus(200)
             ->assertJson([
@@ -268,7 +268,7 @@ class PaymentApiTest extends TestCase
     {
         $response = $this->withHeaders([
             'Authorization' => 'Bearer wrong_token',
-        ])->postJson('/v1/payments', [
+        ])->postJson('/payments', [
             'payment_id'   => '1',
             'amount'       => 100,
             'method'       => 'card',
