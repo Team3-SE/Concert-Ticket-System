@@ -773,7 +773,7 @@ class PaymentController extends Controller
 
     /**
      * heartbeat($request, $bookingId)
-     * หน้าชำระเงินเรียกทุก 15 วินาทีเพื่อบอกว่ายังเปิดอยู่ ล็อกที่นั่งต่อไปอีก 45 วินาที (ไม่เกินเวลาหมดอายุของการจอง)
+     * หน้าชำระเงินเรียกทุก 15 วินาทีเพื่อบอกว่ายังเปิดอยู่ ล็อกที่นั่งถือไว้จนถึงเวลาหมดอายุของการจอง
      * ล็อกหลุดแล้วและที่นั่งถูกคนอื่นจองต่อ = ยกเลิกการจองนี้ แล้วตอบ active = false ให้หน้าเว็บพาไปเลือกที่นั่งใหม่
      *
      * @param Request $request คำขอ HTTP ที่ส่งมา
@@ -802,29 +802,8 @@ class PaymentController extends Controller
     }
 
     /**
-     * leave($request, $bookingId)
-     * หน้าชำระเงินส่งมาตอนปิด/ออกจากหน้า (navigator.sendBeacon ตอน pagehide): ลดเวลาล็อกเหลือ 10 วินาที
-     * ถ้าเป็นการรีเฟรช หน้าที่โหลดใหม่จะต่อล็อกเอง ถ้าออกไปจริงล็อกจะหลุดแล้ว scheduler ยกเลิกการจอง
-     * กดชำระเงินแล้ว (มี attempt รอผล) ไม่ลดเวลา
-     *
-     * @param Request $request คำขอ HTTP ที่ส่งมา
-     * @param int $bookingId รหัสการจอง
-     * @return \Illuminate\Http\Response 204
-     */
-    public function leave(Request $request, int $bookingId): \Illuminate\Http\Response
-    {
-        $booking = $this->findOwnBooking($request, $bookingId);
-
-        if ($booking->status === Booking::STATUS_PENDING_PAYMENT && ! $booking->hasPendingPaymentAttempt()) {
-            DB::transaction(fn () => $booking->claimHolds(now()->addSeconds(Booking::LEAVE_HOLD_SECONDS)));
-        }
-
-        return response()->noContent();
-    }
-
-    /**
      * keepPresenceHold($booking)
-     * ยังอยู่หน้าชำระเงิน: ต่อล็อกที่นั่งอีก 45 วินาที (กดชำระเงินแล้วไม่ต้องต่อ เพราะล็อกยาวจนหมดเวลาการจองอยู่แล้ว)
+     * ยังอยู่หน้าชำระเงิน: ต่อล็อกที่นั่งจนถึงเวลาหมดอายุของการจอง (กดชำระเงินแล้วไม่ต้องต่อ เพราะล็อกยาวจนหมดเวลาการจองอยู่แล้ว)
      *
      * @param Booking $booking การจองที่รอชำระเงิน
      * @return bool false ถ้าล็อกหลุดและที่นั่ง/บัตรถูกคนอื่นจองต่อแล้ว

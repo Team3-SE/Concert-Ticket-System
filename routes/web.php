@@ -126,15 +126,10 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
         ->whereNumber('bookingId')
         ->name('bookings.cancel');
 
-    // หน้าชำระเงินบอกว่ายังเปิดอยู่ (ทุก 15 วินาที) ต่อล็อกที่นั่งอีก 45 วินาที
+    // หน้าชำระเงินบอกว่ายังเปิดอยู่ (ทุก 15 วินาที) ต่อล็อกที่นั่งจนถึงเวลาหมดอายุของการจอง
     Route::post('/bookings/{bookingId}/heartbeat', [PaymentController::class, 'heartbeat'])
         ->whereNumber('bookingId')
         ->name('bookings.heartbeat');
-
-    // หน้าชำระเงินถูกปิด/ออกจากหน้า (sendBeacon) ลดเวลาล็อกที่นั่งเหลือ 10 วินาที
-    Route::post('/bookings/{bookingId}/leave', [PaymentController::class, 'leave'])
-        ->whereNumber('bookingId')
-        ->name('bookings.leave');
 
     // จำลองการชำระเงินสำเร็จ (เฉพาะ APP_ENV=local)
     Route::post('/payments/{paymentId}/mock-complete', [PaymentController::class, 'mockComplete'])

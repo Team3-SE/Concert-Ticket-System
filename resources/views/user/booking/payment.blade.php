@@ -289,7 +289,7 @@
         pollTimer: null,
         realtime: null,            // ตัวเชื่อม Real-time ของการจอง (หยุดด้วย stopPolling)
         heartbeatTimer: null,      // ตัวส่ง heartbeat บอก server ว่ายังอยู่หน้าชำระเงิน
-        presenceBound: false,      // ผูก event ของหน้า (pagehide/pageshow/visibilitychange) แล้วหรือยัง
+        presenceBound: false,      // ผูก event ของหน้า (pageshow/visibilitychange) แล้วหรือยัง
         currentDate: '',
 
         init() {
@@ -338,8 +338,8 @@
         /**
          * startPresence()
          * เริ่มส่ง heartbeat ทุก 15 วินาที และผูก event ของหน้า:
-         * - pagehide (ปิดแท็บ/ไปหน้าอื่น/กด Back) แจ้ง server ให้ลดเวลาล็อกเหลือ 10 วินาที
          * - pageshow จาก cache (กด Forward กลับมา) หรือกลับมาที่แท็บนี้ ส่ง heartbeat ทันที
+         * ออกจากหน้า (กด Back ปิดแท็บ ไปหน้าอื่น) ไม่ลดเวลาล็อก ที่นั่งค้างไว้จนหมดเวลาการจอง
          */
         startPresence() {
           if (!this.bookingId) return;
@@ -350,34 +350,11 @@
 
           if (this.presenceBound) return;
           this.presenceBound = true;
-          this.bindBrowserBack();
-          window.addEventListener('pagehide', () => this.sendLeave());
           window.addEventListener('pageshow', (event) => {
             if (event.persisted) this.startPresence();
           });
           document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && this.heartbeatTimer) this.sendHeartbeat();
-          });
-        },
-
-        /**
-         * bindBrowserBack()
-         * ให้ปุ่ม Back ของเบราว์เซอร์ยกเลิกการจองเหมือนปุ่ม "ย้อนกลับ": แทรกประวัติของหน้านี้ไว้ 1 ชั้น แล้วเรียก goBack() ตอนถูกถอยออก
-         * แทรกตอนผู้ใช้คลิก/กดแป้นเท่านั้น เพราะเบราว์เซอร์ข้ามประวัติที่หน้าเว็บแทรกเองโดยผู้ใช้ยังไม่ได้ทำอะไร
-         */
-        bindBrowserBack() {
-          if (!concertId) return;
-
-          const arm = () => {
-            if (!window.history.state?.paymentGuard) {
-              window.history.pushState({ paymentGuard: true }, '');
-            }
-          };
-          window.addEventListener('pointerdown', arm, true);
-          window.addEventListener('keydown', arm, true);
-          window.addEventListener('popstate', (event) => {
-            // คลิกลิงก์ href="#" (เช่นในท้ายหน้า) ก็เกิด popstate ได้ ไม่ใช่การกด Back จึงไม่ยกเลิก
-            if (!event.state?.paymentGuard && !window.location.href.includes('#')) this.goBack();
           });
         },
 
@@ -417,19 +394,6 @@
           } catch (e) {
             // เชื่อมต่อไม่ได้ชั่วคราว ลองใหม่รอบถัดไป
           }
-        },
-
-        /**
-         * sendLeave()
-         * ออกจากหน้า: ส่งด้วย sendBeacon (ส่งได้แม้หน้ากำลังปิด) ให้ server ลดเวลาล็อกเหลือ 10 วินาที
-         * ถ้าเป็นการรีเฟรช หน้าที่โหลดใหม่จะต่อล็อกเอง / กดชำระเงินแล้ว server จะไม่ลดเวลา
-         */
-        sendLeave() {
-          if (!this.bookingId || !this.heartbeatTimer || !navigator.sendBeacon) return;
-
-          const body = new FormData();
-          body.append('_token', csrf());
-          navigator.sendBeacon(`/bookings/${this.bookingId}/leave`, body);
         },
 
         /**
