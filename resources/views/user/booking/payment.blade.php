@@ -350,12 +350,34 @@
 
           if (this.presenceBound) return;
           this.presenceBound = true;
+          this.bindBrowserBack();
           window.addEventListener('pagehide', () => this.sendLeave());
           window.addEventListener('pageshow', (event) => {
             if (event.persisted) this.startPresence();
           });
           document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && this.heartbeatTimer) this.sendHeartbeat();
+          });
+        },
+
+        /**
+         * bindBrowserBack()
+         * ให้ปุ่ม Back ของเบราว์เซอร์ยกเลิกการจองเหมือนปุ่ม "ย้อนกลับ": แทรกประวัติของหน้านี้ไว้ 1 ชั้น แล้วเรียก goBack() ตอนถูกถอยออก
+         * แทรกตอนผู้ใช้คลิก/กดแป้นเท่านั้น เพราะเบราว์เซอร์ข้ามประวัติที่หน้าเว็บแทรกเองโดยผู้ใช้ยังไม่ได้ทำอะไร
+         */
+        bindBrowserBack() {
+          if (!concertId) return;
+
+          const arm = () => {
+            if (!window.history.state?.paymentGuard) {
+              window.history.pushState({ paymentGuard: true }, '');
+            }
+          };
+          window.addEventListener('pointerdown', arm, true);
+          window.addEventListener('keydown', arm, true);
+          window.addEventListener('popstate', (event) => {
+            // คลิกลิงก์ href="#" (เช่นในท้ายหน้า) ก็เกิด popstate ได้ ไม่ใช่การกด Back จึงไม่ยกเลิก
+            if (!event.state?.paymentGuard && !window.location.href.includes('#')) this.goBack();
           });
         },
 
