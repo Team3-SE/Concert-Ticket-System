@@ -5,7 +5,7 @@
  * ติดต่อ PayMock (mock payment gateway ในโฟลเดอร์ paymentsgateway) สร้างรายการชำระเงิน ตรวจลายเซ็น webhook
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 28/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 /*
@@ -452,14 +452,14 @@ class PaymockService
 
     /**
      * path($suffix)
-     * path ของ endpoint รายการชำระเงินที่ PayMock ตามค่า PAYMOCK_API_PREFIX (ค่าปกติ /v1) เช่น /v1/payments/txn_xxx/cancel
+     * path ของ endpoint รายการชำระเงินที่ PayMock ตามค่า PAYMOCK_API_PREFIX (ค่าปกติว่าง = /payments) เช่น /payments/txn_xxx/cancel
      *
      * @param string $suffix ส่วนต่อท้ายหลัง /payments (ว่าง = /payments เฉยๆ)
      * @return string path ที่ใช้เรียก
      */
     private function path(string $suffix = ''): string
     {
-        $prefix = '/' . trim((string) config('services.paymock.api_prefix', '/v1'), '/');
+        $prefix = '/' . trim((string) config('services.paymock.api_prefix', ''), '/');
         $prefix = $prefix === '/' ? '' : $prefix;
 
         return $prefix . '/payments' . ($suffix !== '' ? '/' . $suffix : '');
