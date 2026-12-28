@@ -163,17 +163,33 @@ class PaymockService
 
     /**
      * cancelPayment($providerId)
-     * ยกเลิกรายการที่ PayMock (ใช้เมื่อผู้ใช้เปลี่ยนช่องทาง/ยอด จึงต้องสร้างรายการใหม่) ผิดพลาดแล้วข้ามได้
+     * ยกเลิกรายการที่ PayMock (ใช้เมื่อเปลี่ยนช่องทาง/ยอด หรือผู้ใช้กดย้อนกลับยกเลิกการจอง)
      *
      * @param string $providerId รหัสผู้ให้บริการ
-     * @return void ไม่มีค่าส่งกลับ
+     * @return string cancelled|cannot_cancel|not_found|unreachable
      */
-    public function cancelPayment(string $providerId): void
+    public function cancelPayment(string $providerId): string
     {
         try {
-            $this->client()->post($this->path(urlencode($providerId) . '/cancel'));
+            $response = $this->client()->post($this->path(urlencode($providerId) . '/cancel'));
+
+            if ($response->successful()) {
+                return 'cancelled';
+            }
+            if ($response->status() === 409) {
+                return 'cannot_cancel';
+            }
+            if ($response->status() === 404) {
+                return 'not_found';
+            }
+
+            Log::warning('PayMock cancel failed', ['id' => $providerId, 'status' => $response->status(), 'body' => $response->body()]);
+
+            return 'unreachable';
         } catch (\Throwable $e) {
             Log::info('PayMock cancel skipped', ['id' => $providerId, 'error' => $e->getMessage()]);
+
+            return 'unreachable';
         }
     }
 

@@ -5,7 +5,7 @@
  * จัดการการชำระเงิน: หน้าชำระเงิน ตรวจ rate limit สร้าง/ยืนยันการชำระเงิน และสร้างคำสั่งซื้อ
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย 
+ * Updated : 28/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 namespace App\Http\Controllers\User;
@@ -682,28 +682,93 @@ class PaymentController extends Controller
 
     /**
      * cancel($request, $bookingId)
-     * ยกเลิกการจองที่ยังรอชำระเงิน (กดย้อนกลับจากหน้าชำระเงิน) แล้วปลดล็อกที่นั่งกลับเป็น AVAILABLE
-     * ไม่ยกเลิกถ้าการจองไม่ได้อยู่ในสถานะรอชำระ หรือมีรายการชำระเงินที่รอยืนยันอยู่ (เปิด QR แล้ว)
+     * ยกเลิกการจองที่ยังรอชำระเงิน (กดย้อนกลับจากหน้าชำระเงิน) ยกเลิกรายการที่ PayMock (ถ้ามี) แล้วปลดล็อกที่นั่งกลับเป็น AVAILABLE
+     * ถ้ารายการที่ PayMock ชำระสำเร็จแล้วจะยืนยันการจองแทนและไม่ยกเลิก ถ้าติดต่อ PayMock ไม่ได้จะไม่ปล่อยที่นั่ง
      *
      * @param Request $request คำขอ HTTP ที่ส่งมา
      * @param int $bookingId รหัสการจอง
-     * @return JsonResponse { cancelled }
+     * @return JsonResponse { cancelled, status?, message? }
      */
     public function cancel(Request $request, int $bookingId): JsonResponse
     {
         $booking = $this->findOwnBooking($request, $bookingId);
 
         if ($booking->status !== Booking::STATUS_PENDING_PAYMENT) {
-            return response()->json(['cancelled' => false, 'message' => 'การจองนี้ไม่ได้อยู่ในสถานะรอชำระเงิน'], 409);
+            return response()->json([
+                'cancelled' => false,
+                'status'    => $booking->status,
+                'message'   => 'การจองนี้ไม่ได้อยู่ในสถานะรอชำระเงิน',
+            ], 409);
         }
 
-        if ($this->latestAttempt($booking, PaymentAttempt::STATUS_PENDING) !== null) {
-            return response()->json(['cancelled' => false, 'message' => 'มีรายการชำระเงินที่รอยืนยันอยู่'], 409);
+        $attempt = $this->latestAttempt($booking, PaymentAttempt::STATUS_PENDING);
+        $paymock = app(PaymockService::class);
+        $cancelResult = null;
+
+        if ($attempt && $attempt->provider_transaction_id && $paymock->enabled()) {
+            $cancelResult = $paymock->cancelPayment($attempt->provider_transaction_id);
+
+            if ($cancelResult === 'unreachable') {
+                return response()->json([
+                    'cancelled' => false,
+                    'message'   => 'ไม่สามารถยกเลิกรายการชำระเงินที่ระบบชำระเงินได้ชั่วคราว กรุณาลองใหม่อีกครั้ง',
+                ], 503);
+            }
+
+            if ($cancelResult === 'cannot_cancel') {
+                $syncResult = $paymock->syncAttempt($attempt, 'cancel');
+
+                if ($syncResult === 'completed' || $booking->fresh()?->status === Booking::STATUS_CONFIRMED) {
+                    return response()->json([
+                        'cancelled' => false,
+                        'status'    => Booking::STATUS_CONFIRMED,
+                        'message'   => 'การจองนี้ชำระเงินเรียบร้อยแล้ว',
+                    ], 409);
+                }
+                if ($syncResult === 'unreachable') {
+                    return response()->json([
+                        'cancelled' => false,
+                        'message'   => 'ไม่สามารถตรวจสอบสถานะการชำระเงินได้ชั่วคราว กรุณาลองใหม่อีกครั้ง',
+                    ], 503);
+                }
+                if ($syncResult === 'anomaly') {
+                    return response()->json([
+                        'cancelled' => false,
+                        'message'   => 'ไม่สามารถยกเลิกได้ กรุณาตรวจสอบสถานะการชำระเงินอีกครั้ง',
+                    ], 409);
+                }
+            }
         }
 
-        $this->expireBooking($booking);
+        return DB::transaction(function () use ($booking, $attempt, $cancelResult) {
+            $locked = Booking::whereKey($booking->b_id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== Booking::STATUS_PENDING_PAYMENT) {
+                return response()->json([
+                    'cancelled' => false,
+                    'status'    => $locked?->status,
+                    'message'   => 'การจองนี้ไม่ได้อยู่ในสถานะรอชำระเงิน',
+                ], 409);
+            }
 
-        return response()->json(['cancelled' => true]);
+            // กันกรณีมีการสร้าง attempt ใหม่แทรกระหว่างรอเรียก PayMock cancel
+            $pendingAfter = $this->latestAttempt($locked, PaymentAttempt::STATUS_PENDING);
+            if ($pendingAfter && $pendingAfter->provider_transaction_id && ($attempt === null || $pendingAfter->pa_id !== $attempt->pa_id)) {
+                return response()->json([
+                    'cancelled' => false,
+                    'message'   => 'มีรายการชำระเงินใหม่ที่รอยืนยันอยู่ กรุณาลองใหม่อีกครั้ง',
+                ], 409);
+            }
+
+            if ($cancelResult === 'cancelled' && $attempt !== null) {
+                PaymentAttempt::whereKey($attempt->pa_id)
+                    ->where('status', PaymentAttempt::STATUS_PENDING)
+                    ->update(['status' => PaymentAttempt::STATUS_FAILED, 'failure_code' => 'cancelled']);
+            }
+
+            $this->expireBooking($locked);
+
+            return response()->json(['cancelled' => true]);
+        });
     }
 
     /**

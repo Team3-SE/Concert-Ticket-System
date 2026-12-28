@@ -3,7 +3,7 @@
  * หน้าชำระเงิน
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 13/10/2569
- * @Update Date 11/12/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 28/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
 --}}
 @extends('layouts.user')
 
@@ -495,20 +495,41 @@
 
         /**
          * goBack()
-         * ย้อนกลับ: ถ้ามาจากการจองจริงและยังไม่ได้เปิด QR ให้ยกเลิกการจองก่อน (ปลดล็อกที่นั่ง) แล้วกลับหน้าเลือกที่นั่ง
+         * ย้อนกลับ: ยกเลิกการจองและรายการชำระเงินที่ค้างอยู่ (ถ้ามี) แล้วกลับหน้าเลือกที่นั่ง
          */
         async goBack() {
           if (this.bookingId && concertId) {
+            if (this.isSubmitting) return;
+            this.isSubmitting = true;
+
             try {
-              await fetch(`/bookings/${this.bookingId}/cancel`, {
+              const res = await fetch(`/bookings/${this.bookingId}/cancel`, {
                 method: 'POST',
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
               });
+              const data = await res.json().catch(() => ({}));
+
+              if (!res.ok) {
+                if (data.status === 'CONFIRMED') {
+                  window.location.href = this.redirectUrl;
+                  return;
+                }
+                if (data.status === 'CANCELLED' || data.status === 'EXPIRED') {
+                  window.location.href = `/booking?concert_id=${concertId}`;
+                  return;
+                }
+                this.showFail('error', data.message || 'ไม่สามารถยกเลิกการจองได้ กรุณาลองใหม่อีกครั้ง');
+                return;
+              }
+
+              window.location.href = `/booking?concert_id=${concertId}`;
+              return;
             } catch (e) {
-              // ยกเลิกไม่สำเร็จก็ยังกลับได้ ที่นั่งจะถูกปลดเมื่อหมดเวลา
+              this.showFail('error', 'เชื่อมต่อระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+              return;
+            } finally {
+              this.isSubmitting = false;
             }
-            window.location.href = `/booking?concert_id=${concertId}`;
-            return;
           }
           window.history.back();
         },
