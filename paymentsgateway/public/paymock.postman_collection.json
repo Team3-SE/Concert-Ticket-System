@@ -64,7 +64,7 @@
         "type": "text/javascript",
         "exec": [
           "// Every direct gateway request uses one stable key for that payment.",
-          "if (pm.request.method === 'POST' && /\\/v1\\/payments$/.test(pm.request.url.toString()) && pm.request.body && pm.request.body.raw) {",
+          "if (pm.request.method === 'POST' && /\\/payments$/.test(pm.request.url.toString()) && pm.request.body && pm.request.body.raw) {",
           "  var body = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
           "  if (body.payment_id) pm.request.headers.upsert({ key: 'Idempotency-Key', value: String(body.payment_id) });",
           "}"
@@ -167,13 +167,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500.00,\n  \"currency\": \"THB\",\n  \"method\": \"card\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"expires_in\": 600\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -229,13 +227,11 @@
               "raw": "{\n  \"payment_id\": \"202\",\n  \"booking_ref\": \"TK-POSTMAN-PP-MAIN\",\n  \"amount\": 2200,\n  \"currency\": \"THB\",\n  \"method\": \"promptpay\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"expires_in\": 600\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             },
             "description": "Request body sends booking_ref; response.booking_ref should match it."
@@ -276,13 +272,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500.00,\n  \"currency\": \"THB\",\n  \"method\": \"card\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -307,13 +301,11 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/v1/payments/{{paymentId}}",
+              "raw": "{{baseUrl}}/payments/{{paymentId}}",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments",
+              "path": ["payments",
                 "{{paymentId}}"
               ]
             },
@@ -325,13 +317,11 @@
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{baseUrl}}/v1/payments/{{paymentId}}/cancel",
+              "raw": "{{baseUrl}}/payments/{{paymentId}}/cancel",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments",
+              "path": ["payments",
                 "{{paymentId}}",
                 "cancel"
               ]
@@ -342,7 +332,7 @@
     },
     {
       "name": "2. Hosted Card Checkout Redirect",
-      "description": "สร้าง Card payment ให้เป็น PENDING ก่อนด้วย POST /v1/payments แล้วเปิด checkout_url ในเบราว์เซอร์ ผู้ใช้กรอกบัตรบน Hosted Checkout และ form จะ POST /payments/{publicId} เพื่อชำระ payment เดิม ก่อน redirect กลับไปยัง return_url โดยไม่มี payment ID ใน URL",
+      "description": "สร้าง Card payment ให้เป็น PENDING ก่อนด้วย POST /payments แล้วเปิด checkout_url ในเบราว์เซอร์ ผู้ใช้กรอกบัตรบน Hosted Checkout และ form จะ POST /payments/{publicId} เพื่อชำระ payment เดิม ก่อน redirect กลับไปยัง return_url โดยไม่มี payment ID ใน URL",
       "item": [
         {
           "name": "Step 1 – Create Card Payment (PENDING + checkout_url)",
@@ -382,13 +372,11 @@
               "raw": "{\n  \"payment_id\": \"HOSTED_CARD_{{$timestamp}}\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500.00,\n  \"currency\": \"THB\",\n  \"method\": \"card\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"expires_in\": 600\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             },
             "description": "คัดลอก checkout_url ไปเปิดใน browser หรือรัน request ถัดไปเพื่อจำลองการ submit form จาก hosted checkout"
@@ -532,13 +520,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500,\n  \"method\": \"card\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -573,13 +559,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500,\n  \"method\": \"card\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -603,13 +587,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500,\n  \"method\": \"card\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -633,13 +615,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500,\n  \"method\": \"card\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -663,13 +643,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500,\n  \"method\": \"card\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -693,13 +671,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500,\n  \"method\": \"card\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             }
           }
@@ -723,13 +699,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-260101-ABCDE\",\n  \"amount\": 1500,\n  \"method\": \"card\",\n  \"return_url\": \"{{concertUrl}}/booking/TK-260101-ABCDE\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             },
             "description": "จ่ายสำเร็จทันที; ความผิดปกติของ webhook ตั้งจาก PayMock Admin Webhook Mode เท่านั้น"
@@ -739,7 +713,7 @@
     },
     {
       "name": "3. PromptPay – All Cases",
-      "description": "สร้างด้วย POST /v1/payments (method=promptpay, body.payment_id) → ได้ PENDING + payment_id แล้วจบด้วย simulate, bank-simulate หรือ cancel โดยใช้ response.id",
+      "description": "สร้างด้วย POST /payments (method=promptpay, body.payment_id) → ได้ PENDING + payment_id แล้วจบด้วย simulate, bank-simulate หรือ cancel โดยใช้ response.id",
       "item": [
         {
           "name": "PromptPay: Create (PENDING + QR URLs)",
@@ -784,13 +758,11 @@
               "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-POSTMAN-PP-MAIN\",\n  \"amount\": 2200,\n  \"currency\": \"THB\",\n  \"method\": \"promptpay\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"expires_in\": 600\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             },
             "description": "คาดหวัง: status=PENDING, payment_id ไม่เป็น null, paid_at=null, qrcode_url, bank_simulator_url Request body sends booking_ref; response.booking_ref should match it."
@@ -804,13 +776,11 @@
               "type": "noauth"
             },
             "url": {
-              "raw": "{{baseUrl}}/v1/payments/{{promptPayId}}/qr.svg",
+              "raw": "{{baseUrl}}/payments/{{promptPayId}}/qr.svg",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments",
+              "path": ["payments",
                 "{{promptPayId}}",
                 "qr.svg"
               ]
@@ -891,13 +861,11 @@
                   "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-POSTMAN-PP-FAIL\",\n  \"amount\": 900,\n  \"method\": \"promptpay\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"expires_in\": 600\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/v1/payments",
+                  "raw": "{{baseUrl}}/payments",
                   "host": [
                     "{{baseUrl}}"
                   ],
-                  "path": [
-                    "v1",
-                    "payments"
+                  "path": ["payments"
                   ]
                 },
                 "description": "Request body sends booking_ref; response.booking_ref should match it."
@@ -978,13 +946,11 @@
                   "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-POSTMAN-PP-BANK\",\n  \"amount\": 1800,\n  \"method\": \"promptpay\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"expires_in\": 600\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/v1/payments",
+                  "raw": "{{baseUrl}}/payments",
                   "host": [
                     "{{baseUrl}}"
                   ],
-                  "path": [
-                    "v1",
-                    "payments"
+                  "path": ["payments"
                   ]
                 },
                 "description": "Request body sends booking_ref; response.booking_ref should match it."
@@ -1030,13 +996,11 @@
               "request": {
                 "method": "GET",
                 "url": {
-                  "raw": "{{baseUrl}}/v1/payments/{{promptPayBankId}}",
+                  "raw": "{{baseUrl}}/payments/{{promptPayBankId}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
-                  "path": [
-                    "v1",
-                    "payments",
+                  "path": ["payments",
                     "{{promptPayBankId}}"
                   ]
                 }
@@ -1086,30 +1050,26 @@
                   "raw": "{\n  \"payment_id\": \"12\",\n  \"booking_ref\": \"TK-POSTMAN-PP-CANCEL\",\n  \"amount\": 500,\n  \"method\": \"promptpay\",\n  \"callback_url\": \"http://concert_backend:5000/api/webhook\",\n  \"expires_in\": 600\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/v1/payments",
+                  "raw": "{{baseUrl}}/payments",
                   "host": [
                     "{{baseUrl}}"
                   ],
-                  "path": [
-                    "v1",
-                    "payments"
+                  "path": ["payments"
                   ]
                 },
                 "description": "Request body sends booking_ref; response.booking_ref should match it."
               }
             },
             {
-              "name": "Step 2 – POST /v1/payments/{id}/cancel",
+              "name": "Step 2 – POST /payments/{id}/cancel",
               "request": {
                 "method": "POST",
                 "url": {
-                  "raw": "{{baseUrl}}/v1/payments/{{promptPayCancelId}}/cancel",
+                  "raw": "{{baseUrl}}/payments/{{promptPayCancelId}}/cancel",
                   "host": [
                     "{{baseUrl}}"
                   ],
-                  "path": [
-                    "v1",
-                    "payments",
+                  "path": ["payments",
                     "{{promptPayCancelId}}",
                     "cancel"
                   ]
@@ -1137,13 +1097,11 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/v1/payments/{{promptPayId}}",
+              "raw": "{{baseUrl}}/payments/{{promptPayId}}",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments",
+              "path": ["payments",
                 "{{promptPayId}}"
               ]
             }
@@ -1155,7 +1113,7 @@
       "name": "4. GET service status (chaos_mode + webhook_mode จาก Admin)",
       "item": [
         {
-          "name": "GET /v1/payments",
+          "name": "GET /payments",
           "event": [
             {
               "listen": "test",
@@ -1175,13 +1133,11 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/v1/payments",
+              "raw": "{{baseUrl}}/payments",
               "host": [
                 "{{baseUrl}}"
               ],
-              "path": [
-                "v1",
-                "payments"
+              "path": ["payments"
               ]
             },
             "description": "ดูว่า Admin ตั้ง chaos_mode / webhook_mode อะไรอยู่ — recent[].payment_id ต้องไม่เป็น null"

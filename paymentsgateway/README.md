@@ -37,7 +37,7 @@ php artisan schedule:work
 
 | ส่วน | URL | รายละเอียด |
 |---|---|---|
-| **API Base** | `http://localhost:8081/v1` | ใช้คุยกับระบบคอนเสิร์ต |
+| **API Base** | `http://localhost:8081` | ใช้คุยกับระบบคอนเสิร์ต |
 | **Hosted Card Checkout** | `http://localhost:8081/checkout/{id}` | หน้ากรอกบัตรของ PayMock แล้ว redirect กลับ `return_url` |
 | **Admin Panel** | `http://localhost:8081/admin` | ชั้น 1 Chaos + ชั้น 2 Webhook (global), ดูรายการ, ส่ง Webhook ซ้ำ |
 | **Health Check** | `http://localhost:8081/up` | Docker healthcheck |
@@ -65,7 +65,7 @@ php artisan schedule:work
 
 ### 1. สร้างรายการชำระเงิน
 ```http
-POST /v1/payments
+POST /payments
 Authorization: Bearer {API_KEY}
 Content-Type: application/json
 
@@ -103,7 +103,7 @@ Content-Type: application/json
 
 > **Idempotency:** `payment_id` ใน body เป็น key fallback จึงไม่ต้องส่ง `Idempotency-Key` ซ้ำ. หากส่ง header ระบบใช้ header แทน body `payment_id` เป็น key; ค่าที่เลือกต้องคงเดิมเมื่อ retry attempt เดิม. ไม่มีการอ่าน `idempotency_key` จาก JSON body. Concert backend ปัจจุบันส่งเลข Concert payment เป็นทั้ง `payment_id` และ header; เมื่อ FAILED/EXPIRED จึงสร้าง Concert payment ใหม่ใต้ booking เดิม. ข้อจำกัดปัจจุบัน: timeout ระหว่าง Concert → PayMock ยังไม่ resend อัตโนมัติ จึงต้อง retry/reconcile attempt เดิมด้วย key เดิมที่เลือกใช้ก่อนสร้าง attempt ใหม่.
 
-> **Payment fields:** `POST /v1/payments` ใช้ `payment_id` และ `booking_ref` ใน body. เส้นทางดูสถานะ, cancel, QR และ checkout ใช้ `id` ใน path. Webhook ส่ง field `id`, `payment_id` และ `booking_ref`.
+> **Payment fields:** `POST /payments` ใช้ `payment_id` และ `booking_ref` ใน body. เส้นทางดูสถานะ, cancel, QR และ checkout ใช้ `id` ใน path. Webhook ส่ง field `id`, `payment_id` และ `booking_ref`.
 
 > **Hosted card flow:** Card payment สร้างเป็น `PENDING` ก่อน แล้วให้ browser redirect ไปยัง `checkout_url` (`/checkout/{id}`). ผู้ใช้กรอกบัตรในหน้า PayMock และฟอร์มจะ `POST /payments/{id}` เพื่อ settle payment เดิม จากนั้น Gateway redirect กลับ `return_url` โดยไม่เติม payment ID ลงใน URL. ส่ง `booking_ref` เป็น booking code เพื่อแสดงบนหน้า checkout/receipt และใช้สร้าง return path เช่น `/booking/{booking_ref}`. Demo ใช้ return path `/demo/bookings/{id}` ซึ่งอ่านสถานะล่าสุดจากฐานข้อมูลก่อนแสดง booking.
 
@@ -113,7 +113,7 @@ Public API ใช้ `booking_ref` เป็น booking code; request เก่�
 
 ### 2. ตรวจสอบสถานะการชำระเงิน (Polling / Reconcile)
 ```http
-GET /v1/payments/{payment_id}
+GET /payments/{payment_id}
 Authorization: Bearer {API_KEY}
 ```
 
@@ -121,7 +121,7 @@ Authorization: Bearer {API_KEY}
 
 ### 3. ยกเลิกรายการชำระเงินก่อนจ่าย
 ```http
-POST /v1/payments/{payment_id}/cancel
+POST /payments/{payment_id}/cancel
 Authorization: Bearer {API_KEY}
 ```
 
@@ -154,7 +154,7 @@ Authorization: Bearer {API_KEY}
 
 ### หมวด C: Gateway / Network ผิดปกติ (ชั้น 1 — ตั้งที่ PayMock Admin)
 
-ระบบคอนเสิร์ตไม่ส่ง `X-Mock-Scenario` — ตั้ง `chaos_mode` ที่ Admin แล้วทุกคำขอเข้า `/v1/*` และ checkout จะถูกจำลองตามนั้น
+ระบบคอนเสิร์ตไม่ส่ง `X-Mock-Scenario` — ตั้ง `chaos_mode` ที่ Admin แล้วทุกคำขอเข้า `/payments/*` และ checkout จะถูกจำลองตามนั้น
 
 | Scenario | พฤติกรรมที่ลูกค้าเห็น |
 |---|---|
@@ -197,7 +197,7 @@ try {
         ])
         ->timeout(8)
         ->retry(2, 500, throw: false)
-        ->post(config('services.paymock.url') . '/v1/payments', [
+        ->post(config('services.paymock.url') . '/payments', [
             'payment_id'   => $merchantPaymentId,
             'amount'       => (float) $booking->b_total_amount,
             'method'       => $method, // 'card' or 'promptpay'
@@ -256,7 +256,7 @@ Payment::where('p_status', 'PENDING')
     ->where('created_at', '<', now()->subMinute())
     ->each(function (Payment $payment) {
         $res = Http::withToken(config('services.paymock.key'))
-            ->get(config('services.paymock.url') . '/v1/payments/' . $payment->p_provider_transaction_id);
+            ->get(config('services.paymock.url') . '/payments/' . $payment->p_provider_transaction_id);
 
         if ($res->successful()) {
             $this->paymentStateService->apply(
