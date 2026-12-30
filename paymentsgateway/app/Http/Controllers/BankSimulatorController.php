@@ -37,6 +37,6 @@ class BankSimulatorController extends Controller
         $this->service->transition($payment, 'COMPLETED');
 
         return redirect()->route('bank.simulate.show', $publicId)
-            ->with('status', 'success');
+            ->with('status', $payment->status === 'COMPLETED' ? 'success' : 'already_processed');
     }
 }

@@ -5,7 +5,7 @@
  * การจองบัตรคอนเสิร์ต (ตาราง booking)
  * Author :
  * Created :
- * Updated : 26/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -16,6 +16,7 @@
 
 namespace App\Models;
 
+use App\Services\PaymockService;
 use App\Services\SeatLockService;
 use App\Services\SeatRealtime;
 use Carbon\CarbonInterface;
@@ -37,9 +38,12 @@ class Booking extends Model
     /* เวลาขั้นต่ำที่ต่อล็อกใน Redis ตอนยืนยันการชำระเงิน ให้บันทึกคำสั่งซื้อเสร็จก่อนล็อกหมด (วินาที) */
     private const CONFIRM_HOLD_SECONDS = 120;
 
-    /* ล็อกที่นั่งถือไว้เฉพาะตอนอยู่หน้าชำระเงิน: หน้าชำระเงินต่อเวลาทีละ 45 วินาที (ไม่เกิน expiry_time)
-       ออกจากหน้าแล้วไม่มีใครต่อ ล็อกหลุดเอง ยกเว้นกดชำระเงินแล้ว (มี payment attempt รอผล) ล็อกยาวจนครบ expiry_time */
-    public const PRESENCE_HOLD_SECONDS = 45;
+    /* จำนวนครั้งที่ลองทำ transaction ของการจอง/ชำระเงินใหม่เมื่อเกิด deadlock */
+    public const TRANSACTION_ATTEMPTS = 3;
+
+    /* ล็อกที่นั่งถือไว้จนถึง expiry_time (10 นาที) ตั้งแต่กดจอง
+       ปิดหน้าชำระเงินก่อนกดชำระเงิน = ลดเหลือ LEAVE_HOLD_SECONDS แล้ว scheduler ยกเลิกการจอง
+       หน้าเว็บส่งสัญญาณปิดไม่ทัน (เน็ตหลุด เครื่องดับ) หรือกดชำระเงินแล้ว (มี payment attempt รอผล) = ล็อกอยู่จนครบ expiry_time */
 
     /* ออกจากหน้าชำระเงิน (หน้าเว็บส่งสัญญาณตอน pagehide): เหลือเวลาล็อกเท่านี้ เผื่อเป็นการรีเฟรชหน้า (วินาที) */
     public const LEAVE_HOLD_SECONDS = 10;
@@ -125,17 +129,24 @@ class Booking extends Model
     public static function generateOrderCode(Concert $concert): string
     {
         $prefix = 'ORD-' . $concert->publicCode() . '-';
-        $pattern = '/^' . preg_quote($prefix, '/') . '([0-9]{6})$/';
+        $range = [$prefix . '000000', $prefix . self::MAX_ORDER_SEQUENCE];
 
-        $codes = static::query()->where('order_code_reserved', 'like', $prefix . '%')->pluck('order_code_reserved')
-            ->merge(CustomerOrder::query()->where('order_code', 'like', $prefix . '%')->pluck('order_code'));
+        // อ่านเฉพาะเลขสูงสุดจาก UNIQUE index (ลำดับมี 6 หลักเท่ากันเสมอ) ต้องเห็นเลขที่คนอื่นเพิ่ง commit ระหว่างรอล็อกคอนเสิร์ต
+        // จึงต้องใช้ isolation READ COMMITTED (config/database.php) และไม่ล็อกแถว booking ที่อ่าน
+        // เพราะการจองนั้นอาจกำลังชำระเงินและรอล็อกคอนเสิร์ตอยู่ (deadlock)
+        $lastReserved = static::query()
+            ->whereBetween('order_code_reserved', $range)
+            ->where('order_code_reserved', 'like', $prefix . '______')
+            ->max('order_code_reserved');
+        $lastOrder = CustomerOrder::query()
+            ->whereBetween('order_code', $range)
+            ->where('order_code', 'like', $prefix . '______')
+            ->max('order_code');
 
-        $lastSequence = 0;
-        foreach ($codes as $code) {
-            if (preg_match($pattern, (string) $code, $matches)) {
-                $lastSequence = max($lastSequence, (int) $matches[1]);
-            }
-        }
+        $lastSequence = max(
+            $lastReserved === null ? 0 : (int) substr((string) $lastReserved, -6),
+            $lastOrder === null ? 0 : (int) substr((string) $lastOrder, -6)
+        );
 
         $next = $lastSequence + 1;
         if ($next > self::MAX_ORDER_SEQUENCE) {
@@ -302,16 +313,20 @@ class Booking extends Model
      * ทำเฉพาะการจองที่ยังรอชำระเงิน (ล็อกแถวก่อนตรวจ กันการปล่อยซ้ำตอน scheduler กับผู้ใช้กดพร้อมกัน)
      *
      * @param bool $onlyIfAbandoned true = ปล่อยเฉพาะเมื่อยังเป็นการจองที่ถูกทิ้ง (ตรวจซ้ำหลังล็อกแถว เพราะผู้ใช้อาจกดชำระเงินพอดี)
+     * @param bool $onlyIfUnpaid true = ไม่ปล่อยถ้ามีรายการชำระเงินที่รอผลอยู่ (ตรวจหลังล็อกแถวเช่นกัน)
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function releaseSeats(bool $onlyIfAbandoned = false): void
+    public function releaseSeats(bool $onlyIfAbandoned = false, bool $onlyIfUnpaid = false): void
     {
-        DB::transaction(function () use ($onlyIfAbandoned) {
+        DB::transaction(function () use ($onlyIfAbandoned, $onlyIfUnpaid) {
             $current = static::query()->whereKey($this->getKey())->lockForUpdate()->first();
             if ($current === null || $current->status !== self::STATUS_PENDING_PAYMENT) {
                 return;
             }
             if ($onlyIfAbandoned && ! $current->isAbandoned()) {
+                return;
+            }
+            if ($onlyIfUnpaid && $current->hasPendingPaymentAttempt()) {
                 return;
             }
 
@@ -339,14 +354,32 @@ class Booking extends Model
             }
 
             // ความพยายามชำระเงินที่ยังรอยืนยันของการจองนี้ ถือว่าหมดอายุ และเจตนาชำระเงินถูกยกเลิก
-            PaymentAttempt::whereIn('pa_payment_intent_id', PaymentIntent::where('pi_booking_id', $this->b_id)->select('pi_id'))
-                ->where('status', PaymentAttempt::STATUS_PENDING)
-                ->update(['status' => PaymentAttempt::STATUS_EXPIRED]);
+            $pendingAttempts = PaymentAttempt::whereIn('pa_payment_intent_id', PaymentIntent::where('pi_booking_id', $this->b_id)->select('pi_id'))
+                ->where('status', PaymentAttempt::STATUS_PENDING);
+            $providerIds = (clone $pendingAttempts)->whereNotNull('provider_transaction_id')->pluck('provider_transaction_id')->all();
+            // ปิด QR / หน้ากรอกบัตรที่ gateway หลัง commit ไม่ให้จ่ายเงินให้การจองที่ถูกยกเลิกแล้วได้
+            DB::afterCommit(fn () => app(PaymockService::class)->cancelReleasedPayments($providerIds));
+            $pendingAttempts->update(['status' => PaymentAttempt::STATUS_EXPIRED]);
             PaymentIntent::where('pi_booking_id', $this->b_id)
                 ->whereIn('status', [PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, PaymentIntent::STATUS_PROCESSING])
                 ->update(['status' => PaymentIntent::STATUS_CANCELLED]);
             $this->cancelBooking();
-        });
+        }, self::TRANSACTION_ATTEMPTS);
+    }
+
+    /**
+     * lockForAttempt($attempt)
+     * ล็อกแถวการจองของ attempt นี้ ต้องเรียกก่อนล็อกแถว payment_attempt เสมอ (ลำดับเดียวกับ releaseSeats: booking -> payment_attempt)
+     * กัน deadlock และกันการจองถูกยกเลิกแทรกระหว่างยืนยันการชำระเงิน ต้องเรียกภายใน DB::transaction
+     *
+     * @param PaymentAttempt $attempt ความพยายามชำระเงิน
+     * @return self|null การจองที่ล็อกแล้ว (null ถ้าไม่พบ)
+     */
+    public static function lockForAttempt(PaymentAttempt $attempt): ?self
+    {
+        $bookingId = PaymentIntent::query()->whereKey($attempt->pa_payment_intent_id)->value('pi_booking_id');
+
+        return $bookingId === null ? null : static::query()->whereKey($bookingId)->lockForUpdate()->first();
     }
 
     /**
@@ -385,7 +418,22 @@ class Booking extends Model
 
         $seatIds = $this->bookingSeats()->pluck('bs_seat_id')->all();
 
-        return $locks->acquireSeats((int) $this->b_zone_id, $seatIds, $this->booking_code, $until);
+        if (! $locks->acquireSeats((int) $this->b_zone_id, $seatIds, $this->booking_code, $until)) {
+            return false;
+        }
+
+        // ล็อกว่างไม่ได้แปลว่าที่นั่งว่าง: ระหว่างที่ล็อกหลุด ที่นั่งอาจถูกขายไปแล้ว (เช่น ผู้จัดออกตั๋วใหม่ย้ายมาที่นั่งนี้)
+        $isTaken = Seat::query()
+            ->whereIn('s_id', $seatIds)
+            ->whereNotIn('seat_booking_status', [Seat::STATUS_AVAILABLE, Seat::STATUS_LOCKED])
+            ->exists();
+        if ($isTaken) {
+            $this->releaseHolds();
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -418,7 +466,7 @@ class Booking extends Model
 
     /**
      * presenceHoldUntil()
-     * เวลาที่ล็อกถือต่อได้เมื่ออยู่หน้าชำระเงิน = จนถึงเวลาหมดอายุของการจอง (10 นาที) เพื่อไม่ให้ลดเวลาล็อกลงเหลือ 45 วินาที
+     * เวลาที่ล็อกถือต่อได้เมื่ออยู่หน้าชำระเงิน = จนถึงเวลาหมดอายุของการจอง (10 นาที)
      *
      * @return CarbonInterface เวลาที่ถือล็อกถึง
      */
@@ -464,7 +512,7 @@ class Booking extends Model
 
     /**
      * isAbandoned()
-     * การจองที่ถูกทิ้ง = ยังไม่ได้กดชำระเงิน และล็อกใน Redis หลุดแล้ว (ออกจากหน้าชำระเงินเกิน 45 วินาที)
+     * การจองที่ถูกทิ้ง = ยังไม่ได้กดชำระเงิน และล็อกใน Redis หลุดแล้ว (ปิดหน้าชำระเงินเกิน 10 วินาที)
      *
      * @return bool true ถ้าถูกทิ้ง
      */
@@ -542,7 +590,7 @@ class Booking extends Model
                 continue;
             }
 
-            $booking->releaseSeats();
+            $booking->releaseSeats(onlyIfUnpaid: true);
             $released++;
         }
 

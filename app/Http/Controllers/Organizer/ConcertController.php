@@ -5,7 +5,7 @@
  * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงการสร้างคอนเสิร์ต ตรวจสอบรายละเอียด ผังที่นั่ง และรายงานยอดขาย
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
- * Updated : 16/12/2569 67160298 พิชัย ทองพงษ์พันธ์
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -156,7 +156,8 @@ class ConcertController extends Controller
             'totalSeats' => $summary['totalSeats'],
             'statusConfig' => $this->getConcertStatusConfig(
                 $displayStatus,
-                $concert->event_datetime?->isToday() ?? false
+                $concert->event_datetime?->isToday() ?? false,
+                $concert->isClosedByOrganizer()
             ),
             'zoneReports' => $summary['zoneReports'],
             'seatRows' => $seatMapData['rows'],
@@ -181,13 +182,15 @@ class ConcertController extends Controller
         $targetStatus = strtoupper((string) $request->input('target_status', ''));
         $statusConfig = $this->getConcertStatusConfig(
             $concert->displayStatus(),
-            $concert->event_datetime?->isToday() ?? false
+            $concert->event_datetime?->isToday() ?? false,
+            $concert->isClosedByOrganizer()
         );
         abort_unless(
             in_array($targetStatus, [
                 Concert::STATUS_ON_SALE,
                 Concert::STATUS_SALE_SUSPENDED,
                 Concert::STATUS_SALE_CLOSED,
+                Concert::STATUS_COMPLETED,
             ], true)
             && $statusConfig['targetStatus'] === $targetStatus,
             422,
@@ -227,7 +230,8 @@ class ConcertController extends Controller
         $seatMapData = $this->buildSeatMapData($concert);
         $statusConfig = $this->getConcertStatusConfig(
             $concert->displayStatus(),
-            $concert->event_datetime?->isToday() ?? false
+            $concert->event_datetime?->isToday() ?? false,
+            $concert->isClosedByOrganizer()
         );
 
         return response()->json([
@@ -467,9 +471,11 @@ class ConcertController extends Controller
      * แปลงสถานะของคอนเสิร์ตเป็นข้อความ สีตัวอักษร และโหมดแสดงผลผังที่นั่ง
      *
      * @param string $displayStatus สถานะการแสดงผลของคอนเสิร์ต
+     * @param bool $isEventDay true = วันนี้เป็นวันแสดง
+     * @param bool $isClosedByOrganizer true = ผู้จัดกดปิดคอนเสิร์ตแล้ว
      * @return array ค่าคอนฟิกสำหรับแสดงผลในหน้าตรวจสอบคอนเสิร์ต
      */
-    private function getConcertStatusConfig(string $displayStatus, bool $isEventDay = false): array
+    private function getConcertStatusConfig(string $displayStatus, bool $isEventDay = false, bool $isClosedByOrganizer = false): array
     {
         $normalizedStatus = strtoupper($displayStatus);
         $statusConfig = match ($normalizedStatus) {
@@ -522,7 +528,7 @@ class ConcertController extends Controller
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
-                'targetStatus' => Concert::STATUS_ON_SALE,
+                'targetStatus' => Concert::STATUS_COMPLETED,
                 'actionButtonLabel' => 'ปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--close-concert',
                 'confirmationModal' => [
@@ -530,7 +536,19 @@ class ConcertController extends Controller
                     'message' => 'คอนเสิร์ตของคุณจะปิดตัวลง และคุณจะไม่สามารถตรวจสอบสิทธิ์เข้างานของผู้ซื้อตั๋วได้',
                 ],
             ],
-            Concert::DISPLAY_COMPLETED => [
+            // เลยเวลาแสดงแล้วแต่ผู้จัดยังไม่ปิดคอนเสิร์ต: ยังตรวจสิทธิ์เข้างานได้จนกว่าจะกดปิด
+            Concert::DISPLAY_COMPLETED => ! $isClosedByOrganizer ? [
+                'label' => 'เสร็จสิ้น',
+                'textClass' => 'status-text--ended',
+                'isCheckInMode' => true,
+                'targetStatus' => Concert::STATUS_COMPLETED,
+                'actionButtonLabel' => 'ปิดคอนเสิร์ต',
+                'actionButtonClass' => 'btn-status-action--close-concert',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการปิดคอนเสิร์ต',
+                    'message' => 'คอนเสิร์ตของคุณจะปิดตัวลง และคุณจะไม่สามารถตรวจสอบสิทธิ์เข้างานของผู้ซื้อตั๋วได้',
+                ],
+            ] : [
                 'label' => 'เสร็จสิ้น',
                 'textClass' => 'status-text--ended',
                 'isCheckInMode' => false,
@@ -555,7 +573,7 @@ class ConcertController extends Controller
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
-                'targetStatus' => Concert::STATUS_SALE_CLOSED,
+                'targetStatus' => Concert::STATUS_COMPLETED,
                 'actionButtonLabel' => 'ปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--close-concert',
                 'confirmationModal' => [

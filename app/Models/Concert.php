@@ -5,7 +5,7 @@
  * คอนเสิร์ต (ตาราง concert)
  * Author :
  * Created :
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Models;
@@ -36,7 +36,7 @@ class Concert extends Model
     public const STATUS_SALE_SUSPENDED = 'SALE_SUSPENDED';
     // ปิดการจำหน่าย (เก็บใน DB) ใช้ตอนผู้จัดปิดเอง และเปิดให้ Organizer ตรวจเข้างานได้อีกครั้งหลังจบงาน
     public const STATUS_SALE_CLOSED = 'SALE_CLOSED';
-    // เสร็จสิ้น (เก็บใน DB ได้ แต่ระบบคำนวณจากวันแสดงด้วย)
+    // เสร็จสิ้น: เก็บใน DB เมื่อผู้จัดกด "ปิดคอนเสิร์ต" (ตรวจสิทธิ์เข้างานไม่ได้แล้ว) ส่วนที่แสดงผลคำนวณจากวันแสดงด้วย
     public const STATUS_COMPLETED = 'COMPLETED';
     public const SALE_MODE_UNPUBLISHED = 'unpublished';
     public const SALE_MODE_NOW = 'now';
@@ -245,12 +245,12 @@ class Concert extends Model
                 ->whereRaw($notEnded)
                 ->whereNotNull('concert.sale_end_datetime')
                 ->where('concert.sale_end_datetime', '<', now()),
-            self::DISPLAY_COMPLETED => $query->whereNotIn('concert.status', [
-                self::STATUS_UNPUBLISHED,
-                self::STATUS_SALE_CLOSED,
-            ])
-                ->whereNotNull('concert.event_datetime')
-                ->where('concert.event_datetime', '<=', now()),
+            self::DISPLAY_COMPLETED => $query->where(fn (Builder $completed) => $completed
+                ->where('concert.status', self::STATUS_COMPLETED)
+                ->orWhere(fn (Builder $ended) => $ended
+                    ->whereNotIn('concert.status', [self::STATUS_UNPUBLISHED, self::STATUS_SALE_CLOSED])
+                    ->whereNotNull('concert.event_datetime')
+                    ->where('concert.event_datetime', '<=', now()))),
             default => $query->where('concert.status', $displayStatus),
         };
     }
@@ -340,6 +340,17 @@ class Concert extends Model
         }
 
         return $this->isSoldOut() ? self::DISPLAY_SOLD_OUT : self::STATUS_ON_SALE;
+    }
+
+    /**
+     * isClosedByOrganizer()
+     * ตรวจว่าผู้จัดกด "ปิดคอนเสิร์ต" แล้ว (ต่างจาก hasEnded() ที่ดูแค่เวลาแสดง)
+     *
+     * @return bool true ถ้าปิดคอนเสิร์ตแล้ว ตรวจสิทธิ์เข้างานไม่ได้
+     */
+    public function isClosedByOrganizer(): bool
+    {
+        return $this->status === self::STATUS_COMPLETED;
     }
 
     /**

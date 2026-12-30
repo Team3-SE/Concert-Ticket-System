@@ -38,7 +38,7 @@ class PaymentService
 
     /**
      * เปลี่ยนสถานะ payment และ emit webhook
-     * ป้องกัน transition จาก non-PENDING
+     * ป้องกัน transition จาก non-PENDING และไม่รับเงินของรายการที่เลย expires_at แล้ว (เปลี่ยนเป็น EXPIRED แทน)
      */
     public function transition(Payment $payment, string $status, ?string $failureCode = null): void
     {
@@ -46,11 +46,21 @@ class PaymentService
             return; // already settled – idempotent
         }
 
-        $payment->update([
+        if ($status === 'COMPLETED' && $payment->expires_at?->isPast()) {
+            $status = 'EXPIRED';
+            $failureCode = null;
+        }
+
+        // เปลี่ยนเฉพาะแถวที่ยัง PENDING ในคำสั่งเดียว: กดจ่ายพร้อมกับถูกยกเลิก จะสำเร็จได้ฝั่งเดียว
+        $changed = Payment::whereKey($payment->getKey())->where('status', 'PENDING')->update([
             'status'       => $status,
             'failure_code' => $failureCode,
             'paid_at'      => $status === 'COMPLETED' ? now() : null,
         ]);
+        $payment->refresh();
+        if ($changed === 0) {
+            return;
+        }
 
         $event = 'payment.' . strtolower($status);
         $this->webhooks->emit($payment->fresh(), $event);
@@ -62,6 +72,6 @@ class PaymentService
             return false;
         }
         $this->transition($payment, 'FAILED', 'cancelled');
-        return true;
+        return $payment->status === 'FAILED';
     }
 }

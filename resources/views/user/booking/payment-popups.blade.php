@@ -1,9 +1,9 @@
 {{--
  * payment-popups.blade.php
- * popup หน้าชำระเงิน: ยืนยันการชำระเงิน, แจ้งชำระเงินสำเร็จ และแจ้งชำระเงินไม่สำเร็จ (ใช้ใน user/booking/payment ภายใต้ Alpine paymentApp)
+ * popup หน้าชำระเงิน: ยืนยันการชำระเงิน, ยืนยันการยกเลิกการจอง, แจ้งชำระเงินสำเร็จ และแจ้งชำระเงินไม่สำเร็จ (ใช้ใน user/booking/payment ภายใต้ Alpine paymentApp)
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 24/10/2569
- * @Update Date 24/10/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 31/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{-- CONFIRM PAY POPUP: กดชำระเงินแล้วต้องกดยืนยันก่อนสร้างรายการชำระเงิน --}}
 <div x-show="showConfirmModal" x-transition.opacity x-cloak class="pay-popup-overlay"
@@ -17,6 +17,23 @@
       <button type="button" class="pay-popup-btn is-cancel" @click="showConfirmModal = false">ยกเลิก</button>
       <button type="button" class="pay-popup-btn is-primary" :disabled="isSubmitting" @click="confirmPay()"
               x-text="paymentMethod === 'credit' ? 'ยืนยัน' : 'ตกลง'">ตกลง</button>
+    </div>
+  </div>
+</div>
+
+{{-- CANCEL BOOKING POPUP: กดย้อนกลับหลังเปิด QR หรือหน้ากรอกบัตรแล้ว ต้องยืนยันก่อนยกเลิกการจอง --}}
+<div x-show="showCancelModal" x-transition.opacity x-cloak class="pay-popup-overlay"
+     @keydown.escape.window="if (!isCancelling) showCancelModal = false">
+  <div class="pay-popup-card" role="dialog" aria-modal="true" aria-labelledby="cancelBookingTitle" aria-describedby="cancelBookingDetail"
+       @click.away="if (!isCancelling) showCancelModal = false">
+    <div class="pay-popup-icon is-question" aria-hidden="true">?</div>
+    <h3 id="cancelBookingTitle" class="pay-popup-title">ต้องการยกเลิกการจองใช่ไหม</h3>
+    <p id="cancelBookingDetail" class="pay-popup-sub">QR Code หรือหน้ากรอกบัตรที่เปิดไว้จะใช้จ่ายเงินไม่ได้ และที่นั่งจะถูกปล่อยให้ผู้อื่นจองทันที</p>
+    <p class="pay-popup-error" role="alert" x-show="cancelError" x-text="cancelError"></p>
+    <div class="pay-popup-actions">
+      <button type="button" class="pay-popup-btn is-cancel" :disabled="isCancelling" @click="showCancelModal = false">กลับไปชำระเงิน</button>
+      <button type="button" class="pay-popup-btn is-primary" :disabled="isCancelling" @click="goBack(true)"
+              x-text="isCancelling ? 'กำลังยกเลิก…' : 'ยกเลิกการจอง'">ยกเลิกการจอง</button>
     </div>
   </div>
 </div>

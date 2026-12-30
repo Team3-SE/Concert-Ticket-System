@@ -59,6 +59,9 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // อ่านข้อมูลล่าสุดที่ commit แล้วทุกคำสั่ง: ค่าเริ่มต้นของ MySQL (REPEATABLE READ) ตรึง snapshot ไว้ตั้งแต่อ่านครั้งแรก
+            // ทำให้หลังรอล็อกแถวคอนเสิร์ตเสร็จยังเห็นเลขตั๋ว/เลขคำสั่งซื้อล่าสุดเป็นค่าเก่า แล้วออกเลขซ้ำ ห้ามเอาออก
+            'isolation_level' => 'READ COMMITTED',
             // ให้ NOW() / CURRENT_TIMESTAMP ใน MySQL เป็นเวลาประเทศไทยตรงกับ APP_TIMEZONE
             'timezone' => env('DB_TIMEZONE', '+07:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([

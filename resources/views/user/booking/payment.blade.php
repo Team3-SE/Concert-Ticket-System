@@ -3,7 +3,7 @@
  * หน้าชำระเงิน
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 13/10/2569
- * @Update Date 11/12/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 31/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.user')
 
@@ -218,7 +218,7 @@
 
         {{-- Back & Payment Action Buttons --}}
         <div class="flex items-center gap-4 w-full lg:w-auto">
-          <button @click="goBack()" class="btn-back flex-1 lg:flex-initial">
+          <button @click="goBack()" :disabled="isCancelling" class="btn-back flex-1 lg:flex-initial disabled:opacity-60">
             ย้อนกลับ
           </button>
           <button @click="requestPayment()" :disabled="isSubmitting" class="btn-submit flex-1 lg:flex-initial disabled:opacity-60">
@@ -251,7 +251,7 @@
       const concertId = @json($concert?->c_id);
       const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
-      // ที่นั่งถูกล็อกเฉพาะตอนอยู่หน้านี้: ส่ง heartbeat ทุก 15 วินาที (server ต่อล็อกครั้งละ 45 วินาที)
+      // ส่ง heartbeat ทุก 15 วินาที: ตรวจว่าการจองยังใช้ได้ และให้ server ถือล็อกที่นั่งจนหมดเวลาการจอง (10 นาที)
       const HEARTBEAT_INTERVAL_MS = 15000;
 
       return {
@@ -274,6 +274,9 @@
         showConfirmModal: false,   // popup ยืนยันการชำระเงิน
         showSuccessModal: false,   // popup ชำระเงินสำเร็จ
         showFailModal: false,      // popup ชำระเงินไม่สำเร็จ
+        showCancelModal: false,    // popup ถามก่อนยกเลิกการจอง (เปิด QR หรือหน้ากรอกบัตรไปแล้ว)
+        cancelError: '',           // ยกเลิกไม่สำเร็จ (แสดงใน popup ยกเลิกการจอง)
+        isCancelling: false,
         failReason: 'error',       // 'timeout' = หมดเวลา/การจองใช้ไม่ได้แล้ว, 'error' = ระบบทำรายการไม่ได้ (ลองใหม่ได้)
         failMessage: '',
         expiresAt: 0,              // เวลาหมดอายุจริง (ms) ใช้คำนวณเวลาที่เหลือ ไม่ลบทีละวินาที กันตัวนับเพี้ยนตอนแท็บอยู่เบื้องหลัง
@@ -425,10 +428,7 @@
 
             if (data.status === 'CONFIRMED') {
               // จ่ายสำเร็จก่อนหมดเวลา (ผลมาถึงหลังตัวนับ 0) แจ้งว่าสำเร็จ
-              this.paidTotal = this.calculateTotal();
-              this.showQrModal = false;
-              this.showConfirmModal = false;
-              this.showSuccessModal = true;
+              this.showPaid();
               return;
             }
             if (data.status === 'PENDING_PAYMENT' && data.seconds_left > 2) {
@@ -454,6 +454,7 @@
           this.failMessage = message;
           this.showQrModal = false;
           this.showConfirmModal = false;
+          this.showCancelModal = false;
           this.showFailModal = true;
         },
 
@@ -471,6 +472,7 @@
             return;
           }
           this.showFailModal = false;
+          this.startCountdown();   // showFail() หยุดตัวนับไว้ ต้องนับต่อจากเวลาหมดอายุเดิม
           this.processPayment();
         },
 
@@ -494,23 +496,65 @@
         },
 
         /**
-         * goBack()
-         * ย้อนกลับ: ถ้ามาจากการจองจริงและยังไม่ได้เปิด QR ให้ยกเลิกการจองก่อน (ปลดล็อกที่นั่ง) แล้วกลับหน้าเลือกที่นั่ง
+         * goBack(confirmed)
+         * ย้อนกลับ: ยกเลิกการจองก่อน (ปลดล็อกที่นั่ง) แล้วกลับหน้าเลือกที่นั่ง กลับเฉพาะเมื่อยกเลิกสำเร็จ
+         * เปิด QR หรือหน้ากรอกบัตรไปแล้ว server จะให้ถามยืนยันก่อน (popup ยกเลิกการจอง) แล้วเรียกซ้ำด้วย confirmed = true
+         * จ่ายเงินสำเร็จไปแล้ว = ไม่ยกเลิก แสดง popup ชำระเงินสำเร็จแล้วไปหน้าตั๋วของฉัน
          */
-        async goBack() {
-          if (this.bookingId && concertId) {
-            try {
-              await fetch(`/bookings/${this.bookingId}/cancel`, {
-                method: 'POST',
-                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
-              });
-            } catch (e) {
-              // ยกเลิกไม่สำเร็จก็ยังกลับได้ ที่นั่งจะถูกปลดเมื่อหมดเวลา
-            }
-            window.location.href = `/booking?concert_id=${concertId}`;
+        async goBack(confirmed = false) {
+          if (!this.bookingId || !concertId) {
+            window.history.back();
             return;
           }
-          window.history.back();
+          if (this.isCancelling) return;
+          this.isCancelling = true;
+          this.cancelError = '';
+
+          try {
+            const res = await fetch(`/bookings/${this.bookingId}/cancel`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
+              body: JSON.stringify({ confirm: confirmed }),
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (data.cancelled) {
+              this.stopPresence();
+              this.showCancelModal = false;
+              window.location.href = `/booking?concert_id=${concertId}`;
+              return;
+            }
+            if (data.paid) {
+              this.redirectUrl = data.redirect || this.redirectUrl;
+              this.showPaid();
+              return;
+            }
+            if (!data.requires_confirmation) {
+              this.cancelError = data.message || 'ยกเลิกการจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+            }
+          } catch (e) {
+            this.cancelError = 'เชื่อมต่อระบบไม่สำเร็จ จึงยังไม่ได้ยกเลิกการจอง กรุณาลองใหม่อีกครั้ง';
+          } finally {
+            this.isCancelling = false;
+          }
+          this.showFailModal = false;
+          this.showCancelModal = true;
+        },
+
+        /**
+         * showPaid()
+         * ชำระเงินสำเร็จแล้ว: หยุดนับเวลาและการติดตามสถานะ ปิด popup อื่น แล้วแสดง popup ชำระเงินสำเร็จ
+         */
+        showPaid() {
+          clearInterval(this.countdownTimer);
+          this.stopPolling();
+          this.stopPresence();
+          this.paidTotal = this.calculateTotal();
+          this.showQrModal = false;
+          this.showConfirmModal = false;
+          this.showCancelModal = false;
+          this.showFailModal = false;
+          this.showSuccessModal = true;
         },
 
         closeModal() {

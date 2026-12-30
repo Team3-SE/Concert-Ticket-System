@@ -7,7 +7,7 @@
  * ย้ายมาจาก TicketController::findLastTicketSequence()
  * Author : 67160141 พรไพลิน ศรีภา
  * Created : 09/12/2569
- * Updated : 10/12/2569 67160141 พรไพลิน ศรีภา
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Services;
@@ -75,18 +75,17 @@ class TicketCodeGenerator
      */
     private static function findLastSequence(string $concertCode): int
     {
-        $pattern = '/^TKT-' . preg_quote($concertCode, '/') . '-([0-9]{6})$/i';
-        $ticketCodes = Ticket::query()
-            ->where('ticket_code', 'like', "TKT-{$concertCode}-%")
-            ->pluck('ticket_code');
-        $lastSequence = 0;
+        $prefix = "TKT-{$concertCode}-";
 
-        foreach ($ticketCodes as $ticketCode) {
-            if (preg_match($pattern, (string) $ticketCode, $matches)) {
-                $lastSequence = max($lastSequence, (int) $matches[1]);
-            }
-        }
+        // อ่านเฉพาะเลขสูงสุดจาก UNIQUE index (ลำดับมี 6 หลักเท่ากันเสมอ เรียงตามตัวอักษรจึงเท่ากับเรียงตามตัวเลข)
+        // lockForUpdate = อ่านค่าล่าสุดที่ commit แล้ว ไม่ใช่ snapshot เก่าของ transaction ที่รอล็อกคอนเสิร์ตอยู่
+        $lastCode = Ticket::query()
+            ->whereBetween('ticket_code', [$prefix . '000000', $prefix . self::MAX_SEQUENCE])
+            ->where('ticket_code', 'like', $prefix . '______')
+            ->orderByDesc('ticket_code')
+            ->lockForUpdate()
+            ->value('ticket_code');
 
-        return $lastSequence;
+        return $lastCode === null ? 0 : (int) substr((string) $lastCode, -6);
     }
 }

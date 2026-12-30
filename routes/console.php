@@ -5,7 +5,7 @@
  * คำสั่ง Artisan และงานตามเวลา (Schedule) เช่น ปล่อยที่นั่งที่หมดเวลาและตรวจรายการชำระเงินที่ค้าง
  * Author :
  * Created :
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 use Illuminate\Foundation\Inspiring;
@@ -21,7 +21,7 @@ Artisan::command('inspire', function () {
 // ถ้าไม่ได้รัน ระบบยังปล่อยให้เมื่อมีคนเปิดหน้าเลือกที่นั่ง/กดจอง/เปิดหน้าชำระเงิน
 Schedule::call(fn () => \App\Models\Booking::releaseExpired())->everyFiveSeconds()->name('release-expired-bookings');
 
-// ที่นั่งถูกล็อกเฉพาะตอนอยู่หน้าชำระเงิน: ออกจากหน้าแล้วล็อกใน Redis หลุดภายใน 45 วินาที (หรือ 10 วินาทีถ้าหน้าเว็บส่งสัญญาณตอนปิด)
+// ปิดหน้าชำระเงินก่อนกดชำระเงิน: หน้าเว็บส่งสัญญาณให้ล็อกใน Redis เหลือ 10 วินาที (ถ้าส่งไม่ทัน เช่น เน็ตหลุด ล็อกอยู่จนครบ 10 นาที)
 // ตรวจทุก 5 วินาที แล้วยกเลิกการจองที่ล็อกหลุดและยังไม่ได้กดชำระเงิน
 Schedule::call(fn () => \App\Models\Booking::releaseAbandoned())->everyFiveSeconds()->name('release-abandoned-bookings');
 Schedule::call(fn () => \App\Services\SeatRealtime::flushPendingStats())->everyTenSeconds()->name('flush-pending-realtime-stats');

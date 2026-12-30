@@ -5,7 +5,7 @@
  * route ฝั่ง User (ลูกค้า + คนที่ยังไม่ login) และเข้าสู่ระบบ/ออกจากระบบ
  * Author :
  * Created :
- * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -121,12 +121,12 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
         ->whereNumber('bookingId')
         ->name('bookings.status');
 
-    // ยกเลิกการจองที่ยังไม่ชำระเงิน (ปุ่มย้อนกลับหน้าชำระเงิน) ปลดล็อกที่นั่งทันที
+    // ยกเลิกการจองที่ยังไม่ชำระเงิน (ปุ่มย้อนกลับหน้าชำระเงิน) ปลดล็อกที่นั่งทันที / เปิด QR แล้วต้องส่ง confirm
     Route::post('/bookings/{bookingId}/cancel', [PaymentController::class, 'cancel'])
         ->whereNumber('bookingId')
         ->name('bookings.cancel');
 
-    // หน้าชำระเงินบอกว่ายังเปิดอยู่ (ทุก 15 วินาที) ต่อล็อกที่นั่งอีก 45 วินาที
+    // หน้าชำระเงินบอกว่ายังเปิดอยู่ (ทุก 15 วินาที) ตรวจว่าการจองยังใช้ได้ และถือล็อกที่นั่งจนหมดเวลาการจอง
     Route::post('/bookings/{bookingId}/heartbeat', [PaymentController::class, 'heartbeat'])
         ->whereNumber('bookingId')
         ->name('bookings.heartbeat');

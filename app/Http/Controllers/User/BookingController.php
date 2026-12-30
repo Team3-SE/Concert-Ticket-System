@@ -5,7 +5,7 @@
  * จัดการการจองบัตรของลูกค้า: หน้าเลือกที่นั่ง ตรวจความปลอดภัย สร้างการจอง และประวัติการจอง
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 25/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\User;
@@ -255,7 +255,8 @@ class BookingController extends Controller
 
         try {
             return DB::transaction(
-                fn () => $this->createBookingRecords($customerId, $concertId, $seatIds, $standingQuantities, $hold)
+                fn () => $this->createBookingRecords($customerId, $concertId, $seatIds, $standingQuantities, $hold),
+                Booking::TRANSACTION_ATTEMPTS   // deadlock = ลองใหม่ (ล็อกใน Redis ใช้เจ้าของเดิม จองซ้ำได้)
             );
         } catch (UniqueConstraintViolationException) {
             // ที่นั่งยังมีประวัติล็อกที่ยังไม่ปิด (seat_lock_log.active_seat_id ซ้ำ) = การจองเดิมยังไม่ถูกปล่อย
