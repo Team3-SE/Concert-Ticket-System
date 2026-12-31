@@ -4,7 +4,6 @@ on:
   pull_request:
     branches: [development]
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
 
 permissions:
   contents: read
@@ -12,43 +11,28 @@ permissions:
   issues: write
 
 concurrency:
-  group: ai-review-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.ref) }}
+  group: ai-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   ai-review:
     name: Review PR diff against coding-standard.md
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event.pull_request.draft == false
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          # On pull_request, default checkout is the merge commit so coding-standard.md
+          # Default checkout on pull_request is the merge commit so coding-standard.md
           # and .github/scripts/ai_review.py from development are always available.
           fetch-depth: 0
 
-      - name: Build diff
-        shell: bash
+      - name: Build PR diff
         env:
-          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BEFORE_SHA: ${{ github.event.before }}
-          AFTER_SHA: ${{ github.sha }}
         run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            git diff --no-ext-diff --unified=5 "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/pr.diff"
-          elif [[ "$BEFORE_SHA" == "0000000000000000000000000000000000000000" ]] || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
-            if git cat-file -e "${AFTER_SHA}^" 2>/dev/null; then
-              git diff --no-ext-diff --unified=5 "${AFTER_SHA}^" "$AFTER_SHA" > "$RUNNER_TEMP/pr.diff"
-            else
-              git show --no-ext-diff --unified=5 --format="" "$AFTER_SHA" > "$RUNNER_TEMP/pr.diff"
-            fi
-          else
-            git diff --no-ext-diff --unified=5 "$BEFORE_SHA" "$AFTER_SHA" > "$RUNNER_TEMP/pr.diff"
-          fi
+          git diff --no-ext-diff --unified=5 "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/pr.diff"
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -78,7 +62,7 @@ jobs:
         run: cat "$RUNNER_TEMP/ai-review.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish review comment
-        if: always() && steps.review.outcome == 'success' && github.event_name == 'pull_request'
+        if: always() && steps.review.outcome == 'success'
         uses: actions/github-script@v7
         env:
           REPORT_FILE: ${{ runner.temp }}/ai-review.md
@@ -109,5 +93,5 @@ jobs:
       - name: Fail when AI finds standard violations marked error
         if: steps.review.outputs.has_errors == 'true'
         run: |
-          echo "::error::AI Code Review found error-level violations. See the review report."
+          echo "::error::AI Code Review found error-level violations. See the Pull Request review comment."
           exit 1
