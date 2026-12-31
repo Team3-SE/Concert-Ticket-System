@@ -3,7 +3,7 @@
  * หน้าเลือกโซนและที่นั่งของคอนเสิร์ต
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 13/10/2569
- * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย (ผังที่นั่งอัปเดตแบบ Real-time)
+ * @Update Date 11/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.user')
 
@@ -231,7 +231,7 @@
                 <button :disabled="selectedSeats.length === 0 || isSubmitting"
                         :class="selectedSeats.length > 0 ? 'bg-[#F47B1F] hover:bg-orange-600 text-white shadow-md cursor-pointer' : 'bg-[#FBC48E] text-white cursor-not-allowed'"
                         class="flex-1 py-[15px] rounded-lg text-[16px] font-semibold transition"
-                        @click="nextPage()">จองบัตร</button>
+                        @click="nextPage()">จองตั๋ว</button>
               </div>
             </div>
 
@@ -350,7 +350,7 @@
                 <button :disabled="ticketCount() === 0 || isSubmitting"
                         :class="ticketCount() > 0 ? 'bg-[#F47B1F] hover:bg-orange-600 text-white shadow-md cursor-pointer' : 'bg-[#FBC48E] text-white cursor-not-allowed'"
                         class="flex-1 py-[15px] rounded-lg text-[16px] font-semibold transition"
-                        @click="nextPage()">จองบัตร</button>
+                        @click="nextPage()">จองตั๋ว</button>
               </div>
             </div>
 
@@ -470,7 +470,7 @@
                 <button class="btn-clean-submit"
                         :disabled="selectedSeats.length === 0 || isSubmitting"
                         @click="nextPage()">
-                  จองบัตร
+                  จองตั๋ว
                 </button>
               </div>
             </div>
@@ -529,6 +529,12 @@
          */
         init() {
           window.addEventListener('concert:snapshot', (event) => this.applySnapshot(event.detail));
+
+          // กลับมาด้วยปุ่ม Back ของเบราว์เซอร์ (หน้าเดิมจาก cache ที่ยังเลือกที่นั่งค้างไว้): โหลดหน้าใหม่
+          // ให้ server ยกเลิกการจองที่ยังไม่ได้ชำระเงินของเรา แล้วแสดงผังที่นั่งล่าสุด (เลือกที่นั่งเดิมซ้ำได้)
+          window.addEventListener('pageshow', (event) => {
+            if (event.persisted) window.location.reload();
+          });
         },
 
         /**
@@ -736,7 +742,7 @@
             });
 
             if (res.status === 401) {
-              alert('กรุณาเข้าสู่ระบบก่อนจองบัตร');
+              alert('กรุณาเข้าสู่ระบบก่อนจองตั๋ว');
               document.getElementById('openLogin')?.click();
               return;
             }

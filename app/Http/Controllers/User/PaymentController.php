@@ -5,9 +5,7 @@
  * จัดการการชำระเงิน: หน้าชำระเงิน ตรวจ rate limit สร้าง/ยืนยันการชำระเงิน และสร้างคำสั่งซื้อ
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 04/09/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ใช้ payment_intent / payment_attempt แทน payment, ส่ง concertId ให้ช่อง Real-time)
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\User;
@@ -21,9 +19,11 @@ use App\Models\PaymentAttempt;
 use App\Models\PaymentIntent;
 use App\Services\PaymockService;
 use App\Services\SeatRealtime;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class PaymentController extends Controller
 {
@@ -71,6 +71,13 @@ class PaymentController extends Controller
                 $this->expireBooking($booking);
                 return redirect('/booking?concert_id=' . $booking->concertId())
                     ->with('error', 'หมดเวลาชำระเงิน กรุณาเลือกที่นั่งใหม่');
+            }
+
+            // เปิดหน้าชำระเงิน (รวมถึงรีเฟรชหน้า) = ถือที่นั่งต่อ ล็อกหลุดไปแล้วและมีคนอื่นจองต่อ = ใช้การจองนี้ไม่ได้
+            if (! $this->keepPresenceHold($booking)) {
+                $this->expireBooking($booking);
+                return redirect('/booking?concert_id=' . $booking->concertId())
+                    ->with('error', 'ที่นั่งถูกปล่อยแล้วเพราะออกจากหน้าชำระเงิน กรุณาเลือกที่นั่งใหม่');
             }
 
             $concert = $booking->concert;
@@ -158,10 +165,17 @@ class PaymentController extends Controller
 
         if ($attempt && ($attempt->method !== $method || abs((float) $attempt->amount - $amount) >= 0.01)) {
             // เปลี่ยนช่องทาง/ยอด/ประกัน: attempt เดิมแก้ไม่ได้ ปิดเป็น EXPIRED (superseded) แล้วสร้างใหม่
+            // ปิดเฉพาะเมื่อยังรอผลอยู่: ถ้า webhook เพิ่งยืนยันว่าจ่ายสำเร็จ ห้ามเขียนทับเป็น EXPIRED
+            $closed = PaymentAttempt::whereKey($attempt->pa_id)
+                ->where('status', PaymentAttempt::STATUS_PENDING)
+                ->update(['status' => PaymentAttempt::STATUS_EXPIRED, 'failure_code' => 'SUPERSEDED']);
+            if ($closed === 0) {
+                return response()->json(['message' => 'สถานะการชำระเงินเปลี่ยนไปแล้ว กรุณารีเฟรชหน้าอีกครั้ง'], 409);
+            }
+            // ปิดในระบบเราก่อนแล้วค่อยยกเลิกที่ gateway (webhook ของการยกเลิกจะไม่มาแก้สถานะแทรก)
             if ($attempt->provider_transaction_id && $paymock->enabled()) {
                 $paymock->cancelPayment($attempt->provider_transaction_id);
             }
-            $attempt->update(['status' => PaymentAttempt::STATUS_EXPIRED, 'failure_code' => 'SUPERSEDED']);
             $attempt = null;
         }
 
@@ -177,7 +191,9 @@ class PaymentController extends Controller
         $gateway = null;
         if ($paymock->enabled()) {
             try {
-                $gateway = $this->ensureGatewayAttempt($paymock, $attempt, $booking);
+                $gateway = $this->ensureGatewayAttempt($paymock, $attempt, $booking, $request->getSchemeAndHttpHost());
+            } catch (HttpExceptionInterface $e) {
+                throw $e;   // การจองถูกยกเลิกระหว่างสร้างรายการ (409) ไม่ใช่ gateway มีปัญหา
             } catch (\Throwable $e) {
                 report($e);
                 return response()->json(['message' => 'ระบบชำระเงินไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่อีกครั้ง'], 502);
@@ -193,27 +209,37 @@ class PaymentController extends Controller
     }
 
     /**
-     * ensureGatewayAttempt($paymock, $attempt, $booking)
+     * ensureGatewayAttempt($paymock, $attempt, $booking, $returnOrigin)
      * ให้ attempt มีรายการที่ PayMock (ถ้ายังไม่มี id ก็สร้าง โดยใช้ Idempotency-Key ของ attempt เดิมซ้ำได้อย่างปลอดภัยเมื่อ timeout)
+     * เก็บ origin ที่ผู้ใช้เปิดเว็บไว้ใน gateway_snapshot ด้วย เพื่อให้ attempt ที่ลองบัตรใหม่ (สร้างแบบ server-to-server) กลับมาที่ host เดิม
      *
      * @param PaymockService $paymock ข้อมูลจาก PayMock
      * @param PaymentAttempt $attempt PENDING
      * @param Booking $booking ข้อมูลการจอง
+     * @param string|null $returnOrigin scheme + host ที่เบราว์เซอร์ของผู้ใช้เปิดเว็บอยู่ (null = ใช้ APP_URL)
      * @return array { method, qr_image, qrcode_url, checkout_url, bank_simulator_url }
      */
-    private function ensureGatewayAttempt(PaymockService $paymock, PaymentAttempt $attempt, Booking $booking): array
+    private function ensureGatewayAttempt(PaymockService $paymock, PaymentAttempt $attempt, Booking $booking, ?string $returnOrigin = null): array
     {
         $attempt->refresh()->loadMissing('intent');
 
         if (! $attempt->provider_transaction_id) {
-            $created = $paymock->createAttempt($attempt, $booking);
+            $created = $paymock->createAttempt($attempt, $booking, $returnOrigin);
 
             $attempt->update([
                 'provider_transaction_id' => $created['id'],
-                'gateway_snapshot'        => array_merge($attempt->gateway_snapshot ?? [], [
-                    'gateway' => $created + ['method' => $attempt->method, 'amount' => (float) $attempt->amount],
-                ]),
+                'gateway_snapshot'        => array_merge($attempt->gateway_snapshot ?? [], array_filter([
+                    'gateway'       => $created + ['method' => $attempt->method, 'amount' => (float) $attempt->amount],
+                    'return_origin' => $returnOrigin,
+                ])),
             ]);
+
+            // การจองหมดเวลา/ถูกยกเลิกระหว่างที่รอ gateway: ปิดรายการที่เพิ่งสร้าง ไม่ให้ QR ใช้จ่ายได้
+            if ($attempt->refresh()->status !== PaymentAttempt::STATUS_PENDING) {
+                $paymock->cancelPayment($created['id']);
+                abort(409, 'การจองนี้หมดเวลาหรือถูกยกเลิกแล้ว กรุณาเลือกที่นั่งใหม่');
+            }
+
             $attempt->intent->update(['status' => PaymentIntent::STATUS_PROCESSING]);
         }
 
@@ -283,7 +309,7 @@ class PaymentController extends Controller
 
             try {
                 $retryAttempt = $this->createCardRetry($booking, $attempt);
-                $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking);
+                $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking, $request->getSchemeAndHttpHost());
 
                 return redirect()->away($gateway['checkout_url']);
             } catch (\Throwable $exception) {
@@ -390,7 +416,13 @@ class PaymentController extends Controller
         }
 
         $retryAttempt = $this->createCardRetry($booking, $failedAttempt);
-        $gateway = $this->ensureGatewayAttempt(app(PaymockService::class), $retryAttempt, $booking);
+        // คำขอนี้มาจาก PayMock ไม่ใช่เบราว์เซอร์ จึงใช้ origin ที่ attempt เดิมเก็บไว้
+        $gateway = $this->ensureGatewayAttempt(
+            app(PaymockService::class),
+            $retryAttempt,
+            $booking,
+            $failedAttempt->gateway_snapshot['return_origin'] ?? null
+        );
 
         if (empty($gateway['checkout_url'])) {
             throw new \RuntimeException('Card retry gateway checkout URL is unavailable.');
@@ -455,6 +487,16 @@ class PaymentController extends Controller
             // ล็อกแถวการจอง กัน 2 คำขอสร้าง intent/attempt พร้อมกัน
             $locked = Booking::whereKey($booking->b_id)->lockForUpdate()->firstOrFail();
             $amount = $this->calculateAmount($locked, $protection);
+            $method = (string) $request->input('method');
+
+            // คำขอที่เข้ามาพร้อมกัน (กดซ้ำ/เปิดสองแท็บ) เพิ่งสร้าง attempt ไปแล้ว: ใช้อันเดิม ไม่สร้างรายการชำระเงินซ้อนกัน
+            $pending = $this->latestAttempt($locked, PaymentAttempt::STATUS_PENDING);
+            if ($pending !== null) {
+                abort_if($pending->method !== $method || abs((float) $pending->amount - $amount) >= 0.01,
+                    409, 'มีรายการชำระเงินที่กำลังดำเนินการอยู่ กรุณาลองใหม่อีกครั้ง');
+
+                return $pending;
+            }
 
             $intent = PaymentIntent::where('pi_booking_id', $locked->b_id)->first()
                 ?? PaymentIntent::create([
@@ -470,7 +512,7 @@ class PaymentController extends Controller
 
             return $this->newAttempt(
                 $intent,
-                (string) $request->input('method'),
+                $method,
                 $amount,
                 $locked,
                 ['ipAddress' => $ipAddress, 'deviceFingerprint' => $deviceFingerprint],
@@ -492,6 +534,16 @@ class PaymentController extends Controller
      */
     private function newAttempt(PaymentIntent $intent, string $method, float $amount, Booking $booking, array $client, array $extra = []): PaymentAttempt
     {
+        // ตรวจซ้ำหลังล็อกแถวการจอง: อาจเพิ่งถูกยกเลิกหรือหมดเวลาระหว่างที่คำขอนี้รอล็อก
+        if ($booking->status !== Booking::STATUS_PENDING_PAYMENT || $booking->checkExpiry()) {
+            abort(409, 'การจองนี้หมดเวลาหรือถูกยกเลิกแล้ว กรุณาเลือกที่นั่งใหม่');
+        }
+
+        // กดชำระเงินแล้ว: ถือที่นั่งจนครบเวลาการจอง ไม่ต้องพึ่งหน้าชำระเงิน (ลูกค้าอาจสลับไปแอปธนาคารหรือหน้ากรอกบัตร)
+        if (! $booking->claimHolds($booking->expiry_time)) {
+            abort(409, 'ที่นั่งถูกปล่อยแล้วเพราะออกจากหน้าชำระเงิน กรุณาเลือกที่นั่งใหม่');
+        }
+
         $attempt = PaymentAttempt::create([
             'pa_payment_intent_id' => $intent->pi_id,
             'attempt_number'       => ((int) PaymentAttempt::where('pa_payment_intent_id', $intent->pi_id)->max('attempt_number')) + 1,
@@ -572,7 +624,8 @@ class PaymentController extends Controller
     public function completePayment(int $paymentId): \App\Models\CustomerOrder
     {
         $order = DB::transaction(function () use ($paymentId) {
-            // ล็อก attempt กันยืนยันซ้ำพร้อมกัน (webhook + poll + reconcile)
+            // ล็อกการจองก่อน แล้วล็อก attempt กันยืนยันซ้ำพร้อมกัน (webhook + poll + reconcile)
+            Booking::lockForAttempt(PaymentAttempt::findOrFail($paymentId));
             $attempt = PaymentAttempt::whereKey($paymentId)->lockForUpdate()->firstOrFail();
             $attempt->load(['intent.booking.zone', 'intent.booking.concert.organization']);
             $intent = $attempt->intent;
@@ -594,7 +647,7 @@ class PaymentController extends Controller
             $attempt->update(['status' => PaymentAttempt::STATUS_COMPLETED, 'paid_at' => now()]);
             $intent->update(['status' => PaymentIntent::STATUS_SUCCEEDED, 'succeeded_attempt_id' => $attempt->pa_id]);
 
-            // ยืนยัน Booking (ที่นั่งเป็น sold, ปิดล็อกที่นั่ง, โซนยืนย้ายจาก held ไป sold)
+            // ยืนยัน Booking (ตรวจล็อกใน Redis, ที่นั่งเป็น sold, ปิดประวัติล็อก, โซนยืนเพิ่มยอด sold)
             $booking->confirmBooking();
 
             // สร้าง CustomerOrder พร้อม Snapshot (schema 3.4.2 เก็บโซน ราคา ยอดรวม จำนวน และอีเมลผู้ซื้อด้วย)
@@ -625,10 +678,7 @@ class PaymentController extends Controller
             SeatRealtime::statsChanged((int) $concert->c_id, 'payment');
 
             return $order;
-        });
-
-        // ปล่อยล็อกที่นั่งใน Redis หลังบันทึกฐานข้อมูลสำเร็จ (ที่นั่งขายแล้ว ไม่ต้องล็อกต่อ)
-        Booking::find($order->uo_booking_id)?->releaseRedisSeatLocks();
+        }, Booking::TRANSACTION_ATTEMPTS);
 
         return $order;
     }
@@ -666,28 +716,156 @@ class PaymentController extends Controller
 
     /**
      * cancel($request, $bookingId)
-     * ยกเลิกการจองที่ยังรอชำระเงิน (กดย้อนกลับจากหน้าชำระเงิน) แล้วปลดล็อกที่นั่งกลับเป็น AVAILABLE
-     * ไม่ยกเลิกถ้าการจองไม่ได้อยู่ในสถานะรอชำระ หรือมีรายการชำระเงินที่รอยืนยันอยู่ (เปิด QR แล้ว)
+     * ยกเลิกการจองที่ยังรอชำระเงิน (กดย้อนกลับจากหน้าชำระเงิน) แล้วปลดล็อกที่นั่งทันที
+     * เปิด QR หรือหน้ากรอกบัตรไปแล้ว: ต้องส่ง confirm = true (ผู้ใช้กดยืนยันใน popup) แล้วปิดรายการที่ gateway ให้สำเร็จก่อน
+     * จึงไม่มีกรณียกเลิกแล้ว QR เดิมยังจ่ายได้ ถ้าจ่ายสำเร็จไปก่อนแล้วจะไม่ยกเลิก และตอบ paid = true (ออกตั๋วแล้ว)
      *
-     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param Request $request confirm (ไม่ส่ง = ยังไม่ได้ยืนยัน)
      * @param int $bookingId รหัสการจอง
-     * @return JsonResponse { cancelled }
+     * @return JsonResponse { cancelled, requires_confirmation?, paid?, redirect?, message? }
      */
     public function cancel(Request $request, int $bookingId): JsonResponse
     {
         $booking = $this->findOwnBooking($request, $bookingId);
+        $attempt = $booking->status === Booking::STATUS_PENDING_PAYMENT
+            ? $this->latestAttempt($booking, PaymentAttempt::STATUS_PENDING)
+            : null;
 
-        if ($booking->status !== Booking::STATUS_PENDING_PAYMENT) {
-            return response()->json(['cancelled' => false, 'message' => 'การจองนี้ไม่ได้อยู่ในสถานะรอชำระเงิน'], 409);
+        if ($attempt !== null) {
+            $paymock = app(PaymockService::class);
+            $isAtGateway = $paymock->enabled() && $attempt->provider_transaction_id;
+
+            // สร้างรายการที่ gateway ไม่สำเร็จ (ไม่มีรหัสรายการ) = ยังไม่มีอะไรให้จ่าย ไม่ต้องถามยืนยัน
+            if (($isAtGateway || ! $paymock->enabled()) && ! $request->boolean('confirm')) {
+                return $this->cancelNeedsConfirmation();
+            }
+            if ($isAtGateway && ! $paymock->closePayment($attempt)) {
+                return response()->json([
+                    'cancelled' => false,
+                    'message'   => 'ติดต่อระบบชำระเงินไม่ได้ จึงยังไม่ได้ยกเลิกการจอง กรุณาลองใหม่อีกครั้ง',
+                ], 503);
+            }
+
+            PaymentAttempt::whereKey($attempt->pa_id)
+                ->where('status', PaymentAttempt::STATUS_PENDING)
+                ->update(['status' => PaymentAttempt::STATUS_EXPIRED, 'failure_code' => 'USER_CANCELLED']);
         }
 
-        if ($this->latestAttempt($booking, PaymentAttempt::STATUS_PENDING) !== null) {
-            return response()->json(['cancelled' => false, 'message' => 'มีรายการชำระเงินที่รอยืนยันอยู่'], 409);
+        $booking->releaseSeats(onlyIfUnpaid: true);
+
+        return match ($booking->refresh()->status) {
+            Booking::STATUS_CANCELLED => response()->json(['cancelled' => true]),
+            Booking::STATUS_CONFIRMED => response()->json([
+                'cancelled' => false,
+                'paid'      => true,
+                'message'   => 'การจองนี้ชำระเงินสำเร็จแล้ว จึงไม่ได้ยกเลิก',
+                'redirect'  => route('tickets.index'),
+            ], 409),
+            // เพิ่งกดชำระเงินจากอีกแท็บพอดี: มีรายการใหม่ที่ต้องยืนยันก่อนยกเลิก
+            default => $this->cancelNeedsConfirmation(),
+        };
+    }
+
+    /**
+     * cancelNeedsConfirmation()
+     * คำตอบเมื่อมีรายการชำระเงินที่เปิดไว้ ให้หน้าเว็บถามผู้ใช้ก่อนยกเลิก
+     *
+     * @return JsonResponse { cancelled, requires_confirmation, message }
+     */
+    private function cancelNeedsConfirmation(): JsonResponse
+    {
+        return response()->json([
+            'cancelled'             => false,
+            'requires_confirmation' => true,
+            'message'               => 'มีรายการชำระเงินที่รอยืนยันอยู่',
+        ], 409);
+    }
+
+    /**
+     * heartbeat($request, $bookingId)
+     * หน้าชำระเงินเรียกทุก 15 วินาทีเพื่อตรวจว่าการจองยังใช้ได้ และถือล็อกที่นั่งไว้จนหมดเวลาการจอง (10 นาที)
+     * ล็อกหลุดแล้วและที่นั่งถูกคนอื่นจองต่อ = ยกเลิกการจองนี้ แล้วตอบ active = false ให้หน้าเว็บพาไปเลือกที่นั่งใหม่
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param int $bookingId รหัสการจอง
+     * @return JsonResponse { active, status, paying }
+     */
+    public function heartbeat(Request $request, int $bookingId): JsonResponse
+    {
+        $booking = $this->findOwnBooking($request, $bookingId);
+
+        if ($booking->status !== Booking::STATUS_PENDING_PAYMENT || $booking->checkExpiry()) {
+            return response()->json(['active' => false, 'status' => $booking->status, 'paying' => false]);
         }
 
-        $this->expireBooking($booking);
+        if (! $this->keepPresenceHold($booking)) {
+            $this->expireBooking($booking);
 
-        return response()->json(['cancelled' => true]);
+            return response()->json(['active' => false, 'status' => Booking::STATUS_CANCELLED, 'paying' => false]);
+        }
+
+        // ชำระเงินสำเร็จ/ถูกยกเลิกระหว่างที่คำขอนี้ทำงาน
+        if ($booking->refresh()->status !== Booking::STATUS_PENDING_PAYMENT) {
+            return response()->json(['active' => false, 'status' => $booking->status, 'paying' => false]);
+        }
+
+        return response()->json([
+            'active' => true,
+            'status' => $booking->status,
+            'paying' => $booking->hasPendingPaymentAttempt(),
+        ]);
+    }
+
+    /**
+     * leave($request, $bookingId)
+     * หน้าชำระเงินส่งมาตอนปิด/ออกจากหน้า (navigator.sendBeacon ตอน pagehide): ลดเวลาล็อกเหลือ 10 วินาที
+     * ถ้าเป็นการรีเฟรช หน้าที่โหลดใหม่จะต่อล็อกเอง ถ้าออกไปจริงล็อกจะหลุดแล้ว scheduler ยกเลิกการจอง
+     * กดชำระเงินแล้ว (มี attempt รอผล) ไม่ลดเวลา
+     *
+     * @param Request $request คำขอ HTTP ที่ส่งมา
+     * @param int $bookingId รหัสการจอง
+     * @return \Illuminate\Http\Response 204
+     */
+    public function leave(Request $request, int $bookingId): \Illuminate\Http\Response
+    {
+        $booking = $this->findOwnBooking($request, $bookingId);
+
+        $this->claimHoldsWhileUnpaid($booking, now()->addSeconds(Booking::LEAVE_HOLD_SECONDS));
+
+        return response()->noContent();
+    }
+
+    /**
+     * keepPresenceHold($booking)
+     * ยังอยู่หน้าชำระเงิน: ถือล็อกที่นั่งจนหมดเวลาการจอง (กดชำระเงินแล้วไม่ต้องต่อ เพราะล็อกยาวจนหมดเวลาการจองอยู่แล้ว)
+     *
+     * @param Booking $booking การจองที่รอชำระเงิน
+     * @return bool false ถ้าล็อกหลุดและที่นั่ง/บัตรถูกคนอื่นจองต่อแล้ว
+     */
+    private function keepPresenceHold(Booking $booking): bool
+    {
+        return $this->claimHoldsWhileUnpaid($booking, $booking->presenceHoldUntil());
+    }
+
+    /**
+     * claimHoldsWhileUnpaid($booking, $until)
+     * ตั้งเวลาล็อกที่นั่งเป็น $until เฉพาะการจองที่ยังรอชำระและยังไม่ได้กดชำระเงิน โดยล็อกแถวการจองก่อนตรวจ
+     * กันการลดเวลาล็อกของคนที่เพิ่งกดชำระเงิน และกันการถือล็อกค้างหลังชำระเงินสำเร็จแล้ว
+     *
+     * @param Booking $booking ข้อมูลการจอง
+     * @param CarbonInterface $until เวลาที่ถือล็อกถึง
+     * @return bool false ถ้าล็อกหลุดและที่นั่ง/บัตรถูกคนอื่นจองต่อแล้ว
+     */
+    private function claimHoldsWhileUnpaid(Booking $booking, CarbonInterface $until): bool
+    {
+        return DB::transaction(function () use ($booking, $until) {
+            $locked = Booking::whereKey($booking->b_id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== Booking::STATUS_PENDING_PAYMENT || $locked->hasPendingPaymentAttempt()) {
+                return true;
+            }
+
+            return $locked->claimHolds($until);
+        }, Booking::TRANSACTION_ATTEMPTS);
     }
 
     /**

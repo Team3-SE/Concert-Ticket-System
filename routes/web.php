@@ -5,7 +5,7 @@
  * route ฝั่ง User (ลูกค้า + คนที่ยังไม่ login) และเข้าสู่ระบบ/ออกจากระบบ
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -14,7 +14,7 @@
  *   - role:GUEST,USER = ลูกค้าและคนที่ยังไม่ login เท่านั้น (Organizer/Admin/Staff ถูกพากลับหน้าแรกของ role ตัวเอง)
  *   - role:GUEST = เฉพาะคนที่ยังไม่ login (หน้าต่างลืมรหัสผ่าน)
  * Updated : 27/11/2569 67160279 กนกพล แซ่ตั๊น
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (เพิ่ม route สถานะที่นั่งสำหรับ Real-time)
+ * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 use App\Http\Controllers\AuthController;
@@ -32,11 +32,14 @@ use App\Http\Controllers\User\ProfileController;
 use App\Http\Controllers\User\TicketController;
 use Illuminate\Support\Facades\Route;
 
-// ===== จัดการรูปภาพคอนเสิร์ต (หน้าเดิม ยังไม่ได้จำกัด role: view อยู่ที่ organizer/concerts/manage-images) =====
-Route::get('/manage-images', [ConcertImageController::class, 'index'])->name('manage.images');
-Route::put('/manage/concerts/{concertId}', [ConcertImageController::class, 'update'])->name('manage.concerts.update');
-Route::post('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'upload']);
-Route::delete('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'destroy']);
+// ===== จัดการข้อมูลและรูปภาพคอนเสิร์ต (view อยู่ที่ organizer/concerts/manage-images) =====
+// เฉพาะ Organizer และแก้ได้เฉพาะคอนเสิร์ตขององค์กรตัวเอง (ตรวจองค์กรใน ConcertImageController)
+Route::middleware(['auth', 'role:ORGANIZER'])->group(function () {
+    Route::get('/manage-images', [ConcertImageController::class, 'index'])->name('manage.images');
+    Route::put('/manage/concerts/{concertId}', [ConcertImageController::class, 'update'])->name('manage.concerts.update');
+    Route::post('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'upload']);
+    Route::delete('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'destroy']);
+});
 
 // ===== ฝั่ง User: เปิดได้ทั้งลูกค้าและคนที่ยังไม่ login =====
 Route::middleware('role:GUEST,USER')->group(function () {
@@ -121,10 +124,20 @@ Route::middleware(['auth', 'role:USER'])->group(function () {
         ->whereNumber('bookingId')
         ->name('bookings.status');
 
-    // ยกเลิกการจองที่ยังไม่ชำระเงิน (ปุ่มย้อนกลับหน้าชำระเงิน) ปลดล็อกที่นั่งทันที
+    // ยกเลิกการจองที่ยังไม่ชำระเงิน (ปุ่มย้อนกลับหน้าชำระเงิน) ปลดล็อกที่นั่งทันที / เปิด QR แล้วต้องส่ง confirm
     Route::post('/bookings/{bookingId}/cancel', [PaymentController::class, 'cancel'])
         ->whereNumber('bookingId')
         ->name('bookings.cancel');
+
+    // หน้าชำระเงินบอกว่ายังเปิดอยู่ (ทุก 15 วินาที) ตรวจว่าการจองยังใช้ได้ และถือล็อกที่นั่งจนหมดเวลาการจอง
+    Route::post('/bookings/{bookingId}/heartbeat', [PaymentController::class, 'heartbeat'])
+        ->whereNumber('bookingId')
+        ->name('bookings.heartbeat');
+
+    // หน้าชำระเงินถูกปิด/ออกจากหน้า (sendBeacon) ลดเวลาล็อกที่นั่งเหลือ 10 วินาที
+    Route::post('/bookings/{bookingId}/leave', [PaymentController::class, 'leave'])
+        ->whereNumber('bookingId')
+        ->name('bookings.leave');
 
     // จำลองการชำระเงินสำเร็จ (เฉพาะ APP_ENV=local)
     Route::post('/payments/{paymentId}/mock-complete', [PaymentController::class, 'mockComplete'])

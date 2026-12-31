@@ -3,7 +3,7 @@
  * โครงหน้าหลังบ้านของ Organizer และ Admin (ใช้ร่วมกัน): sidebar ซ้าย + แถบด้านบน + เนื้อหา ตามแบบ Figma
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 27/10/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 25/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{--
  * เมนูใน sidebar เปลี่ยนตาม role อัตโนมัติ (partials/backoffice/sidebar)
@@ -44,13 +44,8 @@
       @include('partials.backoffice.header')
 
       <main class="bo-content">
-        {{-- ข้อความแจ้งผล (สำเร็จ/ผิดพลาด) --}}
-        @if(session('status'))
-          <div class="bo-alert bo-alert--ok" role="status">{{ session('status') }}</div>
-        @endif
-        @if(session('error'))
-          <div class="bo-alert bo-alert--err" role="alert">{{ session('error') }}</div>
-        @endif
+        {{-- ข้อความแจ้งผล (สำเร็จ/ผิดพลาด) จาก session: status / success / error --}}
+        @include('partials.flash-alert')
 
         @yield('content')
       </main>

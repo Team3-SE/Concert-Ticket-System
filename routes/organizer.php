@@ -5,7 +5,7 @@
  * หลังบ้านของ Organizer: ทุก route ขึ้นต้น /organizer ชื่อขึ้นต้น organizer. ต้อง login และ role = ORGANIZER
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 21/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
@@ -19,11 +19,13 @@
  */
 
 use App\Http\Controllers\CheckInController;
+use App\Http\Controllers\Organizer\BuyerController;
 use App\Http\Controllers\Organizer\ConcertController;
 use App\Http\Controllers\Organizer\ConcertManagementController;
 use App\Http\Controllers\Organizer\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Organizer\StaffController;
 
 Route::prefix('organizer')
     ->name('organizer.')
@@ -48,6 +50,8 @@ Route::prefix('organizer')
 
         // จัดการคอนเสิร์ต
         Route::get('/concerts', [ConcertManagementController::class, 'index'])->name('concerts.index');
+        Route::get('/concerts/create', [ConcertController::class, 'create'])->name('concerts.create');
+        Route::post('/concerts', [ConcertController::class, 'store'])->name('concerts.store');
         Route::get('/concerts/suggest', [ConcertManagementController::class, 'suggest'])->name('concerts.suggest');
         Route::get('/concerts/{concertId}/edit', [ConcertManagementController::class, 'edit'])
             ->whereNumber('concertId')
@@ -74,4 +78,35 @@ Route::prefix('organizer')
         // ตรวจสอบสิทธิ์เข้างาน (แบบจอคอม) – ใช้ระบบตรวจตั๋วเดียวกับหน้า Staff
         Route::get('/check-in', [CheckInController::class, 'organizer'])->name('check-in');
         Route::post('/check-in/scan', [CheckInController::class, 'scan'])->name('check-in.scan');
+
+        // รายการผู้ซื้อตั๋ว: ตาราง, ข้อมูลผู้ซื้อ + ผังที่นั่งใน popup (JSON), ออกตั๋วใหม่
+        Route::get('/buyers', [BuyerController::class, 'index'])->name('buyers.index');
+        Route::get('/buyers/tickets/{ticketId}/seat-map', [BuyerController::class, 'seatMap'])
+            ->whereNumber('ticketId')
+            ->name('buyers.tickets.seat-map');
+        Route::post('/buyers/tickets/{ticketId}/reissue', [BuyerController::class, 'reissue'])
+            ->whereNumber('ticketId')
+            ->name('buyers.tickets.reissue');
+
+        // จัดการเจ้าหน้าที่ (Staff Management)
+        Route::get('/staff', [StaffController::class, 'index'])
+            ->name('staff.index');
+
+        Route::post('/staff', [StaffController::class, 'store'])
+            ->middleware('throttle:5,1')
+            ->name('staff.store');
+
+        Route::patch('/staff/{staffId}/status', [StaffController::class, 'updateStatus'])
+            ->whereNumber('staffId')
+            ->name('staff.status');
+
+        Route::patch('/staff/{staffId}/password', [StaffController::class, 'resetPassword'])
+            ->whereNumber('staffId')
+            ->middleware('throttle:5,1')
+            ->name('staff.password');
+
+        // กำหนดสิทธิ์เข้าถึงคอนเสิร์ตให้ Staff
+        Route::put('/staff/{staffId}/concerts', [StaffController::class, 'updateConcerts'])
+            ->whereNumber('staffId')
+            ->name('staff.concerts.update');
     });

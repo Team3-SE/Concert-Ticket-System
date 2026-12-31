@@ -99,7 +99,7 @@ http://localhost:8080
 3. ใน `.env` ตั้ง `BROADCAST_CONNECTION=reverb` และค่า `REVERB_*` (ดู `.env.example`)
 4. `docker-compose up -d --build` (จะมี container `concert_reverb` เพิ่ม) แล้ว `docker exec concert_app php artisan config:clear`
 
-ที่นั่งที่ล็อกไว้ครบ 10 นาทีจะถูกปล่อยโดย scheduler ทุก 10 วินาที ต้องมี process `php artisan schedule:work` รันอยู่ (บนเซิร์ฟเวอร์คือ container `concert_scheduler`)
+ที่นั่งและบัตรยืนที่รอชำระเงินถูกล็อกไว้ใน Redis (key `concert:hold:*`) นาน 10 นาทีตั้งแต่กดจอง (เท่ากับเวลาชำระเงิน) ปิดหน้าชำระเงินก่อนกดชำระเงินล็อกจะเหลือ 10 วินาที ถ้าหน้าเว็บส่งสัญญาณปิดไม่ทัน (เช่น เน็ตหลุด) หรือกดชำระเงินแล้ว ล็อกจะอยู่จนครบ 10 นาที ส่วน scheduler ตรวจทุก 5 วินาทีเพื่อยกเลิกการจองที่หมดเวลาหรือถูกทิ้งและส่ง Real-time ให้ผังที่นั่งกลับเป็นสีว่าง ต้องมี process `php artisan schedule:work` รันอยู่ (บนเซิร์ฟเวอร์คือ container `concert_scheduler`) และ Redis ต้องตั้ง `maxmemory-policy noeviction` (อยู่ใน `docker/redis/redis.conf` แล้ว)
 
 ---
 

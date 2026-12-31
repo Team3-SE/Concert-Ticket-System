@@ -1,6 +1,7 @@
 @php
     $isDone = session('status') === 'success' || $payment->status === 'COMPLETED';
-    $isExpired = ! $isDone && $payment->status === 'EXPIRED';
+    $isCancelled = ! $isDone && $payment->status === 'FAILED';
+    $isExpired = ! $isDone && ! $isCancelled && ($payment->status === 'EXPIRED' || $payment->expires_at?->isPast());
     $stamp = now()->format('d/m/') . (now()->year + 543) . ' ' . now()->format('H:i');
 @endphp
 <!DOCTYPE html>
@@ -139,6 +140,8 @@
                     <span class="status ok">โอนสำเร็จ</span>
                 @elseif($isExpired)
                     <span class="status off">หมดอายุ</span>
+                @elseif($isCancelled)
+                    <span class="status off">ยกเลิกแล้ว</span>
                 @else
                     <span class="status">รอยืนยัน</span>
                 @endif
@@ -171,6 +174,11 @@
                 <div class="result" role="status">
                     <h2>QR Code หมดอายุ</h2>
                     <p>รายการนี้เกินเวลาที่กำหนด กลับไปที่เว็บคอนเสิร์ตแล้วจองใหม่อีกครั้ง</p>
+                </div>
+            @elseif($isCancelled)
+                <div class="result" role="status">
+                    <h2>รายการนี้ถูกยกเลิกแล้ว</h2>
+                    <p>QR Code นี้ใช้จ่ายเงินไม่ได้ กลับไปที่เว็บคอนเสิร์ตแล้วทำรายการใหม่อีกครั้ง</p>
                 </div>
             @else
                 <form id="confirm-form" action="{{ route('bank.simulate.pay', $payment->public_id) }}" method="POST">

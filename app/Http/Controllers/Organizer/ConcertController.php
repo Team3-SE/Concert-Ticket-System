@@ -2,21 +2,23 @@
 
 /**
  * ConcertController
- * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงหน้าจอตรวจสอบรายละเอียดคอนเสิร์ต ผังที่นั่ง และรายงานยอดขาย
+ * จัดการข้อมูลคอนเสิร์ตฝั่ง Organizer รวมถึงการสร้างคอนเสิร์ต ตรวจสอบรายละเอียด ผังที่นั่ง และรายงานยอดขาย
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 25/11/2569
- * Updated : 30/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งข้อมูลแบบ Real-time)
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers\Organizer;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Organizer\StoreConcertRequest;
 use App\Models\Concert;
 use App\Models\Seat;
 use App\Models\Ticket;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
+use App\Services\SeatLockService;
+use App\Services\ConcertCreationService;
 use App\Services\SeatRealtime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -25,9 +27,93 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use RuntimeException;
 
 class ConcertController extends Controller
 {
+    /**
+     * ขอบเขตหมายเลขขั้นตอนของฟอร์มสร้างคอนเสิร์ตและรหัสองค์กรขั้นต่ำ
+     */
+    private const MIN_ORGANIZATION_ID = 1;
+
+    private const FORM_STEP_INFO = 1;
+
+    private const FORM_STEP_SEATING = 2;
+
+    private const FORM_STEP_SALE = 3;
+
+    /**
+     * create()
+     * แสดงหน้าแบบฟอร์มสร้างคอนเสิร์ตใหม่ 3 ขั้นตอนสำหรับผู้จัดงาน
+     *
+     * @return View หน้าจอฟอร์มสร้างคอนเสิร์ตใหม่
+     */
+    public function create(): View
+    {
+        $organizationId = (int) Auth::user()->u_organization_id;
+
+        abort_if($organizationId < self::MIN_ORGANIZATION_ID, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        $requestedStep = (int) old('_active_step', self::FORM_STEP_INFO);
+        $initialStep = min(self::FORM_STEP_SALE, max(self::FORM_STEP_INFO, $requestedStep));
+
+        return view('organizer.concerts.create', [
+            'mode' => 'create',
+            'concert' => null,
+            'steps' => $this->getConcertFormSteps(),
+            'initialStep' => $initialStep,
+            'initialZones' => (string) old('zones_json', '[]'),
+        ]);
+    }
+
+    /**
+     * store($request, $concertCreationService)
+     * ตรวจสอบและบันทึกคอนเสิร์ตใหม่พร้อมโซนและผังที่นั่งลงฐานข้อมูล
+     *
+     * @param  StoreConcertRequest  $request  คำขอที่ผ่านการตรวจสอบความถูกต้องของข้อมูลแล้ว
+     * @param  ConcertCreationService  $concertCreationService  บริการสำหรับบันทึกคอนเสิร์ต โซน และที่นั่ง
+     * @return RedirectResponse เปลี่ยนเส้นทางกลับไปยังหน้ารายการคอนเสิร์ตหรือหน้าเดิมพร้อมข้อผิดพลาด
+     */
+    public function store(StoreConcertRequest $request, ConcertCreationService $concertCreationService): RedirectResponse
+    {
+        $organizationId = (int) Auth::user()->u_organization_id;
+
+        abort_if($organizationId < self::MIN_ORGANIZATION_ID, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        try {
+            $concertCreationService->createConcert(
+                $organizationId,
+                $request->validated(),
+                $request->getValidatedZones(),
+                $request->file('poster'),
+                $request->file('seat_map')
+            );
+        } catch (RuntimeException) {
+            return back()
+                ->withInput()
+                ->withErrors(['concert' => 'ไม่สามารถสร้างคอนเสิร์ตได้ กรุณาลองใหม่อีกครั้ง']);
+        }
+
+        return redirect()
+            ->route('organizer.concerts.index')
+            ->with('status', 'สร้างคอนเสิร์ตเรียบร้อยแล้ว');
+    }
+
+    /**
+     * getConcertFormSteps()
+     * สร้างรายการขั้นตอน 3 ขั้นสำหรับแถบนำทางของฟอร์มสร้างคอนเสิร์ต
+     *
+     * @return array<int, array{step: int, label: string}> รายการขั้นตอนของฟอร์ม
+     */
+    private function getConcertFormSteps(): array
+    {
+        return [
+            ['step' => self::FORM_STEP_INFO, 'label' => 'สร้างคอนเสิร์ตใหม่'],
+            ['step' => self::FORM_STEP_SEATING, 'label' => 'ตั้งค่าที่นั่งและราคาตั๋ว'],
+            ['step' => self::FORM_STEP_SALE, 'label' => 'ตั้งค่าการจำหน่ายและข้อจำกัดการขาย'],
+        ];
+    }
+
     /**
      * จำนวนที่นั่งสูงสุดต่อแถวก่อนสลับการแสดงผลเป็นแบบเรียงซ้อน (Stacked Layout)
      */
@@ -70,7 +156,8 @@ class ConcertController extends Controller
             'totalSeats' => $summary['totalSeats'],
             'statusConfig' => $this->getConcertStatusConfig(
                 $displayStatus,
-                $concert->event_datetime?->isToday() ?? false
+                $concert->event_datetime?->isToday() ?? false,
+                $concert->isClosedByOrganizer()
             ),
             'zoneReports' => $summary['zoneReports'],
             'seatRows' => $seatMapData['rows'],
@@ -95,13 +182,15 @@ class ConcertController extends Controller
         $targetStatus = strtoupper((string) $request->input('target_status', ''));
         $statusConfig = $this->getConcertStatusConfig(
             $concert->displayStatus(),
-            $concert->event_datetime?->isToday() ?? false
+            $concert->event_datetime?->isToday() ?? false,
+            $concert->isClosedByOrganizer()
         );
         abort_unless(
             in_array($targetStatus, [
                 Concert::STATUS_ON_SALE,
                 Concert::STATUS_SALE_SUSPENDED,
                 Concert::STATUS_SALE_CLOSED,
+                Concert::STATUS_COMPLETED,
             ], true)
             && $statusConfig['targetStatus'] === $targetStatus,
             422,
@@ -141,7 +230,8 @@ class ConcertController extends Controller
         $seatMapData = $this->buildSeatMapData($concert);
         $statusConfig = $this->getConcertStatusConfig(
             $concert->displayStatus(),
-            $concert->event_datetime?->isToday() ?? false
+            $concert->event_datetime?->isToday() ?? false,
+            $concert->isClosedByOrganizer()
         );
 
         return response()->json([
@@ -225,10 +315,6 @@ class ConcertController extends Controller
                 'SUM(CASE WHEN seat_booking_status IN (?, ?) THEN 1 ELSE 0 END) AS sold_tickets',
                 [Seat::STATUS_SOLD, Seat::STATUS_CHECKED_IN]
             )
-            ->selectRaw(
-                'SUM(CASE WHEN seat_booking_status = ? AND seat_status = ? THEN 1 ELSE 0 END) AS available_seats',
-                [Seat::STATUS_AVAILABLE, Seat::SEAT_AVAILABLE]
-            )
             ->groupBy('s_zone_id')
             ->get()
             ->keyBy('s_zone_id');
@@ -244,7 +330,9 @@ class ConcertController extends Controller
             ->get()
             ->groupBy('t_zone_id');
 
-        return $concert->zones->map(function (Zone $zone) use ($seatStatistics, $standingInventories, $ticketsByZone) {
+        $seatLocks = app(SeatLockService::class);
+
+        return $concert->zones->map(function (Zone $zone) use ($seatStatistics, $standingInventories, $ticketsByZone, $seatLocks) {
             $isStandingZone = $zone->isStanding();
             $zoneTickets = $ticketsByZone->get($zone->z_id, collect());
 
@@ -252,13 +340,15 @@ class ConcertController extends Controller
                 $inventory = $standingInventories->get($zone->z_id);
                 $totalSeats = (int) ($zone->capacity ?? 0);
                 $soldTickets = (int) ($inventory->sold ?? 0);
-                $heldTickets = (int) ($inventory->held ?? 0);
+                // ที่กันไว้รอชำระเงินอยู่ใน Redis (held ในฐานข้อมูลเป็นค่าเก่า ปกติเป็น 0)
+                $heldTickets = (int) ($inventory->held ?? 0) + $seatLocks->heldStandingQuantity((int) $zone->z_id);
                 $remainingSeats = max(0, $totalSeats - $soldTickets - $heldTickets);
             } else {
                 $seatStatistic = $seatStatistics->get($zone->z_id);
                 $totalSeats = (int) ($seatStatistic->total_seats ?? $zone->capacity ?? 0);
                 $soldTickets = (int) ($seatStatistic->sold_tickets ?? 0);
-                $remainingSeats = (int) ($seatStatistic->available_seats ?? 0);
+                // ที่นั่งว่าง = ว่างในฐานข้อมูล เปิดใช้งาน และไม่ได้ถูกล็อกรอชำระเงินใน Redis
+                $remainingSeats = $zone->getAvailableSeats()->count();
             }
 
             $zoneColor = $zone->color ?: self::DEFAULT_ZONE_COLOR;
@@ -324,6 +414,12 @@ class ConcertController extends Controller
             ->mapWithKeys(fn ($zoneId) => [(string) $zoneId => 0])
             ->all();
 
+        // ที่นั่งที่ถูกล็อกรอชำระเงินใน Redis แยกตามโซน (แสดงเป็น "กำลังทำรายการ")
+        $seatLocks = app(SeatLockService::class);
+        $heldLookupByZone = $zoneIds
+            ->mapWithKeys(fn ($zoneId) => [(string) $zoneId => array_flip($seatLocks->heldSeatIds((int) $zoneId))])
+            ->all();
+
         foreach ($seats as $seat) {
             $zone = $zonesById->get($seat->s_zone_id);
             $rowLabel = (string) ($seat->row ?? '-');
@@ -349,7 +445,7 @@ class ConcertController extends Controller
                 'number' => $seatNumber,
                 'seatNumber' => $seatNumber,
                 'label' => $rowLabel . $seatNumber,
-                'status' => $seat->displayStatus(),
+                'status' => $seat->displayStatus(isset($heldLookupByZone[$zoneKey][(int) $seat->s_id])),
                 'isCheckedIn' => (bool) ($seat->ticket?->is_used ?? false),
             ];
 
@@ -375,9 +471,11 @@ class ConcertController extends Controller
      * แปลงสถานะของคอนเสิร์ตเป็นข้อความ สีตัวอักษร และโหมดแสดงผลผังที่นั่ง
      *
      * @param string $displayStatus สถานะการแสดงผลของคอนเสิร์ต
+     * @param bool $isEventDay true = วันนี้เป็นวันแสดง
+     * @param bool $isClosedByOrganizer true = ผู้จัดกดปิดคอนเสิร์ตแล้ว
      * @return array ค่าคอนฟิกสำหรับแสดงผลในหน้าตรวจสอบคอนเสิร์ต
      */
-    private function getConcertStatusConfig(string $displayStatus, bool $isEventDay = false): array
+    private function getConcertStatusConfig(string $displayStatus, bool $isEventDay = false, bool $isClosedByOrganizer = false): array
     {
         $normalizedStatus = strtoupper($displayStatus);
         $statusConfig = match ($normalizedStatus) {
@@ -430,7 +528,7 @@ class ConcertController extends Controller
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
-                'targetStatus' => Concert::STATUS_ON_SALE,
+                'targetStatus' => Concert::STATUS_COMPLETED,
                 'actionButtonLabel' => 'ปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--close-concert',
                 'confirmationModal' => [
@@ -438,7 +536,19 @@ class ConcertController extends Controller
                     'message' => 'คอนเสิร์ตของคุณจะปิดตัวลง และคุณจะไม่สามารถตรวจสอบสิทธิ์เข้างานของผู้ซื้อตั๋วได้',
                 ],
             ],
-            Concert::DISPLAY_COMPLETED => [
+            // เลยเวลาแสดงแล้วแต่ผู้จัดยังไม่ปิดคอนเสิร์ต: ยังตรวจสิทธิ์เข้างานได้จนกว่าจะกดปิด
+            Concert::DISPLAY_COMPLETED => ! $isClosedByOrganizer ? [
+                'label' => 'เสร็จสิ้น',
+                'textClass' => 'status-text--ended',
+                'isCheckInMode' => true,
+                'targetStatus' => Concert::STATUS_COMPLETED,
+                'actionButtonLabel' => 'ปิดคอนเสิร์ต',
+                'actionButtonClass' => 'btn-status-action--close-concert',
+                'confirmationModal' => [
+                    'title' => 'ยืนยันการปิดคอนเสิร์ต',
+                    'message' => 'คอนเสิร์ตของคุณจะปิดตัวลง และคุณจะไม่สามารถตรวจสอบสิทธิ์เข้างานของผู้ซื้อตั๋วได้',
+                ],
+            ] : [
                 'label' => 'เสร็จสิ้น',
                 'textClass' => 'status-text--ended',
                 'isCheckInMode' => false,
@@ -463,7 +573,7 @@ class ConcertController extends Controller
                 'label' => 'ปิดการจำหน่าย',
                 'textClass' => 'status-text--closed',
                 'isCheckInMode' => true,
-                'targetStatus' => Concert::STATUS_SALE_CLOSED,
+                'targetStatus' => Concert::STATUS_COMPLETED,
                 'actionButtonLabel' => 'ปิดคอนเสิร์ต',
                 'actionButtonClass' => 'btn-status-action--close-concert',
                 'confirmationModal' => [

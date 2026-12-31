@@ -5,8 +5,7 @@
  * รับ webhook จาก PayMock (POST /webhooks/paymock): ตรวจลายเซ็น แล้วปรับสถานะการชำระเงินของระบบหลัก
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 20/11/2569
- * Updated : 20/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (บันทึก payment_webhook_receipt กัน event ซ้ำ ใน transaction เดียวกับการประมวลผล)
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers;

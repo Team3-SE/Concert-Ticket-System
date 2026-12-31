@@ -4,9 +4,7 @@
  * และส่งข้อมูลล่าสุดต่อให้ผังที่นั่งในหน้าจอง (event "concert:snapshot" บน window)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 01/12/2569
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (โยน error เมื่อดึงไม่สำเร็จ ให้ตัวเชื่อมลองใหม่แบบ backoff)
- * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย (ฟังช่องรายโซน concert.{id}.zones.{zoneId})
+ * Updated : 02/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 import { connect } from '../shared/realtime.js';

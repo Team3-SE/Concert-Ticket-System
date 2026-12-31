@@ -5,7 +5,7 @@
  * ตรวจสอบสิทธิ์เข้างาน ใช้ร่วมกันระหว่าง Organizer และ Staff
  * Author : 67160279 กนกพล แซ่ตั๊น
  * Created : 27/10/2569
- * Updated : 02/12/2569 67160279 กนกพล แซ่ตั๊น
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Http\Controllers;
@@ -154,13 +154,20 @@ class CheckInController extends Controller
             ]);
     }
 
+    /**
+     * availableConcerts($user)
+     * คอนเสิร์ตขององค์กรที่ตรวจสิทธิ์เข้างานได้: เริ่มขายบัตรแล้ว และผู้จัดยังไม่กด "ปิดคอนเสิร์ต" (สถานะ COMPLETED)
+     * เลยเวลาแสดงแล้วยังสแกนได้ เพื่อรองรับผู้ที่มาหลังการแสดงเริ่ม เรียงจากวันแสดงที่ใกล้ปัจจุบันที่สุด
+     *
+     * @param AppUser $user ผู้จัดหรือเจ้าหน้าที่ (เจ้าหน้าที่เห็นเฉพาะคอนเสิร์ตที่ได้รับมอบหมาย)
+     * @return Builder ชุดคำสั่งค้นหาคอนเสิร์ต
+     */
     private function availableConcerts(AppUser $user): Builder
     {
         $now = now();
         $query = Concert::query()
             ->where('c_organization_id', $user->u_organization_id)
             ->whereNotNull('event_datetime')
-            ->where('event_datetime', '>', $now)
             ->where(function (Builder $statusQuery) use ($now) {
                 $statusQuery->where('status', Concert::STATUS_SALE_CLOSED)
                     ->orWhere(function (Builder $activeQuery) use ($now) {
@@ -173,7 +180,8 @@ class CheckInController extends Controller
                         });
                     });
             })
-            ->orderBy('event_datetime');
+            ->orderByRaw('ABS(TIMESTAMPDIFF(SECOND, event_datetime, NOW()))')
+            ->orderBy('c_id');
 
         if ($user->role === AppUser::ROLE_STAFF) {
             $query->whereHas('staffConcerts', fn (Builder $assignmentQuery) => $assignmentQuery

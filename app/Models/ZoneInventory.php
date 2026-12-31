@@ -5,12 +5,12 @@
  * ตัวนับบัตรของโซนยืน (ตาราง zone_inventory) 1 แถวต่อ 1 โซน
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 10/11/2569
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
- * Updated : 01/12/2569 67160292 ธีรเมธ พลสาย (ส่งจำนวนบัตรคงเหลือแบบ Real-time เมื่อเปลี่ยน)
+ * Updated : 11/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /*
- * held = จำนวนที่จองไว้รอชำระเงิน, sold = จำนวนที่ชำระเงินแล้ว
+ * sold = จำนวนที่ชำระเงินแล้ว
+ * held = จำนวนที่จองไว้รอชำระเงิน (ค่าเก่า ระบบไม่เขียนแล้ว ปกติเป็น 0) จำนวนที่รอชำระเงินจริงอยู่ใน Redis (SeatLockService)
  */
 
 namespace App\Models;
@@ -72,7 +72,7 @@ class ZoneInventory extends Model
 
     /**
      * hold($quantity)
-     * จองบัตรไว้รอชำระเงิน (held + quantity)
+     * จองบัตรไว้รอชำระเงิน (held + quantity) — ระบบจองไม่ได้เรียกแล้ว ใช้ SeatLockService::acquireStanding แทน
      *
      * @param int $quantity จำนวน
      * @return void ไม่มีค่าส่งกลับ
@@ -86,7 +86,7 @@ class ZoneInventory extends Model
 
     /**
      * release($quantity)
-     * คืนบัตรที่จองไว้เมื่อการจองหมดเวลาหรือถูกยกเลิก (held - quantity ไม่ต่ำกว่า 0)
+     * คืนบัตรที่จองไว้เมื่อการจองหมดเวลาหรือถูกยกเลิก (held - quantity ไม่ต่ำกว่า 0) — ใช้ SeatLockService::releaseStanding แทน
      *
      * @param int $quantity จำนวน
      * @return void ไม่มีค่าส่งกลับ

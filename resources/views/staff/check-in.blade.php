@@ -3,7 +3,7 @@
  * หน้าตรวจสอบสิทธิ์เข้างานสำหรับเจ้าหน้าที่ ออกแบบ Mobile First
  * @Author 67160279 กนกพล แซ่ตั๊น
  * @Create Date 27/10/2569
- * @Update Date 04/12/2569 67160279 กนกพล แซ่ตั๊น
+ * @Update Date 25/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.staff')
 
@@ -106,9 +106,12 @@
         @empty
           <p class="staff-check-in-history__empty" data-check-in-history-empty>ยังไม่มีประวัติการสแกน</p>
         @endforelse
-        <div class="staff-check-in-pagination">
-          @include('partials.pagination', ['paginator' => $scanHistory, 'unit' => 'รายการสแกน'])
-        </div>
+        {{-- ยังไม่มีประวัติ = ไม่ต้องแสดงตัวแบ่งหน้า (ไม่งั้นขึ้น "ไม่มีรายการสแกน" ซ้ำกับข้อความด้านบน) --}}
+        @if($scanHistory->total() > 0)
+          <div class="staff-check-in-pagination">
+            @include('partials.pagination', ['paginator' => $scanHistory, 'unit' => 'รายการสแกน'])
+          </div>
+        @endif
       </div>
     </section>
   @else

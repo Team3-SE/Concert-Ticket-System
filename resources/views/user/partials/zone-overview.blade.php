@@ -3,7 +3,7 @@
  * ส่วน "โซนทั้งหมด": รูปผังที่นั่ง (กรอบ 1:1) + ตารางโซน ราคา และที่นั่งว่าง ใช้ร่วมกันในหน้า booking และ concert-detail
  * @Author 67160292 ธีรเมธ พลสาย
  * @Create Date 21/10/2569
- * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย (อัปเดตที่นั่งว่างแบบ Real-time)
+ * @Update Date 01/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 {{--
  * @include('user.partials.zone-overview', ['concert' => $concert, 'zones' => $zones, 'selectable' => true])

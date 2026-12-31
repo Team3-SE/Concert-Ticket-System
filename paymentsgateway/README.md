@@ -95,9 +95,9 @@ Content-Type: application/json
   "failure_code": null,
   "checkout_url": "http://localhost:8081/checkout/txn_01h...",
   "return_url": "http://your-concert-domain/payment/return",
-  "expires_at": "2024-10-13T12:00:00Z",
+  "expires_at": "2024-10-13T12:00:00+07:00",
   "paid_at": null,
-  "created_at": "2024-10-13T11:50:00Z"
+  "created_at": "2024-10-13T11:50:00+07:00"
 }
 ```
 

@@ -3,7 +3,7 @@
  * หน้าชำระเงิน
  * @Author 67160434 จิตฏิยากร โสภา
  * @Create Date 13/10/2569
- * @Update Date 27/11/2569 67160292 ธีรเมธ พลสาย
+ * @Update Date 31/12/2569 67160292 ธีรเมธ พลสาย
 --}}
 @extends('layouts.user')
 
@@ -218,7 +218,7 @@
 
         {{-- Back & Payment Action Buttons --}}
         <div class="flex items-center gap-4 w-full lg:w-auto">
-          <button @click="goBack()" class="btn-back flex-1 lg:flex-initial">
+          <button @click="goBack()" :disabled="isCancelling" class="btn-back flex-1 lg:flex-initial disabled:opacity-60">
             ย้อนกลับ
           </button>
           <button @click="requestPayment()" :disabled="isSubmitting" class="btn-submit flex-1 lg:flex-initial disabled:opacity-60">
@@ -251,6 +251,9 @@
       const concertId = @json($concert?->c_id);
       const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
+      // ส่ง heartbeat ทุก 15 วินาที: ตรวจว่าการจองยังใช้ได้ และให้ server ถือล็อกที่นั่งจนหมดเวลาการจอง (10 นาที)
+      const HEARTBEAT_INTERVAL_MS = 15000;
+
       return {
         protection: [],   // ไม่เลือกประกันไว้ก่อน: 'show' (ประกันบัตรการแสดง), 'travel' (ประกันการเดินทาง) เลือกได้ทั้งสอง
         paymentMethod: 'promptpay',
@@ -271,6 +274,9 @@
         showConfirmModal: false,   // popup ยืนยันการชำระเงิน
         showSuccessModal: false,   // popup ชำระเงินสำเร็จ
         showFailModal: false,      // popup ชำระเงินไม่สำเร็จ
+        showCancelModal: false,    // popup ถามก่อนยกเลิกการจอง (เปิด QR หรือหน้ากรอกบัตรไปแล้ว)
+        cancelError: '',           // ยกเลิกไม่สำเร็จ (แสดงใน popup ยกเลิกการจอง)
+        isCancelling: false,
         failReason: 'error',       // 'timeout' = หมดเวลา/การจองใช้ไม่ได้แล้ว, 'error' = ระบบทำรายการไม่ได้ (ลองใหม่ได้)
         failMessage: '',
         expiresAt: 0,              // เวลาหมดอายุจริง (ms) ใช้คำนวณเวลาที่เหลือ ไม่ลบทีละวินาที กันตัวนับเพี้ยนตอนแท็บอยู่เบื้องหลัง
@@ -285,6 +291,8 @@
         gateway: null,             // ข้อมูลจาก gateway หลังสร้างรายการ { qrcode_url, checkout_url, bank_simulator_url }
         pollTimer: null,
         realtime: null,            // ตัวเชื่อม Real-time ของการจอง (หยุดด้วย stopPolling)
+        heartbeatTimer: null,      // ตัวส่ง heartbeat บอก server ว่ายังอยู่หน้าชำระเงิน
+        presenceBound: false,      // ผูก event ของหน้า (pagehide/pageshow/visibilitychange) แล้วหรือยัง
         currentDate: '',
 
         init() {
@@ -309,6 +317,7 @@
           // เริ่มนับเวลาถอยหลัง (การจองจริงนับจาก expiry_time ของ booking)
           this.expiresAt = Date.now() + this.timeLeft * 1000;
           this.startCountdown();
+          this.startPresence();
         },
 
         // แปลงเวลาให้เป็นนาที:วินาที (MM:SS)
@@ -330,6 +339,81 @@
         },
 
         /**
+         * startPresence()
+         * เริ่มส่ง heartbeat ทุก 15 วินาที และผูก event ของหน้า:
+         * - pagehide (ปิดแท็บ/ไปหน้าอื่น/กด Back) แจ้ง server ให้ลดเวลาล็อกเหลือ 10 วินาที
+         * - pageshow จาก cache (กด Forward กลับมา) หรือกลับมาที่แท็บนี้ ส่ง heartbeat ทันที
+         */
+        startPresence() {
+          if (!this.bookingId) return;
+
+          this.sendHeartbeat();
+          clearInterval(this.heartbeatTimer);
+          this.heartbeatTimer = setInterval(() => this.sendHeartbeat(), HEARTBEAT_INTERVAL_MS);
+
+          if (this.presenceBound) return;
+          this.presenceBound = true;
+          window.addEventListener('pagehide', () => this.sendLeave());
+          window.addEventListener('pageshow', (event) => {
+            if (event.persisted) this.startPresence();
+          });
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && this.heartbeatTimer) this.sendHeartbeat();
+          });
+        },
+
+        /**
+         * stopPresence()
+         * หยุดส่ง heartbeat (ชำระเงินสำเร็จ หรือการจองใช้ไม่ได้แล้ว)
+         */
+        stopPresence() {
+          clearInterval(this.heartbeatTimer);
+          this.heartbeatTimer = null;
+        },
+
+        /**
+         * sendHeartbeat()
+         * บอก server ว่ายังเปิดหน้าชำระเงินอยู่ ถ้าตอบว่าการจองใช้ไม่ได้แล้ว (ล็อกหลุดและที่นั่งถูกคนอื่นจอง) แจ้งให้เลือกที่นั่งใหม่
+         * เครือข่ายมีปัญหาชั่วคราวไม่ถือว่าหลุด รอส่งรอบถัดไป
+         */
+        async sendHeartbeat() {
+          if (!this.bookingId || this.showSuccessModal) return;
+
+          try {
+            const res = await fetch(`/bookings/${this.bookingId}/heartbeat`, {
+              method: 'POST',
+              headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
+            });
+            if (!res.ok) return;
+
+            const data = await res.json().catch(() => ({}));
+            if (data.status === 'CONFIRMED') {
+              this.stopPresence();   // ชำระเงินสำเร็จแล้ว การแจ้งผลมาทาง polling / Real-time
+              return;
+            }
+            if (data.active === false) {
+              this.stopPolling();
+              this.showFail('timeout', 'ที่นั่งถูกปล่อยแล้ว เพราะออกจากหน้าชำระเงินหรือการจองหมดเวลา กรุณาเลือกที่นั่งใหม่');
+            }
+          } catch (e) {
+            // เชื่อมต่อไม่ได้ชั่วคราว ลองใหม่รอบถัดไป
+          }
+        },
+
+        /**
+         * sendLeave()
+         * ออกจากหน้า: ส่งด้วย sendBeacon (ส่งได้แม้หน้ากำลังปิด) ให้ server ลดเวลาล็อกเหลือ 10 วินาที
+         * ถ้าเป็นการรีเฟรช หน้าที่โหลดใหม่จะต่อล็อกเอง / กดชำระเงินแล้ว server จะไม่ลดเวลา
+         */
+        sendLeave() {
+          if (!this.bookingId || !this.heartbeatTimer || !navigator.sendBeacon) return;
+
+          const body = new FormData();
+          body.append('_token', csrf());
+          navigator.sendBeacon(`/bookings/${this.bookingId}/leave`, body);
+        },
+
+        /**
          * handleTimeout()
          * ตัวนับเวลาถึง 0: ถาม server ก่อนว่าจ่ายสำเร็จไปแล้วหรือยัง ถ้ายังจึงแจ้งว่าไม่สำเร็จ
          */
@@ -344,10 +428,7 @@
 
             if (data.status === 'CONFIRMED') {
               // จ่ายสำเร็จก่อนหมดเวลา (ผลมาถึงหลังตัวนับ 0) แจ้งว่าสำเร็จ
-              this.paidTotal = this.calculateTotal();
-              this.showQrModal = false;
-              this.showConfirmModal = false;
-              this.showSuccessModal = true;
+              this.showPaid();
               return;
             }
             if (data.status === 'PENDING_PAYMENT' && data.seconds_left > 2) {
@@ -368,10 +449,12 @@
          */
         showFail(reason, message = '') {
           clearInterval(this.countdownTimer);
+          if (reason === 'timeout') this.stopPresence();   // ระบบขัดข้อง (error) ยังอยู่หน้านี้ ต้องถือที่นั่งต่อ
           this.failReason = reason;
           this.failMessage = message;
           this.showQrModal = false;
           this.showConfirmModal = false;
+          this.showCancelModal = false;
           this.showFailModal = true;
         },
 
@@ -389,6 +472,7 @@
             return;
           }
           this.showFailModal = false;
+          this.startCountdown();   // showFail() หยุดตัวนับไว้ ต้องนับต่อจากเวลาหมดอายุเดิม
           this.processPayment();
         },
 
@@ -412,23 +496,65 @@
         },
 
         /**
-         * goBack()
-         * ย้อนกลับ: ถ้ามาจากการจองจริงและยังไม่ได้เปิด QR ให้ยกเลิกการจองก่อน (ปลดล็อกที่นั่ง) แล้วกลับหน้าเลือกที่นั่ง
+         * goBack(confirmed)
+         * ย้อนกลับ: ยกเลิกการจองก่อน (ปลดล็อกที่นั่ง) แล้วกลับหน้าเลือกที่นั่ง กลับเฉพาะเมื่อยกเลิกสำเร็จ
+         * เปิด QR หรือหน้ากรอกบัตรไปแล้ว server จะให้ถามยืนยันก่อน (popup ยกเลิกการจอง) แล้วเรียกซ้ำด้วย confirmed = true
+         * จ่ายเงินสำเร็จไปแล้ว = ไม่ยกเลิก แสดง popup ชำระเงินสำเร็จแล้วไปหน้าตั๋วของฉัน
          */
-        async goBack() {
-          if (this.bookingId && concertId) {
-            try {
-              await fetch(`/bookings/${this.bookingId}/cancel`, {
-                method: 'POST',
-                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
-              });
-            } catch (e) {
-              // ยกเลิกไม่สำเร็จก็ยังกลับได้ ที่นั่งจะถูกปลดเมื่อหมดเวลา
-            }
-            window.location.href = `/booking?concert_id=${concertId}`;
+        async goBack(confirmed = false) {
+          if (!this.bookingId || !concertId) {
+            window.history.back();
             return;
           }
-          window.history.back();
+          if (this.isCancelling) return;
+          this.isCancelling = true;
+          this.cancelError = '';
+
+          try {
+            const res = await fetch(`/bookings/${this.bookingId}/cancel`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
+              body: JSON.stringify({ confirm: confirmed }),
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (data.cancelled) {
+              this.stopPresence();
+              this.showCancelModal = false;
+              window.location.href = `/booking?concert_id=${concertId}`;
+              return;
+            }
+            if (data.paid) {
+              this.redirectUrl = data.redirect || this.redirectUrl;
+              this.showPaid();
+              return;
+            }
+            if (!data.requires_confirmation) {
+              this.cancelError = data.message || 'ยกเลิกการจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+            }
+          } catch (e) {
+            this.cancelError = 'เชื่อมต่อระบบไม่สำเร็จ จึงยังไม่ได้ยกเลิกการจอง กรุณาลองใหม่อีกครั้ง';
+          } finally {
+            this.isCancelling = false;
+          }
+          this.showFailModal = false;
+          this.showCancelModal = true;
+        },
+
+        /**
+         * showPaid()
+         * ชำระเงินสำเร็จแล้ว: หยุดนับเวลาและการติดตามสถานะ ปิด popup อื่น แล้วแสดง popup ชำระเงินสำเร็จ
+         */
+        showPaid() {
+          clearInterval(this.countdownTimer);
+          this.stopPolling();
+          this.stopPresence();
+          this.paidTotal = this.calculateTotal();
+          this.showQrModal = false;
+          this.showConfirmModal = false;
+          this.showCancelModal = false;
+          this.showFailModal = false;
+          this.showSuccessModal = true;
         },
 
         closeModal() {

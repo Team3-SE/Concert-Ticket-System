@@ -5,7 +5,7 @@
  * จัดการการค้นหา กรอง แสดงรายละเอียด และเปลี่ยนสถานะข้อมูลใน system_anomaly
  * Author : 67160434 จิตฏิยากร โสภา
  * Created : 03/12/2569
- * Updated : 03/12/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 09/12/2569 67160282 คมชาญ ปุเรตัง
  */
 
 namespace App\Services;
@@ -13,7 +13,6 @@ namespace App\Services;
 use App\Models\Admin;
 use App\Models\AnomalyAttachment;
 use App\Models\AppUser;
-use App\Models\AuditLog;
 use App\Models\SystemAnomaly;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
@@ -26,6 +25,19 @@ use Throwable;
 
 class AnomalyReportService
 {
+    private const AUDIT_TYPE_ANOMALY = 'SystemAnomalyAndFraud';
+
+    /**
+     * __construct($accountStatusService)
+     * กำหนดบริการจัดการสถานะบัญชีผู้ใช้ที่ใช้ร่วมกัน
+     *
+     * @param AccountStatusService $accountStatusService บริการกลางสำหรับระงับ/ปลดระงับบัญชี
+     */
+    public function __construct(
+        private readonly AccountStatusService $accountStatusService
+    ) {
+    }
+
     private const ISSUE_TYPES = [
         'Seat Hoarding Abuse' => SystemAnomaly::TYPE_SEAT_HOARDING_ABUSE,
         'Payment Fraud / Card Testing' => SystemAnomaly::TYPE_PAYMENT_FRAUD_CARD_TESTING,
@@ -226,21 +238,17 @@ class AnomalyReportService
                 ]);
             }
 
-            $user->update(['account_status' => AppUser::STATUS_BANNED]);
-
-            AuditLog::query()->create([
-                'al_user_id' => $admin->getKey(),
-                'type' => 'SystemAnomalyAndFraud',
-                'created_at' => now(),
-                'ip_address' => $ipAddress,
-                'metadata_details' => [
-                    'action' => 'account_suspended',
-                    'target_user_id' => $user->getKey(),
+            $this->accountStatusService->suspend(
+                $user,
+                $admin,
+                $reason,
+                self::AUDIT_TYPE_ANOMALY,
+                [
                     'anomaly_id' => $lockedReport->getKey(),
                     'anomaly_code' => $lockedReport->anomaly_code,
-                    'reason' => $reason,
                 ],
-            ]);
+                $ipAddress
+            );
 
             return $lockedReport->fresh(['booking', 'causedBy', 'managedBy', 'attachments']);
         });

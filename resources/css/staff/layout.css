@@ -5,6 +5,7 @@
  * ใช้กับ : layouts/staff.blade.php
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
+ * Updated : 25/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 /* Scoped to <body class="st"> */
@@ -31,6 +32,8 @@
   position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
   height:56px;padding:0 16px;padding-top:env(safe-area-inset-top);
   background:var(--st-navy);border-bottom:3px solid var(--st-orange);
+  /* ตัวอักษรในแถบบนเป็นสีขาวเสมอ ไม่ตามสีของหน้า (หน้าเช็กอินตั้ง color ของ body เป็นสีเข้ม) */
+  color:#fff;
 }
 .st .st-logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;white-space:nowrap;}
 .st .st-logo img{width:28px;height:28px;object-fit:contain;mix-blend-mode:screen;}

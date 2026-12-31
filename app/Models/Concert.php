@@ -5,7 +5,7 @@
  * คอนเสิร์ต (ตาราง concert)
  * Author :
  * Created :
- * Updated : 27/11/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
  */
 
 namespace App\Models;
@@ -36,8 +36,11 @@ class Concert extends Model
     public const STATUS_SALE_SUSPENDED = 'SALE_SUSPENDED';
     // ปิดการจำหน่าย (เก็บใน DB) ใช้ตอนผู้จัดปิดเอง และเปิดให้ Organizer ตรวจเข้างานได้อีกครั้งหลังจบงาน
     public const STATUS_SALE_CLOSED = 'SALE_CLOSED';
-    // เสร็จสิ้น (เก็บใน DB ได้ แต่ระบบคำนวณจากวันแสดงด้วย)
+    // เสร็จสิ้น: เก็บใน DB เมื่อผู้จัดกด "ปิดคอนเสิร์ต" (ตรวจสิทธิ์เข้างานไม่ได้แล้ว) ส่วนที่แสดงผลคำนวณจากวันแสดงด้วย
     public const STATUS_COMPLETED = 'COMPLETED';
+    public const SALE_MODE_UNPUBLISHED = 'unpublished';
+    public const SALE_MODE_NOW = 'now';
+    public const SALE_MODE_SCHEDULED = 'scheduled';
     // บัตรหมด คำนวณจากบัตรคงเหลือเท่านั้น ไม่เก็บใน concert.status (ใช้เป็นค่าแสดงผลเท่านั้น)
     public const DISPLAY_SOLD_OUT = 'SOLD_OUT';
 
@@ -107,6 +110,7 @@ class Concert extends Model
      *
      * @param string $concertCode รหัสคอนเสิร์ต
      * @return string ข้อความตามที่อธิบายข้างต้น
+     * @throws \RuntimeException เมื่อรหัสคอนเสิร์ตไม่ตรงรูปแบบ Public Code
      */
     public static function normalizePublicCode(string $concertCode): string
     {
@@ -152,7 +156,8 @@ class Concert extends Model
      * availableTicketsSql()
      * SQL นับบัตรที่ยังจองได้ของคอนเสิร์ต (อ้างคอลัมน์ concert.c_id ของ query หลัก)
      * = ที่นั่งว่างที่เปิดใช้งานในโซนที่นั่ง + (ความจุ - held - sold) ของโซนยืน
-     * ที่นั่งที่ล็อกรอชำระเงินนับว่าไม่ว่าง เมื่อหมดเวลาแล้วถูกปล่อย (Booking::releaseExpired) จะกลับมานับเป็นว่าง
+     * ล็อกรอชำระเงินอยู่ใน Redis ซึ่ง SQL อ่านไม่ได้ จึงนับเป็นว่าง: คอนเสิร์ตแสดง "บัตรหมด" เมื่อขายจริงครบแล้วเท่านั้น
+     * (จำนวนว่างรายโซนที่หักล็อกแล้วใช้ Zone::getAvailableCapacity, held ในตารางเป็นค่าเก่า ปกติเป็น 0)
      *
      * @return string ข้อความตามที่อธิบายข้างต้น
      */
@@ -240,12 +245,12 @@ class Concert extends Model
                 ->whereRaw($notEnded)
                 ->whereNotNull('concert.sale_end_datetime')
                 ->where('concert.sale_end_datetime', '<', now()),
-            self::DISPLAY_COMPLETED => $query->whereNotIn('concert.status', [
-                self::STATUS_UNPUBLISHED,
-                self::STATUS_SALE_CLOSED,
-            ])
-                ->whereNotNull('concert.event_datetime')
-                ->where('concert.event_datetime', '<=', now()),
+            self::DISPLAY_COMPLETED => $query->where(fn (Builder $completed) => $completed
+                ->where('concert.status', self::STATUS_COMPLETED)
+                ->orWhere(fn (Builder $ended) => $ended
+                    ->whereNotIn('concert.status', [self::STATUS_UNPUBLISHED, self::STATUS_SALE_CLOSED])
+                    ->whereNotNull('concert.event_datetime')
+                    ->where('concert.event_datetime', '<=', now()))),
             default => $query->where('concert.status', $displayStatus),
         };
     }
@@ -335,6 +340,17 @@ class Concert extends Model
         }
 
         return $this->isSoldOut() ? self::DISPLAY_SOLD_OUT : self::STATUS_ON_SALE;
+    }
+
+    /**
+     * isClosedByOrganizer()
+     * ตรวจว่าผู้จัดกด "ปิดคอนเสิร์ต" แล้ว (ต่างจาก hasEnded() ที่ดูแค่เวลาแสดง)
+     *
+     * @return bool true ถ้าปิดคอนเสิร์ตแล้ว ตรวจสิทธิ์เข้างานไม่ได้
+     */
+    public function isClosedByOrganizer(): bool
+    {
+        return $this->status === self::STATUS_COMPLETED;
     }
 
     /**

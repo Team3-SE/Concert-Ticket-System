@@ -14,7 +14,7 @@
   <div class="cm-page">
     <div class="cm-heading">
       <h1 class="bo-title">คอนเสิร์ตของฉัน</h1>
-      <button class="cm-button cm-button--primary" type="button">+ สร้างคอนเสิร์ตใหม่</button>
+      <a class="cm-button cm-button--primary" href="{{ route('organizer.concerts.create') }}">+ สร้างคอนเสิร์ตใหม่</a>
     </div>
 
     <form class="cm-filters" method="GET" action="{{ route('organizer.concerts.index') }}"
