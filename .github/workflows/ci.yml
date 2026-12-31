@@ -1,0 +1,86 @@
+name: CI - Coding Standard
+
+# Temporarily disabled: kept in repository for future use.
+# Trigger manually from GitHub Actions tab if needed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coding-standard-and-tests:
+    name: Automated checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate branch name (Pull Request only)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          branch="$BRANCH_NAME"
+          if [[ "$branch" == "main" || "$branch" == "master" || "$branch" == "develop" || "$branch" == "development" ]]; then
+            exit 0
+          fi
+          if [[ "$branch" =~ ^(feature|bugfix|fix|hotfix|release|refactor|chore|docs|test)/[a-z0-9]+([.-][a-z0-9]+)*$ ]]; then
+            exit 0
+          fi
+          echo "::error::Branch name does not follow coding-standard.md rule 3.7.1: $branch"
+          exit 1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate composer.json
+        if: hashFiles('composer.json') != ''
+        run: composer validate --no-check-publish
+
+      - name: Install PHP dependencies
+        if: hashFiles('composer.json') != ''
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Laravel Pint
+        if: hashFiles('vendor/bin/pint') != ''
+        run: vendor/bin/pint --test
+
+      - name: PHP_CodeSniffer
+        if: hashFiles('vendor/bin/phpcs') != ''
+        run: vendor/bin/phpcs
+
+      - name: PHPStan
+        if: hashFiles('vendor/bin/phpstan') != ''
+        run: vendor/bin/phpstan analyse --no-progress
+
+      - name: Run PHPUnit / Pest
+        if: hashFiles('vendor/bin/phpunit') != '' || hashFiles('vendor/bin/pest') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -x vendor/bin/pest ]]; then
+            vendor/bin/pest
+          elif [[ -x vendor/bin/phpunit ]]; then
+            vendor/bin/phpunit
+          fi
+
+      - name: Validate commit messages (commitlint, if configured)
+        if: hashFiles('package.json') != '' && (hashFiles('.commitlintrc*') != '' || hashFiles('commitlint.config.*') != '')
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          npx --no-install commitlint --from="${{ github.event.pull_request.base.sha || github.event.before }}" --to="${{ github.sha }}"

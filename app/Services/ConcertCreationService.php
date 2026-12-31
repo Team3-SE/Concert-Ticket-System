@@ -5,7 +5,7 @@
  * จัดการการบันทึกข้อมูลคอนเสิร์ต โซน ที่นั่ง และไฟล์รูปภาพใน Transaction เดียว
  * Author : 67160308 สิรวิชญ์ สุภาผล
  * Created : 07/12/2569
- * Updated : 07/12/2569 67160308 สิรวิชญ์ สุภาผล
+ * Updated : 31/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 namespace App\Services;
@@ -54,6 +54,13 @@ class ConcertCreationService
      * แท็ก HTML ที่อนุญาตในรายละเอียดคอนเสิร์ตจาก Rich Text Editor
      */
     private const ALLOWED_DESCRIPTION_TAGS = '<p><br><strong><b><em><i><u><s><ul><ol><li><span><div>';
+
+    /**
+     * ขนาดตัวอักษร (px) ที่ปุ่มใน Rich Text Editor เลือกได้
+     */
+    private const MIN_DESCRIPTION_FONT_SIZE_PX = 12;
+
+    private const MAX_DESCRIPTION_FONT_SIZE_PX = 32;
 
     /**
      * createConcert($organizationId, $validatedData, $zones, $posterFile, $seatMapFile)
@@ -280,6 +287,7 @@ class ConcertCreationService
     /**
      * sanitizeDescription($descriptionHtml)
      * กรองแท็กและแอตทริบิวต์ที่ไม่ปลอดภัยออกจากรายละเอียดคอนเสิร์ตที่รับจาก Rich Text Editor
+     * ตัดแอตทริบิวต์ทุกตัวแล้วใส่กลับเฉพาะการจัดแนวและขนาดตัวอักษร (กฎเดียวกับ copySafeNode ใน rich-text-editor.js)
      *
      * @param  string  $descriptionHtml  เนื้อหารายละเอียดคอนเสิร์ตแบบ HTML
      * @return string เนื้อหา HTML ที่ผ่านการกรองความปลอดภัยแล้ว
@@ -287,9 +295,50 @@ class ConcertCreationService
     private function sanitizeDescription(string $descriptionHtml): string
     {
         $strippedHtml = strip_tags($descriptionHtml, self::ALLOWED_DESCRIPTION_TAGS);
-        $cleanedAttributes = preg_replace('/\son[a-z]+\s*=\s*(["\']).*?\1/iu', '', $strippedHtml) ?? $strippedHtml;
+        // ปิดท้ายด้วย > หรือจบข้อความ เพื่อไม่ให้แท็กที่เปิดค้างไว้หลุดผ่าน
+        $cleanedHtml = preg_replace_callback(
+            '/<(\/?)([a-z][a-z0-9]*)([^>]*)(?:>|$)/i',
+            fn (array $tagParts): string => $this->rebuildDescriptionTag($tagParts[1], strtolower($tagParts[2]), $tagParts[3]),
+            $strippedHtml
+        );
 
-        return trim($cleanedAttributes);
+        return trim($cleanedHtml ?? strip_tags($descriptionHtml));
+    }
+
+    /**
+     * rebuildDescriptionTag($closingSlash, $tagName, $attributes)
+     * สร้างแท็กใหม่จากชื่อแท็กที่อนุญาต โดยเก็บเฉพาะ text-align ของ p/div และ font-size ของ span
+     *
+     * @param  string  $closingSlash  "/" เมื่อเป็นแท็กปิด หรือค่าว่างเมื่อเป็นแท็กเปิด
+     * @param  string  $tagName  ชื่อแท็กตัวพิมพ์เล็ก
+     * @param  string  $attributes  แอตทริบิวต์เดิมทั้งหมดของแท็ก
+     * @return string แท็กที่ปลอดภัย หรือค่าว่างเมื่อเป็นแท็กที่ไม่อนุญาต
+     */
+    private function rebuildDescriptionTag(string $closingSlash, string $tagName, string $attributes): string
+    {
+        if (! str_contains(self::ALLOWED_DESCRIPTION_TAGS, "<{$tagName}>")) {
+            return '';
+        }
+
+        $style = '';
+
+        if ($closingSlash === '' && preg_match('/\bstyle\s*=\s*(["\'])(.*?)\1/is', $attributes, $styleParts) === 1) {
+            if (
+                in_array($tagName, ['p', 'div'], true)
+                && preg_match('/\btext-align\s*:\s*(left|center|right|justify)\b/i', $styleParts[2], $alignParts) === 1
+            ) {
+                $style = ' style="text-align: '.strtolower($alignParts[1]).';"';
+            } elseif (
+                $tagName === 'span'
+                && preg_match('/\bfont-size\s*:\s*(\d{1,3})(?:\.\d+)?px/i', $styleParts[2], $sizeParts) === 1
+                && (int) $sizeParts[1] >= self::MIN_DESCRIPTION_FONT_SIZE_PX
+                && (int) $sizeParts[1] <= self::MAX_DESCRIPTION_FONT_SIZE_PX
+            ) {
+                $style = ' style="font-size: '.(int) $sizeParts[1].'px;"';
+            }
+        }
+
+        return "<{$closingSlash}{$tagName}{$style}>";
     }
 
     /**

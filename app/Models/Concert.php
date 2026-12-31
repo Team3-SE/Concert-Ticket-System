@@ -5,7 +5,7 @@
  * คอนเสิร์ต (ตาราง concert)
  * Author :
  * Created :
- * Updated : 31/12/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 31/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 namespace App\Models;
@@ -375,6 +375,7 @@ class Concert extends Model
         return match ($this->displayStatus()) {
             self::DISPLAY_SOLD_OUT    => 'บัตรหมดแล้ว',
             self::DISPLAY_COMPLETED  => 'การแสดงจบแล้ว',
+            self::STATUS_SALE_CLOSED,
             self::DISPLAY_SALE_CLOSED => 'ปิดการขายบัตรแล้ว',
             default                  => 'ยังไม่เปิดขายบัตร',
         };
