@@ -5,7 +5,7 @@
  * แผงควบคุมของ Organizer: รายงานภาพรวมการขาย (หน้าแรกหลัง login)
  * Author : 67160292 ธีรเมธ พลสาย
  * Created : 27/10/2569
- * Updated : 02/12/2569 67160434 จิตฏิยากร โสภา
+ * Updated : 31/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 namespace App\Http\Controllers\Organizer;
@@ -31,7 +31,7 @@ class DashboardController extends Controller
         $viewMode = $request->string('view')->toString() === 'year' ? 'year' : 'month';
         $currentBuddhistYear = (int) now()->format('Y') + 543;
         $selectedYear = (int) $request->input('year', $currentBuddhistYear);
-        $selectedYear = max(2564, min(2569, $selectedYear));
+        $selectedYear = max(2564, min($currentBuddhistYear, $selectedYear));
         $selectedMonth = (int) $request->input('month', (int) now()->format('n'));
         $selectedMonth = max(1, min(12, $selectedMonth));
 
@@ -62,7 +62,7 @@ class DashboardController extends Controller
             'selectedMonth' => $selectedMonth,
             'selectedYear' => $selectedYear,
             'monthNames' => $monthNames,
-            'availableYears' => range(2569, 2564),
+            'availableYears' => range($currentBuddhistYear, 2564),
             ...$dashboardData,
         ]);
     }
