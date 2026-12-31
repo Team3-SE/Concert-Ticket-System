@@ -4,7 +4,7 @@
  * ใช้กับ : user/partials/navbar.blade.php (ทุกหน้า)
  * Author : ธีรเมธ พลสาย
  * Created : 07/10/2569
- * Updated : 24/10/2569 67160292 ธีรเมธ พลสาย
+ * Updated : 31/12/2569 67160300 มนพัทธ์ สุธัญไพศาล
  */
 
 /* Navbar (user/partials/navbar) */
@@ -14,7 +14,7 @@
 .team-header.no-logo{justify-content:flex-end;}
 .team-logo{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:22px;text-decoration:none;}
 .team-logo img{width:40px;height:40px;object-fit:contain;mix-blend-mode:screen;}
-.profile-trigger{display:flex;align-items:center;gap:12px;background:none;border:0;color:#fff;font:500 13px inherit;cursor:pointer;padding:0;}
+.profile-trigger{display:flex;align-items:center;gap:12px;background:none;border:0;color:#fff;font:inherit;font-size:13px;font-weight:500;cursor:pointer;padding:0;}
 .profile-name{font-size:15px;font-weight:500;}
 .profile-avatar{width:42px;height:42px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:22px;line-height:1;overflow:hidden;flex-shrink:0;}
 .profile-initial{display:block;line-height:normal;}
@@ -29,6 +29,6 @@
 .profile-popup-menu a,.profile-popup-menu button{display:block;width:100%;padding:14px 21px;border:0;background:none;text-align:left;color:#334155;font-family:inherit;font-size:16px;font-weight:400;line-height:1.5;text-decoration:none;cursor:pointer;}
 .profile-popup-menu a:hover,.profile-popup-menu button:hover{background:#f7f8fa;color:#f47b1f;}
 .profile-popup-menu .profile-logout{border-top:1px solid #f1f3f7;color:#475569;margin-top:6px;padding-top:14px;padding-bottom:14px;}
-.profile-login{background:#f47b1f;border:0;border-radius:22px;color:#fff;padding:10px 22px;font:600 14px inherit;cursor:pointer;}
+.profile-login{background:#f47b1f;border:0;border-radius:22px;color:#fff;padding:10px 22px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;}
 [data-profile-menu][hidden]{display:none;}
 @media(max-width:640px){.team-header{padding:12px 16px;}.team-logo{font-size:16px;}.team-logo img{width:32px;height:32px;}.profile-name{display:none;}.profile-popup{width:min(278px,calc(100vw - 32px));}}
