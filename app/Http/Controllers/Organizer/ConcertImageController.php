@@ -19,8 +19,10 @@ use App\Models\Ticket;
 use App\Models\Zone;
 use App\Models\ZoneInventory;
 use App\Services\SeatLockService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -79,20 +81,20 @@ class ConcertImageController extends Controller
 
     /**
      * index(request)
-     * แสดงหน้าจัดการคอนเสิร์ต: รายการคอนเสิร์ตทางซ้าย และฟอร์มแก้ไขของคอนเสิร์ตที่เลือกทางขวา
+     * แสดงหน้าจัดการคอนเสิร์ตขององค์กรผู้ใช้: รายการคอนเสิร์ตทางซ้าย และฟอร์มแก้ไขของคอนเสิร์ตที่เลือกทางขวา
      * param : request (query concert = รหัสคอนเสิร์ตที่เลือก)
      * return : View concerts.manage-images
      */
     public function index(Request $request)
     {
-        $concerts = Concert::orderBy('event_datetime', 'desc')->get();
+        $concerts = $this->buildOwnedConcertQuery()->orderBy('event_datetime', 'desc')->get();
         $selected = $concerts->firstWhere('c_id', (int) $request->query('concert')) ?? $concerts->first();
 
         return view('organizer.concerts.manage-images', [
             'concerts'      => $concerts,
             'selected'      => $selected,
             'zoneRows'      => $selected ? $this->buildZoneRows($selected, $request->old('zones')) : [],
-            'organizations' => Organization::orderBy('name')->get(['org_id', 'name']),
+            'organizations' => Organization::whereKey(Auth::user()->u_organization_id)->get(['org_id', 'name']),
             'statusLabels'  => self::STATUS_LABELS,
             'imageSizes'    => self::IMAGE_SIZES,
         ]);
@@ -107,11 +109,12 @@ class ConcertImageController extends Controller
      */
     public function update(Request $request, string $concertId)
     {
-        $concert  = Concert::findOrFail($concertId);
+        $concert  = $this->buildOwnedConcertQuery()->findOrFail($concertId);
         $statuses = array_unique(array_merge(array_keys(self::STATUS_LABELS), [$concert->status]));
 
         $rules = [
-            'c_organization_id'    => ['required', 'integer', 'exists:organization,org_id'],
+            // ย้ายคอนเสิร์ตไปเป็นขององค์กรอื่นไม่ได้
+            'c_organization_id'    => ['required', 'integer', Rule::in([$concert->c_organization_id])],
             // Public Code Format Specification V2.0.0: ตัวอักษร 1 ตัว + ตัวเลข (ระบบเติม 0 ให้ครบ 6 หลักตอนออกรหัส)
             'concert_code'         => ['required', 'string', 'max:100', 'regex:' . Concert::CODE_INPUT_PATTERN, Rule::unique('concert', 'concert_code')->ignore($concert->c_id, 'c_id')],
             'name'                 => ['required', 'string', 'max:255'],
@@ -220,7 +223,7 @@ class ConcertImageController extends Controller
      */
     public function upload(Request $request, string $concertId, string $type)
     {
-        $concert = Concert::findOrFail($concertId);
+        $concert = $this->buildOwnedConcertQuery()->findOrFail($concertId);
 
         if (!isset(self::IMAGE_COLUMNS[$type])) {
             return back()->with('error', 'ประเภทรูปไม่ถูกต้อง');
@@ -259,7 +262,7 @@ class ConcertImageController extends Controller
      */
     public function destroy(string $concertId, string $type)
     {
-        $concert = Concert::findOrFail($concertId);
+        $concert = $this->buildOwnedConcertQuery()->findOrFail($concertId);
 
         if (!isset(self::IMAGE_COLUMNS[$type])) {
             return back()->with('error', 'ประเภทรูปไม่ถูกต้อง');
@@ -274,6 +277,20 @@ class ConcertImageController extends Controller
         }
 
         return back()->with('success', 'ลบรูปสำเร็จ!');
+    }
+
+    /**
+     * buildOwnedConcertQuery()
+     * สร้าง query คอนเสิร์ตที่เป็นขององค์กรผู้ใช้ปัจจุบัน (คอนเสิร์ตขององค์กรอื่นจะได้ 404)
+     * return : Builder ของคอนเสิร์ตในองค์กรผู้ใช้
+     */
+    private function buildOwnedConcertQuery(): Builder
+    {
+        $organizationId = Auth::user()->u_organization_id;
+
+        abort_if(!$organizationId, 403, 'บัญชีผู้จัดยังไม่ได้ผูกกับองค์กร');
+
+        return Concert::query()->where('c_organization_id', $organizationId);
     }
 
     // ==========================================

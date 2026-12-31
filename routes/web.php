@@ -32,11 +32,14 @@ use App\Http\Controllers\User\ProfileController;
 use App\Http\Controllers\User\TicketController;
 use Illuminate\Support\Facades\Route;
 
-// ===== จัดการรูปภาพคอนเสิร์ต (หน้าเดิม ยังไม่ได้จำกัด role: view อยู่ที่ organizer/concerts/manage-images) =====
-Route::get('/manage-images', [ConcertImageController::class, 'index'])->name('manage.images');
-Route::put('/manage/concerts/{concertId}', [ConcertImageController::class, 'update'])->name('manage.concerts.update');
-Route::post('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'upload']);
-Route::delete('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'destroy']);
+// ===== จัดการข้อมูลและรูปภาพคอนเสิร์ต (view อยู่ที่ organizer/concerts/manage-images) =====
+// เฉพาะ Organizer และแก้ได้เฉพาะคอนเสิร์ตขององค์กรตัวเอง (ตรวจองค์กรใน ConcertImageController)
+Route::middleware(['auth', 'role:ORGANIZER'])->group(function () {
+    Route::get('/manage-images', [ConcertImageController::class, 'index'])->name('manage.images');
+    Route::put('/manage/concerts/{concertId}', [ConcertImageController::class, 'update'])->name('manage.concerts.update');
+    Route::post('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'upload']);
+    Route::delete('/manage/images/{concertId}/{type}', [ConcertImageController::class, 'destroy']);
+});
 
 // ===== ฝั่ง User: เปิดได้ทั้งลูกค้าและคนที่ยังไม่ login =====
 Route::middleware('role:GUEST,USER')->group(function () {
