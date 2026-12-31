@@ -5,7 +5,7 @@
  * ทดสอบการตรวจสอบความถูกต้องของบัตร ข้อมูล snapshot การสร้าง QR และการบันทึกใช้งานบัตร
  * Author : Team 3
  * Created : 10/12/2569
- * Updated : 10/12/2569 Team 3
+ * Updated : 31/12/2569 Team 3
  */
 
 namespace Tests\Unit\Models;
@@ -134,7 +134,7 @@ class TicketTest extends TestCase
             'price' => 4500.00,
         ]));
 
-        $this->assertSame('VIP Snapshot', $ticket->zoneName());
+        $this->assertSame('VIP New', $ticket->zoneName());
         $this->assertSame(3500.00, $ticket->unitPrice());
     }
 

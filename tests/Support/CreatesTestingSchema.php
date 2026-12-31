@@ -41,6 +41,48 @@ trait CreatesTestingSchema
     }
 
     /**
+     * useMysqlTestingSchema()
+     * สลับไปใช้ MySQL สำหรับเมธอดที่ใช้คำสั่งเฉพาะ MySQL (เช่น TIMESTAMPDIFF) และย้อนข้อมูลคืนเมื่อจบเคส
+     * ใช้เฉพาะฐานข้อมูลที่ชื่อลงท้ายด้วย _test เพื่อไม่ให้แตะฐานข้อมูลจริง ถ้าไม่ได้ตั้งค่า TEST_MYSQL_HOST จะข้ามเคสนี้
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    protected function useMysqlTestingSchema(): void
+    {
+        $host = (string) env('TEST_MYSQL_HOST', '');
+        $database = (string) env('TEST_MYSQL_DATABASE', '');
+
+        if ($host === '') {
+            $this->markTestSkipped('ต้องใช้ MySQL: ตั้งค่า TEST_MYSQL_HOST และ TEST_MYSQL_DATABASE ก่อนรัน');
+        }
+
+        if (! str_ends_with($database, '_test')) {
+            $this->fail('TEST_MYSQL_DATABASE ต้องลงท้ายด้วย _test เพื่อไม่ให้แตะฐานข้อมูลจริง');
+        }
+
+        config([
+            'database.connections.mysql_test' => array_merge(config('database.connections.mysql'), [
+                'url'      => null,
+                'host'     => $host,
+                'port'     => env('TEST_MYSQL_PORT', '3306'),
+                'database' => $database,
+                'username' => env('TEST_MYSQL_USERNAME', 'root'),
+                'password' => env('TEST_MYSQL_PASSWORD', ''),
+            ]),
+            'database.default' => 'mysql_test',
+        ]);
+
+        $this->createSchemaTables();
+
+        // CREATE TABLE ใน MySQL จะ commit เอง จึงเริ่ม transaction หลังสร้างตาราง
+        DB::beginTransaction();
+        $this->beforeApplicationDestroyed(static function (): void {
+            DB::connection('mysql_test')->rollBack();
+            DB::purge('mysql_test');
+        });
+    }
+
+    /**
      * createSchemaTables()
      * สร้างตารางตาม schema 3.6.0 (ผ่อนปรนคอลัมน์ที่ไม่เกี่ยวข้องกับ unit test เพื่อให้ seed ข้อมูลขั้นต่ำได้)
      *

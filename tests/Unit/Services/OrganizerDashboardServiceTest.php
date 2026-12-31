@@ -5,7 +5,7 @@
  * ทดสอบการคำนวณสเกลแกนกราฟ 5 ระดับใน OrganizerDashboardService
  * Author : Team 3
  * Created : 10/12/2569
- * Updated : 10/12/2569 Team 3
+ * Updated : 31/12/2569 Team 3
  */
 
 namespace Tests\Unit\Services;
@@ -16,6 +16,25 @@ use Tests\TestCase;
 
 class OrganizerDashboardServiceTest extends TestCase
 {
+    /**
+     * test_previous_month_of_january_is_december_of_previous_year()
+     * UT-REP-027: เดือนก่อนหน้าของมกราคมเป็นธันวาคมปีก่อน และสิ้นเดือนกุมภาพันธ์ปีอธิกสุรทินถูกต้อง
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_previous_month_of_january_is_december_of_previous_year(): void
+    {
+        $service = app(OrganizerDashboardService::class);
+        $method = new ReflectionMethod($service, 'getPreviousMonthRange');
+
+        $range = $method->invoke($service, 2027, 1);
+        $this->assertSame('2026-12-01 00:00:00', $range['start']->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-31 23:59:59', $range['end']->format('Y-m-d H:i:s'));
+
+        $range = $method->invoke($service, 2028, 3);
+        $this->assertSame('2028-02-29 23:59:59', $range['end']->format('Y-m-d H:i:s'));
+    }
+
     /**
      * test_chart_axis_generates_five_nice_levels()
      * UT-REP-003: getChartAxis() สร้างสเกลเริ่มต้นที่ 400000 เมื่อข้อมูลเป็นศูนย์ทั้งหมด

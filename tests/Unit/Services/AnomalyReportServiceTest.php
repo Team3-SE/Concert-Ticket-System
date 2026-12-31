@@ -5,7 +5,7 @@
  * ทดสอบรายการประเภทปัญหาและเงื่อนไขการระงับบัญชีใน AnomalyReportService
  * Author : Team 3
  * Created : 10/12/2569
- * Updated : 10/12/2569 Team 3
+ * Updated : 31/12/2569 Team 3
  */
 
 namespace Tests\Unit\Services;
@@ -48,7 +48,7 @@ class AnomalyReportServiceTest extends TestCase
         ]);
         $report = $this->seedAnomaly($customer->u_id, 'ANM-001');
 
-        $details = (new AnomalyReportService())->getDetails($report);
+        $details = (app(AnomalyReportService::class))->getDetails($report);
 
         $this->assertTrue($details['can_suspend_user']);
     }
@@ -68,7 +68,7 @@ class AnomalyReportServiceTest extends TestCase
         ]);
         $report = $this->seedAnomaly($customer->u_id, 'ANM-002');
 
-        $details = (new AnomalyReportService())->getDetails($report);
+        $details = (app(AnomalyReportService::class))->getDetails($report);
 
         $this->assertFalse($details['can_suspend_user']);
     }
@@ -88,7 +88,7 @@ class AnomalyReportServiceTest extends TestCase
         ]);
         $report = $this->seedAnomaly($organizer->u_id, 'ANM-003');
 
-        $details = (new AnomalyReportService())->getDetails($report);
+        $details = (app(AnomalyReportService::class))->getDetails($report);
 
         $this->assertFalse($details['can_suspend_user']);
     }
@@ -103,7 +103,7 @@ class AnomalyReportServiceTest extends TestCase
     {
         $report = $this->seedAnomaly(null, 'ANM-004');
 
-        $details = (new AnomalyReportService())->getDetails($report);
+        $details = (app(AnomalyReportService::class))->getDetails($report);
 
         $this->assertFalse($details['can_suspend_user']);
         $this->assertNull($details['user_id']);
@@ -124,7 +124,7 @@ class AnomalyReportServiceTest extends TestCase
             'Late Payment',
         ];
 
-        $this->assertSame($expected, (new AnomalyReportService())->issueTypes());
+        $this->assertSame($expected, (app(AnomalyReportService::class))->issueTypes());
     }
 
     /**

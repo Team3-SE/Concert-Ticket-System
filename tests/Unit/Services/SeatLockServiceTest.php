@@ -2,193 +2,264 @@
 
 /**
  * SeatLockServiceTest
- * ทดสอบการล็อกและการคืนล็อกที่นั่งบน Redis รวมถึงการ rollback และ BVA ของอาเรย์ว่าง
+ * ทดสอบการล็อกที่นั่งและกันบัตรยืนใน Redis (ต้องมี Redis ตอนรัน ใช้รหัสโซนสุ่มและคืนล็อกเอง)
  * Author : Team 3
  * Created : 10/12/2569
- * Updated : 10/12/2569 Team 3
+ * Updated : 31/12/2569 Team 3
  */
 
 namespace Tests\Unit\Services;
 
 use App\Services\SeatLockService;
-use Illuminate\Support\Facades\Cache;
-use Mockery;
+use Illuminate\Support\Facades\Redis;
 use RuntimeException;
 use Tests\TestCase;
 
 class SeatLockServiceTest extends TestCase
 {
+    private int $zoneId;
+    private SeatLockService $locks;
+
+    /**
+     * setUp()
+     * เตรียมข้อมูลก่อนทดสอบแต่ละเคส
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->zoneId = random_int(900000000, 999999999);
+        $this->locks = new SeatLockService();
+    }
+
     /**
      * test_acquires_unique_sorted_seats_with_lock_ttl()
-     * UT-LOCK-001: เรียงและตัดรหัสที่นั่งซ้ำก่อนล็อกบน Redis ด้วย TTL 600 วินาที
+     * UT-LOCK-001: ระบบเรียงและตัดรหัสที่นั่งซ้ำก่อนล็อก พร้อมผูกเจ้าของและระยะเวลาล็อกตามค่าที่กำหนด
      *
      * @return void ไม่มีค่าส่งกลับ
      */
     public function test_acquires_unique_sorted_seats_with_lock_ttl(): void
     {
-        $store = Mockery::mock();
-        $lock2 = Mockery::mock();
-        $lock9 = Mockery::mock();
-
-        Cache::shouldReceive('store')->with('redis')->once()->andReturn($store);
-
-        $store->shouldReceive('lock')->once()->ordered()->with('concert:seat-lock:2', 600, 'owner-1')->andReturn($lock2);
-        $lock2->shouldReceive('get')->once()->andReturn(true);
-
-        $store->shouldReceive('lock')->once()->ordered()->with('concert:seat-lock:9', 600, 'owner-1')->andReturn($lock9);
-        $lock9->shouldReceive('get')->once()->andReturn(true);
-
-        $result = (new SeatLockService())->acquireSeats([9, 2, 9], 'owner-1');
-
-        $this->assertTrue($result);
+        $expiresAt = now()->addMinutes(10);
+        $this->assertTrue($this->locks->acquireSeats($this->zoneId, [9, 2, 9], 'owner-1', $expiresAt));
+        $this->assertSame([2, 9], $this->held());
+        foreach ([2, 9] as $seatId) {
+            $this->assertSame($expiresAt->getTimestamp(), (int) Redis::connection()->zscore("concert:hold:seat:{$this->zoneId}", (string) $seatId));
+        }
+        $this->assertTrue($this->locks->isHoldingSeats($this->zoneId, [2, 9], 'owner-1'));
+        $this->locks->releaseSeats($this->zoneId, [2, 9], 'owner-1');
     }
 
     /**
-     * test_releases_partial_locks_when_a_seat_is_unavailable()
-     * UT-LOCK-002: คืนล็อกที่นั่งที่ได้มาก่อนหน้าเมื่อมีที่นั่งถัดไปล็อกไม่ได้
+     * test_acquires_no_seat_when_one_seat_is_unavailable()
+     * UT-LOCK-002: เมื่อมีที่นั่งใดที่นั่งหนึ่งถูกคนอื่นล็อกอยู่ ระบบไม่ล็อกที่นั่งใดเลยและแจ้งว่าล็อกไม่สำเร็จ
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_releases_partial_locks_when_a_seat_is_unavailable(): void
+    public function test_acquires_no_seat_when_one_seat_is_unavailable(): void
     {
-        $store = Mockery::mock();
-        $lock2 = Mockery::mock();
-        $lock9 = Mockery::mock();
-        $restore2 = Mockery::mock();
-
-        Cache::shouldReceive('store')->with('redis')->times(2)->andReturn($store);
-
-        $store->shouldReceive('lock')->once()->with('concert:seat-lock:2', 600, 'owner-1')->andReturn($lock2);
-        $lock2->shouldReceive('get')->once()->andReturn(true);
-
-        $store->shouldReceive('lock')->once()->with('concert:seat-lock:9', 600, 'owner-1')->andReturn($lock9);
-        $lock9->shouldReceive('get')->once()->andReturn(false);
-
-        $store->shouldReceive('restoreLock')->once()->with('concert:seat-lock:2', 'owner-1')->andReturn($restore2);
-        $restore2->shouldReceive('release')->once();
-
-        $result = (new SeatLockService())->acquireSeats([2, 9], 'owner-1');
-
-        $this->assertFalse($result);
+        $this->assertTrue($this->locks->acquireSeats($this->zoneId, [9], 'owner-2', now()->addMinutes(10)));
+        $this->assertFalse($this->locks->acquireSeats($this->zoneId, [2, 9], 'owner-1', now()->addMinutes(10)));
+        $this->assertSame([9], $this->held());
+        $this->assertTrue($this->locks->isHoldingSeats($this->zoneId, [9], 'owner-2'));
+        $this->locks->releaseSeats($this->zoneId, [9], 'owner-2');
     }
 
     /**
-     * test_releases_partial_locks_and_rethrows_store_exception()
-     * UT-LOCK-003: พยายามปล่อยล็อกที่ได้มาก่อนหน้าและส่งต่อ RuntimeException เดิมเมื่อ Redis ขัดข้อง
+     * test_rethrows_redis_exception_when_acquiring()
+     * UT-LOCK-003: เมื่อ Redis เกิดข้อผิดพลาดขณะล็อกที่นั่ง ระบบส่งข้อผิดพลาดเดิมกลับ ไม่ถือว่าล็อกสำเร็จ
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_releases_partial_locks_and_rethrows_store_exception(): void
+    public function test_rethrows_redis_exception_when_acquiring(): void
     {
-        $store = Mockery::mock();
-        $lock2 = Mockery::mock();
-        $lock9 = Mockery::mock();
-
-        Cache::shouldReceive('store')->with('redis')->times(2)->andReturn($store);
-
-        $store->shouldReceive('lock')->once()->with('concert:seat-lock:2', 600, 'owner-1')->andReturn($lock2);
-        $lock2->shouldReceive('get')->once()->andReturn(true);
-
-        $store->shouldReceive('lock')->once()->with('concert:seat-lock:9', 600, 'owner-1')->andReturn($lock9);
-        $lock9->shouldReceive('get')->once()->andThrow(new RuntimeException('Redis down'));
-
-        $store->shouldReceive('restoreLock')->once()->with('concert:seat-lock:2', 'owner-1')->andThrow(new RuntimeException('Release failed'));
-
+        Redis::shouldReceive('connection')->once()->andThrow(new RuntimeException('Redis down'));
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Redis down');
-
-        (new SeatLockService())->acquireSeats([2, 9], 'owner-1');
+        $this->locks->acquireSeats($this->zoneId, [2, 9], 'owner-1', now()->addMinutes(10));
     }
 
     /**
-     * test_releases_unique_locks_for_owner()
-     * UT-LOCK-004: releaseSeats() ตัดรหัสที่นั่งซ้ำออกแล้วคืนล็อกแต่ละที่นั่ง 1 ครั้ง
+     * test_releases_unique_locks_only_for_owner()
+     * UT-LOCK-004: การคืนล็อกตัดรหัสที่นั่งซ้ำ และคืนได้เฉพาะเจ้าของล็อก
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_releases_unique_locks_for_owner(): void
+    public function test_releases_unique_locks_only_for_owner(): void
     {
-        $store = Mockery::mock();
-        $restore2 = Mockery::mock();
-        $restore9 = Mockery::mock();
-
-        Cache::shouldReceive('store')->with('redis')->once()->andReturn($store);
-
-        $store->shouldReceive('restoreLock')->once()->with('concert:seat-lock:2', 'owner-1')->andReturn($restore2);
-        $restore2->shouldReceive('release')->once();
-
-        $store->shouldReceive('restoreLock')->once()->with('concert:seat-lock:9', 'owner-1')->andReturn($restore9);
-        $restore9->shouldReceive('release')->once();
-
-        (new SeatLockService())->releaseSeats([2, 2, 9], 'owner-1');
-        $this->assertTrue(true);
+        $this->locks->acquireSeats($this->zoneId, [2, 9], 'owner-1', now()->addMinutes(10));
+        $this->locks->releaseSeats($this->zoneId, [2, 2, 9], 'owner-2');
+        $this->assertSame([2, 9], $this->held());
+        $this->locks->releaseSeats($this->zoneId, [2, 2, 9], 'owner-1');
+        $this->assertSame([], $this->held());
     }
 
     /**
      * test_acquire_empty_seats_is_noop()
-     * UT-LOCK-005: acquireSeats([]) คืน true โดยไม่เรียก lock()
+     * UT-LOCK-005: acquireSeats() คืนค่า true โดยไม่เรียก Redis เมื่อส่งรายการที่นั่งว่าง (ขอบเขต n=0)
      *
      * @return void ไม่มีค่าส่งกลับ
      */
     public function test_acquire_empty_seats_is_noop(): void
     {
-        $store = Mockery::mock();
-        Cache::shouldReceive('store')->with('redis')->once()->andReturn($store);
-        $store->shouldNotReceive('lock');
-
-        $this->assertTrue((new SeatLockService())->acquireSeats([], 'owner-1'));
+        Redis::shouldReceive('connection')->never();
+        $this->assertTrue($this->locks->acquireSeats($this->zoneId, [], 'owner-1', now()->addMinutes(10)));
     }
 
     /**
      * test_release_empty_seats_is_noop()
-     * UT-LOCK-007: releaseSeats([]) ไม่เรียก restoreLock()
+     * UT-LOCK-007: releaseSeats() ไม่เรียก Redis เมื่อส่งรายการที่นั่งว่าง (ขอบเขต n=0)
      *
      * @return void ไม่มีค่าส่งกลับ
      */
     public function test_release_empty_seats_is_noop(): void
     {
-        $store = Mockery::mock();
-        Cache::shouldReceive('store')->with('redis')->once()->andReturn($store);
-        $store->shouldNotReceive('restoreLock');
-
-        (new SeatLockService())->releaseSeats([], 'owner-1');
+        Redis::shouldReceive('connection')->never();
+        $this->locks->releaseSeats($this->zoneId, [], 'owner-1');
         $this->assertTrue(true);
     }
 
     /**
-     * test_acquire_single_seat_calls_redis_once()
-     * UT-LOCK-006: acquireSeats([5]) เรียกล็อก Redis 1 ครั้งด้วย TTL 600
+     * test_acquire_single_seat()
+     * UT-LOCK-006: acquireSeats() ล็อกที่นั่ง 1 รายการได้ (ขอบเขต n=1)
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_acquire_single_seat_calls_redis_once(): void
+    public function test_acquire_single_seat(): void
     {
-        $store = Mockery::mock();
-        $lock5 = Mockery::mock();
-
-        Cache::shouldReceive('store')->with('redis')->once()->andReturn($store);
-        $store->shouldReceive('lock')->once()->with('concert:seat-lock:5', 600, 'owner-1')->andReturn($lock5);
-        $lock5->shouldReceive('get')->once()->andReturn(true);
-
-        $this->assertTrue((new SeatLockService())->acquireSeats([5], 'owner-1'));
+        $this->assertTrue($this->locks->acquireSeats($this->zoneId, [5], 'owner-1', now()->addMinutes(10)));
+        $this->assertSame([5], $this->held());
+        $this->locks->releaseSeats($this->zoneId, [5], 'owner-1');
     }
 
     /**
-     * test_release_single_seat_calls_redis_once()
-     * UT-LOCK-008: releaseSeats([5]) เรียก restoreLock 1 ครั้ง
+     * test_release_single_seat()
+     * UT-LOCK-008: releaseSeats() คืนล็อกที่นั่ง 1 รายการได้ (ขอบเขต n=1)
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_release_single_seat_calls_redis_once(): void
+    public function test_release_single_seat(): void
     {
-        $store = Mockery::mock();
-        $restore5 = Mockery::mock();
+        $this->locks->acquireSeats($this->zoneId, [5], 'owner-1', now()->addMinutes(10));
+        $this->locks->releaseSeats($this->zoneId, [5], 'owner-1');
+        $this->assertSame([], $this->held());
+    }
 
-        Cache::shouldReceive('store')->with('redis')->once()->andReturn($store);
-        $store->shouldReceive('restoreLock')->once()->with('concert:seat-lock:5', 'owner-1')->andReturn($restore5);
-        $restore5->shouldReceive('release')->once();
+    /**
+     * test_acquire_standing_rejects_zero_quantity_without_redis()
+     * UT-LOCK-013: การกันบัตรยืนจำนวน 0 ใบไม่สำเร็จและไม่เรียก Redis
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_acquire_standing_rejects_zero_quantity_without_redis(): void
+    {
+        Redis::shouldReceive('connection')->never();
+        $this->assertFalse($this->locks->acquireStanding($this->zoneId, 'owner-1', 0, now()->addMinutes(10), 10));
+    }
 
-        (new SeatLockService())->releaseSeats([5], 'owner-1');
-        $this->assertTrue(true);
+    /**
+     * test_acquire_standing_below_limit()
+     * UT-LOCK-014: เมื่อเหลือบัตรยืน 10 ใบและคนอื่นกันไว้ 6 ใบ ขอกันเพิ่ม 3 ใบได้ (Max-1: 6 + 3 = 9) (3-value BVA)
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_acquire_standing_below_limit(): void
+    {
+        $this->assertStanding(3, true, 9);
+    }
+
+    /**
+     * test_acquire_standing_at_limit()
+     * UT-LOCK-015: เมื่อเหลือบัตรยืน 10 ใบและคนอื่นกันไว้ 6 ใบ ขอกันเพิ่ม 4 ใบได้ (Max: 6 + 4 = 10) (3-value BVA)
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_acquire_standing_at_limit(): void
+    {
+        $this->assertStanding(4, true, 10);
+    }
+
+    /**
+     * test_acquire_standing_over_limit()
+     * UT-LOCK-016: เมื่อเหลือบัตรยืน 10 ใบและคนอื่นกันไว้ 6 ใบ ขอกันเพิ่ม 5 ใบไม่ได้ (Max+1: 6 + 5 = 11) (3-value BVA)
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_acquire_standing_over_limit(): void
+    {
+        $this->assertStanding(5, false, 6);
+    }
+
+    /**
+     * test_release_standing_returns_only_owner_quantity()
+     * UT-LOCK-017: การคืนบัตรยืนคืนเฉพาะจำนวนของเจ้าของนั้น ไม่กระทบคนอื่น
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_release_standing_returns_only_owner_quantity(): void
+    {
+        $this->locks->acquireStanding($this->zoneId, 'owner-1', 2, now()->addMinutes(10), 10);
+        $this->locks->acquireStanding($this->zoneId, 'owner-2', 3, now()->addMinutes(10), 10);
+        $this->locks->releaseStanding($this->zoneId, 'owner-1');
+        $this->assertSame(3, $this->locks->heldStandingQuantity($this->zoneId));
+        $this->locks->releaseStanding($this->zoneId, 'owner-2');
+        $this->assertSame(0, $this->locks->heldStandingQuantity($this->zoneId));
+    }
+
+    /**
+     * test_held_seat_ids_is_empty_when_redis_is_down()
+     * UT-LOCK-018: เมื่อ Redis ใช้งานไม่ได้ การอ่านที่นั่งที่ถูกล็อกคืนรายการว่างโดยไม่โยน error
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_held_seat_ids_is_empty_when_redis_is_down(): void
+    {
+        Redis::shouldReceive('connection')->once()->andThrow(new RuntimeException('Redis down'));
+        $this->assertSame([], $this->locks->heldSeatIds($this->zoneId));
+    }
+
+    /**
+     * test_held_standing_quantity_is_zero_when_redis_is_down()
+     * UT-LOCK-019: เมื่อ Redis ใช้งานไม่ได้ การอ่านจำนวนบัตรยืนที่ถูกกันคืนค่า 0 โดยไม่โยน error
+     *
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    public function test_held_standing_quantity_is_zero_when_redis_is_down(): void
+    {
+        Redis::shouldReceive('connection')->once()->andThrow(new RuntimeException('Redis down'));
+        $this->assertSame(0, $this->locks->heldStandingQuantity($this->zoneId));
+    }
+
+    /**
+     * assertStanding($quantity, $expected, $heldAfter)
+     * ให้คนอื่นกันไว้ 6 จาก 10 ใบ แล้วตรวจผลการกันเพิ่ม
+     *
+     * @param int $quantity จำนวนที่ขอกัน
+     * @param bool $expected ผลที่คาดหวัง
+     * @param int $heldAfter จำนวนที่ถูกกันทั้งโซนหลังทดสอบ
+     * @return void ไม่มีค่าส่งกลับ
+     */
+    private function assertStanding(int $quantity, bool $expected, int $heldAfter): void
+    {
+        $this->assertTrue($this->locks->acquireStanding($this->zoneId, 'owner-2', 6, now()->addMinutes(10), 10));
+        $this->assertSame($expected, $this->locks->acquireStanding($this->zoneId, 'owner-1', $quantity, now()->addMinutes(10), 10));
+        $this->assertSame($heldAfter, $this->locks->heldStandingQuantity($this->zoneId));
+        $this->locks->releaseStanding($this->zoneId, 'owner-1');
+        $this->locks->releaseStanding($this->zoneId, 'owner-2');
+    }
+
+    /**
+     * held()
+     * รหัสที่นั่งที่ถูกล็อกในโซนทดสอบ เรียงจากน้อยไปมาก
+     *
+     * @return array ผลลัพธ์ที่ใช้ตรวจ
+     */
+    private function held(): array
+    {
+        $ids = $this->locks->heldSeatIds($this->zoneId);
+        sort($ids);
+
+        return $ids;
     }
 }

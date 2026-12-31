@@ -5,7 +5,7 @@
  * ทดสอบสิทธิ์การเข้าถึงคอนเสิร์ต การนับสถิติบัตร และการจัดรูปแบบผลการสแกนใน CheckInController
  * Author : Team 3
  * Created : 10/12/2569
- * Updated : 10/12/2569 Team 3
+ * Updated : 31/12/2569 Team 3
  */
 
 namespace Tests\Unit\Controllers;
@@ -59,6 +59,8 @@ class CheckInControllerTest extends TestCase
      */
     public function test_available_concerts_allows_organizer_own_active_concert(): void
     {
+        $this->useMysqlTestingSchema();
+
         $now = Carbon::create(2026, 11, 1, 12, 0, 0);
         Carbon::setTestNow($now);
 
@@ -92,6 +94,8 @@ class CheckInControllerTest extends TestCase
      */
     public function test_available_concerts_returns_actively_assigned_concert_for_staff(): void
     {
+        $this->useMysqlTestingSchema();
+
         $now = Carbon::create(2026, 11, 1, 12, 0, 0);
         Carbon::setTestNow($now);
 
@@ -130,6 +134,8 @@ class CheckInControllerTest extends TestCase
      */
     public function test_available_concerts_excludes_unassigned_or_inactive_staff_concerts(): void
     {
+        $this->useMysqlTestingSchema();
+
         $now = Carbon::create(2026, 11, 1, 12, 0, 0);
         Carbon::setTestNow($now);
 
@@ -170,13 +176,15 @@ class CheckInControllerTest extends TestCase
     }
 
     /**
-     * test_available_concerts_excludes_unstarted_and_ended_concerts()
-     * UT-CHK-004: ไม่คืนคอนเสิร์ตที่สถานะ SCHEDULED, ยังไม่ถึง sale_start หรือเลย event_datetime แล้ว
+     * test_available_concerts_excludes_unstarted_and_organizer_closed_concerts()
+     * UT-CHK-004: ไม่คืนคอนเสิร์ตที่ยังไม่เปิดขายหรือผู้จัดปิดแล้ว แต่ยังคืนคอนเสิร์ตที่เลยเวลาแสดงและผู้จัดยังไม่ปิด
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_available_concerts_excludes_unstarted_and_ended_concerts(): void
+    public function test_available_concerts_excludes_unstarted_and_organizer_closed_concerts(): void
     {
+        $this->useMysqlTestingSchema();
+
         $now = Carbon::create(2026, 11, 1, 12, 0, 0);
         Carbon::setTestNow($now);
 
@@ -205,7 +213,7 @@ class CheckInControllerTest extends TestCase
             'status'              => Concert::STATUS_ON_SALE,
             'concert_code'        => 'C0106',
         ]);
-        Concert::create([
+        $ended = Concert::create([
             'c_organization_id' => 1,
             'name'              => 'Ended Concert',
             'artist'            => 'Artist',
@@ -215,9 +223,19 @@ class CheckInControllerTest extends TestCase
             'concert_code'      => 'C0107',
         ]);
 
+        Concert::create([
+            'c_organization_id' => 1,
+            'name'              => 'Closed By Organizer',
+            'artist'            => 'Artist',
+            'venue'             => 'Arena',
+            'event_datetime'    => $now->copy()->addHours(2),
+            'status'            => Concert::STATUS_COMPLETED,
+            'concert_code'      => 'C0108',
+        ]);
+
         $ids = $this->invokeAvailableConcerts($organizer)->pluck('c_id')->all();
 
-        $this->assertSame([], $ids);
+        $this->assertSame([$ended->c_id], $ids);
     }
 
     /**

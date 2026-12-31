@@ -22,6 +22,31 @@ jobs:
     name: "Unit Test + SonarQube Coverage"
     runs-on: ubuntu-latest
 
+    # บริการที่ unit test ต้องใช้: Redis (ล็อกที่นั่ง/บัตรยืน) และ MySQL (UT-CHK-001 ถึง 004 ใช้ TIMESTAMPDIFF)
+    # ใช้รุ่นเดียวกับ docker-compose.yml
+    services:
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: unit_test
+          MYSQL_DATABASE: concert_unit_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -punit_test --silent"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 40
+
     steps:
       - name: Checkout (full history for Sonar blame)
         uses: actions/checkout@v4
@@ -32,7 +57,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
-          extensions: mbstring, xml, ctype, iconv, intl, pdo, pdo_mysql, sqlite, pdo_sqlite, bcmath, zip, gd, curl
+          extensions: mbstring, xml, ctype, iconv, intl, pdo, pdo_mysql, sqlite, pdo_sqlite, bcmath, zip, gd, curl, redis
           coverage: xdebug
 
       - name: Prepare Laravel directories
@@ -49,6 +74,7 @@ jobs:
           php artisan key:generate --force
 
       # ใช้ SQLite :memory: ให้ตรงกับ phpunit.xml เพื่อให้ผลใน CI ตรงกับในเครื่อง
+      # ยกเว้นเคสที่เรียก useMysqlTestingSchema() จะใช้ MySQL ตาม TEST_MYSQL_*
       # continue-on-error: ให้ Sonar scan รันต่อแม้ test fail (clover.xml ถูกสร้างอยู่แล้ว)
       # ผลจริงของ test จะถูกตัดสินใน step "Fail job if unit tests failed" ท้าย job
       - name: Run PHPUnit with coverage
@@ -61,6 +87,11 @@ jobs:
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
+          REDIS_HOST: 127.0.0.1
+          TEST_MYSQL_HOST: 127.0.0.1
+          TEST_MYSQL_DATABASE: concert_unit_test
+          TEST_MYSQL_USERNAME: root
+          TEST_MYSQL_PASSWORD: unit_test
         run: |
           mkdir -p build/logs
           vendor/bin/phpunit \

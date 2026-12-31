@@ -5,7 +5,7 @@
  * ทดสอบการตรวจสอบวันหมดอายุ การคำนวณยอด การออกเลขคำสั่งซื้อ การยืนยัน ยกเลิก และปล่อยที่นั่งของ Booking
  * Author : Team 3
  * Created : 10/12/2569
- * Updated : 10/12/2569 Team 3
+ * Updated : 31/12/2569 Team 3
  */
 
 namespace Tests\Unit\Models;
@@ -617,7 +617,7 @@ class BookingTest extends TestCase
         $this->mock(SeatLockService::class, function ($mock) use ($seat): void {
             $mock->shouldReceive('releaseSeats')
                 ->once()
-                ->with([$seat->s_id], 'BK-REL-1');
+                ->with($seat->s_zone_id, [$seat->s_id], 'BK-REL-1');
         });
 
         $booking->releaseSeats();
@@ -678,12 +678,12 @@ class BookingTest extends TestCase
     }
 
     /**
-     * test_release_redis_seat_locks_forwards_seat_ids_and_code()
-     * UT-BOOK-035: releaseRedisSeatLocks() ส่งรหัสที่นั่งและ booking_code ไปยัง SeatLockService::releaseSeats()
+     * test_release_holds_forwards_zone_seat_ids_and_code()
+     * UT-BOOK-035: releaseHolds() ส่งรหัสที่นั่งและ booking_code ไปยัง SeatLockService::releaseSeats()
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_release_redis_seat_locks_forwards_seat_ids_and_code(): void
+    public function test_release_holds_forwards_zone_seat_ids_and_code(): void
     {
         $booking = Booking::create([
             'b_user_id'           => 1,
@@ -701,27 +701,28 @@ class BookingTest extends TestCase
         $this->mock(SeatLockService::class, function ($mock): void {
             $mock->shouldReceive('releaseSeats')
                 ->once()
-                ->with([11, 12], 'BK-001');
+                ->with(1, [11, 12], 'BK-001');
         });
 
-        $booking->releaseRedisSeatLocks();
+        $booking->releaseHolds();
     }
 
     /**
-     * test_release_redis_seat_locks_skips_when_booking_code_empty()
-     * UT-BOOK-036: releaseRedisSeatLocks() ข้ามทันทีเมื่อ booking_code ว่าง
+     * test_release_holds_skips_when_booking_code_empty()
+     * UT-BOOK-036: releaseHolds() ข้ามทันทีเมื่อ booking_code ว่าง
      *
      * @return void ไม่มีค่าส่งกลับ
      */
-    public function test_release_redis_seat_locks_skips_when_booking_code_empty(): void
+    public function test_release_holds_skips_when_booking_code_empty(): void
     {
         $booking = new Booking(['booking_code' => '']);
 
         $this->mock(SeatLockService::class, function ($mock): void {
             $mock->shouldNotReceive('releaseSeats');
+            $mock->shouldNotReceive('releaseStanding');
         });
 
-        $booking->releaseRedisSeatLocks();
+        $booking->releaseHolds();
         $this->assertTrue(true);
     }
 
